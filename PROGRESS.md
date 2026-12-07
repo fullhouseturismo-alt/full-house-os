@@ -2,15 +2,15 @@
 
 ## Estado actual
 
-- **Día en curso:** 0 (en curso: repositorio en GitHub listo; falta conectar Supabase, Vercel y Sentry con `/mcp`)
-- **Próximo comando:** `/dia-00` (terminar), después `/siguiente` (día 1)
+- **Día en curso:** 0 terminado (con Vercel pendiente, se resuelve el día 1)
+- **Próximo comando:** `/siguiente` (día 1, miércoles 9/12)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
 - **Última actualización:** 7/12/2026
 
 ## Plan de 19 días
 
-- [ ] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP
+- [x] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP (Vercel pasa al día 1)
 - [ ] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
 - [ ] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
 - [ ] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
@@ -100,7 +100,24 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 0
+
+1. Escribí `/estado`: tiene que mostrar Supabase, Sentry, Context7 y Playwright conectados (Vercel todavía no).
+2. Entrá a github.com/fullhouseturismo-alt/full-house-os y fijate que estén `docs`, `scripts`, `.claude`, `CLAUDE.md` y `PROGRESS.md`, y que **no** esté `.env.local`.
+
+### Conexiones MCP (probadas el 7/12/2026)
+
+| Servidor | Estado | Prueba |
+| --- | --- | --- |
+| Supabase (fhos-dev) | Conectado | Listar tablas: responde, base vacía (normal, las tablas se crean el día 1 y 2) |
+| Sentry | Conectado | Identidad: responde con la cuenta de Full House |
+| Context7 | Conectado | Documentación de Next.js |
+| Playwright | Conectado | Página en blanco |
+| Vercel | **Falla** | El inicio de sesión con `/mcp` da "No se pudo iniciar sesión" después de autorizar (tres intentos). Se resuelve el día 1 conectando Vercel al repositorio de GitHub desde vercel.com |
+
 ## Decisiones pendientes
+
+- **Vercel (día 1):** el conector de Vercel no deja iniciar sesión. El día 1 se conecta el proyecto desde vercel.com importando el repositorio de GitHub, y se vuelve a probar `/mcp`.
 
 - **Meta:** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Hace falta antes del día 4 para probar WhatsApp de verdad.
 - **Google y TikTok:** pedir el acceso a Google Ads API y a TikTok Marketing API. No urge: se usan desde el día 11.
@@ -123,4 +140,5 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 7/12/2026: día 0 (parcial). Programas revisados, `scripts/check-env.mjs`, Project ID en `.mcp.json`, Context7 y Playwright probados, repositorio subido a GitHub, aprobaciones y material de La Guarida anotados. Commit `9a96f85`.
+- 7/12/2026: día 0 cerrado. Supabase y Sentry conectados y probados; Vercel falla al iniciar sesión y pasa al día 1. Agenda confirmada.
+- 7/12/2026: día 0 (primera parte). Programas revisados, `scripts/check-env.mjs`, Project ID en `.mcp.json`, Context7 y Playwright probados, repositorio subido a GitHub, aprobaciones y material de La Guarida anotados. Commit `9a96f85`.
