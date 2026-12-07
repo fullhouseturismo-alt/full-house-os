@@ -1,0 +1,376 @@
+# Modelo de datos
+
+Postgres en Supabase. Nombres en inglés y `snake_case`. Toda tabla de negocio lleva `org_id` (y `property_id` cuando aplica), `created_at timestamptz default now()`, `updated_at` con trigger, y RLS activada. Plata en centavos (`bigint`) con `currency text default 'ARS'`.
+
+Esta especificación es el punto de partida. El subagente `arquitecto-datos` la convierte en migraciones, puede agregar índices y columnas técnicas, y debe actualizar este archivo si cambia algo de fondo.
+
+## Multi-cliente
+
+```
+organizations       id, kind org_kind, name, slug unique, settings jsonb, is_demo bool
+agency_clients      agency_org_id, client_org_id, access_level (full | commercial) default 'full'   (PK compuesta) qué agencia opera a qué cliente y con qué nivel de acceso
+properties          id, org_id, name, slug, type property_type, city, province, country 'AR',
+                    timezone 'America/Argentina/Buenos_Aires', currency 'ARS',
+                    source_of_truth availability_source, settings jsonb, is_demo bool
+memberships         user_id (auth.users), org_id, property_id null = todo el org, role member_role
+profiles            user_id PK, full_name, phone_e164
+destination_members destination_org_id, property_id, consent_at   (fase 2, observatorio)
+audit_log           id, org_id, user_id, action, entity, entity_id, diff jsonb
+```
+
+`properties.settings` guarda: `bot_mode` por intención, `deposit_pct`, `quiet_hours`, `followup_steps`, presupuestos mensuales de IA y WhatsApp, horario de atención humana, tono del bot, datos de contacto del encargado para alertas, `fiscal` (datos de ARCA), `registration_fields` (campos de la ficha de pasajeros), `occupancy_targets` (objetivo por mes para el relleno de fechas flojas), `daily_close_time`, `direct_booking_bonus`.
+
+### Seguridad por fila
+
+```sql
+-- Organizaciones a las que el usuario tiene acceso: las propias y, si es de una agencia, las de sus clientes.
+create or replace function public.user_org_ids()
+returns setof uuid language sql stable security definer set search_path = public as $$
+  select m.org_id from memberships m where m.user_id = auth.uid()
+  union
+  select ac.client_org_id
+  from agency_clients ac
+  join memberships m on m.org_id = ac.agency_org_id
+  where m.user_id = auth.uid() and m.role in ('agency_admin', 'agency_analyst')
+$$;
+
+create or replace function public.has_org_access(target uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select target in (select public.user_org_ids())
+$$;
+
+create or replace function public.has_org_role(target uuid, roles member_role[])
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from memberships m
+    where m.user_id = auth.uid() and m.org_id = target and m.role = any(roles)
+  ) or exists (
+    select 1 from agency_clients ac join memberships m on m.org_id = ac.agency_org_id
+    where ac.client_org_id = target and m.user_id = auth.uid() and m.role = 'agency_admin'
+  )
+$$;
+```
+
+Reglas:
+- Lectura: `using (public.has_org_access(org_id))`.
+- Escritura desde la interfaz: con la sesión del usuario y `has_org_role(org_id, array[...])` según la tabla.
+- Webhooks y tareas de Trigger.dev usan la clave secreta (saltean RLS) y **siempre** filtran por `org_id` explícito. Esto se revisa en `/revisar`.
+- `housekeeping` y `maintenance` solo leen `tasks`, `units` y `housekeeping_logs` de su alojamiento.
+- `guest_registrations.document_number_encrypted` y las fotos de documento solo los leen `owner`, `manager` y `reception`, a través de una función que deja registro en `audit_log`.
+- `reception` no ve costos, pauta ni facturación de Full House.
+- **Nivel de acceso de Full House por cliente** (`agency_clients.access_level`, lo elige el dueño al darse de alta y lo puede cambiar):
+  - `full`: Full House ve todo, como el dueño.
+  - `commercial`: Full House ve pauta, conversaciones, oportunidades, huéspedes, reservas (con su valor, necesario para atribución y ROAS), campañas y satisfacción. **No** ve `folios`, `folio_items`, `cash_sessions`, `cash_movements`, `invoices`, `guest_registrations` ni las vistas de finanzas totales (`v_cash_projection`, ingresos totales, costos fijos). Se implementa con la función `has_finance_access(org_id)`: verdadera para `owner` y `manager` del hotel, y para `agency_admin` solo si el nivel es `full`. Test obligatorio en `tests/rls/`.
+- `destination_viewer` no lee ninguna tabla de negocio: solo vistas agregadas del esquema `destination`.
+- Cada tabla nueva tiene un test en `tests/rls/` con dos hoteles que intenta leer y escribir cruzado.
+
+## Enums
+
+```
+org_kind              agency | client | destination
+member_role           owner | manager | reception | sales | housekeeping | maintenance | agency_admin | agency_analyst | destination_viewer
+property_type         hotel | cabins | apart_hotel | boutique | hostel | other
+availability_source   internal | channex | pxsol | ical_only
+channel               whatsapp | instagram | webchat | email | phone
+sender_type           guest | ai | human | system
+bot_mode              off | shadow | copilot | autopilot
+opportunity_stage     new | qualified | quoted | deposit_pending | confirmed | lost
+reservation_status    tentative | confirmed | checked_in | checked_out | cancelled | no_show
+booking_channel       direct_whatsapp | direct_web | direct_phone | direct_instagram | direct_email | booking | airbnb | expedia | despegar | google | agoda | hostelworld | agency | walk_in | other
+payment_status        pending | approved | rejected | refunded | cancelled
+confidence            verified | proxy | hypothesis        (en la interfaz: VERIFICADO, PROXY, HIPÓTESIS)
+task_type             housekeeping | maintenance | request | incident | recovery | sales_followup | overbooking
+task_status           open | in_progress | done | cancelled
+offer_category        food | drinks | kids | spa | experience | upgrade | late_checkout | early_checkin | transfer | gift | other
+offer_window          booking | pre_arrival_7d | pre_arrival_72h | pre_arrival_24h | arrival_day | first_evening | mid_stay | pre_checkout | post_stay
+ad_platform           meta | google | tiktok
+outbox_kind           meta_capi_web | meta_capi_messaging | google_click_conversion | google_enhanced_conversion | tiktok_event | ga4_event | whatsapp_message | email | channex_ari | meta_custom_audience
+outbox_status         pending | sent | failed | dead
+housekeeping_status   dirty | clean | inspected | out_of_service
+contact_channel       whatsapp_session | email | whatsapp_invite | retargeting | whatsapp_template_marketing | whatsapp_template_utility
+contact_purpose       marketing | relationship | service | recovery
+invoice_type          A | B | C | NC_A | NC_B | NC_C
+```
+
+## Inventario, tarifas y políticas (PMS)
+
+Detalle funcional en `docs/PMS.md`.
+
+```
+unit_types          id, org_id, property_id, name, description, max_adults, max_children, max_occupancy, beds jsonb,
+                    amenities jsonb, photos text[], sort_order
+units               id, org_id, property_id, unit_type_id, name, code unique (para el QR), floor, active bool,
+                    housekeeping_status, notes
+rate_plans          id, org_id, property_id, name, includes text, deposit_pct, cancellation_policy jsonb, refundable bool, active
+rates               id, org_id, property_id, unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents, extra_child_cents
+                    unique (unit_type_id, rate_plan_id, date)
+restrictions        id, org_id, property_id, unit_type_id, rate_plan_id null, channel booking_channel null, date,
+                    min_nights, max_nights, closed bool, closed_to_arrival bool, closed_to_departure bool,
+                    min_advance_days, max_advance_days
+channel_adjustments id, org_id, property_id, channel booking_channel, adjustment_pct, active
+payment_price_rules id, org_id, property_id, method (cash | transfer | debit | credit | mercadopago), adjustment_pct
+policies            id, org_id, property_id, topic (children | pets | cancellation | checkin | checkout | deposit | smoking | parking | other),
+                    text, structured jsonb (ej. {"min_age": 15}), unique (property_id, topic)
+inventory_blocks    id, org_id, property_id, unit_type_id, unit_id null, starts_on date, ends_on date,
+                    source (ical | pxsol | manual | maintenance | owner_use | channel_buffer), channel booking_channel null,
+                    reason, external_uid, feed_id
+ical_feeds          id, org_id, property_id, unit_id null, unit_type_id, direction (import | export), url, export_token,
+                    last_synced_at, last_error
+knowledge_items     id, org_id, property_id, topic, title, content, updated_at   (base de conocimiento del vendedor)
+ai_corrections      id, org_id, property_id, conversation_id, message_id, draft text, final text, corrected_by, reason, at
+knowledge_gaps      id, org_id, property_id, conversation_id, question, times_asked, status (open | answered | dismissed), knowledge_item_id null
+```
+
+Disponibilidad (función `availability(property_id, check_in, check_out, channel)`): por tipo de unidad y noche, unidades activas menos noches ocupadas en `reservation_units` menos reservas por tipo sin unidad asignada menos bloqueos (incluido el colchón del canal pedido). Devuelve también `verified` según `source_of_truth` y la antigüedad de la última sincronización (con Channex: verificada si el último envío fue correcto; con iCal: más de 30 minutos sin sincronizar = no verificada).
+
+## Huéspedes e identidad
+
+```
+guests            id, org_id, first_name, last_name, display_name, email, phone_e164, country, city, language 'es',
+                  birthday date, notes, segment, persona_id, tags text[], preferences jsonb,
+                  has_children bool, children_ages int[], has_pets bool,
+                  timezone, contact_pressure numeric, last_marketing_contact_at,
+                  lifetime_value_cents, stays_count, first_seen_at, last_seen_at,
+                  merged_into uuid null, is_demo bool
+guest_identities  id, org_id, guest_id, kind (phone | email | wa_id | ig_user_id | anonymous_id | fbclid | gclid | ttclid | ctwa_clid | fbp | fbc | ga_client_id),
+                  value, value_hash (sha256), first_seen_at, last_seen_at, unique (org_id, kind, value)
+```
+
+Los huéspedes pertenecen a cada cliente (`org_id`): cada hotel es dueño de sus datos. Un grafo entre hoteles de la cartera queda para la fase 2 y solo con consentimiento.
+
+## Eventos
+
+```
+events  id, org_id, property_id, guest_id null, anonymous_id, name, occurred_at, source, channel,
+        ad_platform, ad_account_id, campaign_id, adset_id, ad_id,
+        utm jsonb, click_ids jsonb, value_cents, currency, confidence,
+        dedup_key, properties jsonb
+        unique (org_id, dedup_key); índices (org_id, occurred_at desc), (guest_id, occurred_at), (org_id, name, occurred_at)
+```
+
+Nombres estándar (no inventar otros sin agregarlos acá):
+
+| Etapa | Eventos |
+| --- | --- |
+| Web | `page_view`, `booking_engine_view`, `booking_started`, `booking_abandoned`, `whatsapp_click`, `form_submit` |
+| Conversación | `conversation_started`, `message_received`, `message_sent`, `audio_transcribed`, `handoff_requested` |
+| Venta | `lead_qualified`, `quote_sent`, `payment_link_sent`, `deposit_paid`, `reservation_confirmed`, `reservation_modified`, `reservation_cancelled`, `ota_reservation_received`, `opportunity_lost` |
+| Estadía | `pre_arrival_sent`, `checkin_online_completed`, `checked_in`, `request_created`, `task_completed`, `offer_shown`, `offer_accepted`, `order_placed`, `pulse_answered`, `folio_charge`, `invoice_issued`, `checked_out` |
+| Post | `nps_answered`, `review_requested`, `review_posted`, `rebooked` |
+| Contacto | `contact_scheduled`, `contact_rejected`, `email_sent`, `email_opened`, `email_clicked`, `email_bounced`, `email_unsubscribed` |
+| Operación | `overbooking_alert`, `channel_sync_failed`, `cash_session_closed`, `daily_close_done` |
+| Consentimiento | `opt_in_granted`, `opt_out` |
+
+## Atribución
+
+```
+attributions  id, org_id, property_id, reservation_id, opportunity_id,
+              model (ctwa | last_paid_click | first_touch | self_reported),
+              ad_platform, campaign_id, adset_id, ad_id, utm jsonb, confidence, weight numeric default 1
+```
+
+Orden de prioridad: `ctwa` con ctwa_clid (verified) > clic pago con ID de clic unido por identidad (verified) > UTM sin ID de clic (proxy) > respuesta "¿cómo nos conociste?" (proxy) > sin dato.
+
+## Conversaciones
+
+```
+conversations  id, org_id, property_id, guest_id, channel, external_thread_id, status (open | snoozed | closed),
+               assigned_user_id, bot_state (active | paused_by_human | handoff_requested), bot_mode_override,
+               last_message_at, last_inbound_at, service_window_expires_at, free_entry_window_expires_at,
+               referral jsonb (source_id, source_type, headline, ctwa_clid), summary, intent, sentiment, lead_score
+messages       id, org_id, conversation_id, direction (in | out), sender_type, sender_user_id,
+               body, media_type, media_path, transcript, external_id unique,
+               status (queued | sent | delivered | read | failed), draft_status (proposed | approved | edited | rejected) null,
+               ai_run_id, pricing_category (service | utility | marketing | free_entry | free_tier), cost_micros
+message_templates id, org_id, property_id, name, language, category (marketing | utility), body, variables jsonb,
+               meta_template_id, status (draft | pending | approved | rejected)
+```
+
+## Ventas
+
+```
+opportunities  id, org_id, property_id, guest_id, conversation_id, stage, check_in, check_out, adults, children, children_ages int[],
+               unit_type_id, occasion, estimated_value_cents, lead_score, lost_reason, owner_type (ai | human), owner_user_id,
+               qualified_at, quoted_at, won_at, lost_at
+quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, subtotal_cents, total_cents, deposit_cents, currency,
+               valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
+               created_by_type (ai | human), mp_order_id, payment_link
+```
+
+## Reservas, cuenta, caja y facturación
+
+```
+reservations       id, org_id, property_id, guest_id, opportunity_id, quote_id, group_id null, unit_type_id, rate_plan_id,
+                   check_in date, check_out date, nights int generated, adults, children, children_ages int[], status, channel,
+                   external_ref, channex_booking_id unique null, ota_commission_pct numeric, room_revenue_cents,
+                   extras_revenue_cents, total_cents, paid_cents, balance_cents generated, currency,
+                   guest_token unique (para /g/), arrival_time, special_requests, cancelled_at, cancel_reason, is_demo
+reservation_units  id, org_id, property_id, reservation_id, unit_id, stay daterange, active bool generated
+                   (true si la reserva está en tentative, confirmed o checked_in)
+reservation_groups id, org_id, property_id, name, contact_guest_id, notes
+payments           id, org_id, property_id, reservation_id, quote_id, folio_id, cash_session_id null,
+                   provider (mercadopago | transfer | cash | debit | credit | ota_collect | other),
+                   provider_payment_id unique, amount_cents, currency, status, method_detail, fee_cents, paid_at, raw jsonb
+folios             id, org_id, property_id, reservation_id, guest_id, kind (main | split), status (open | closed),
+                   balance_cents generated
+folio_items        id, org_id, folio_id, kind (room_night | extra | order | consumption | tax | adjustment | payment | refund),
+                   description, quantity, unit_price_cents, amount_cents, posted_for date, source_ref, created_by, reason
+cash_sessions      id, org_id, property_id, opened_by, opened_at, opening_cents, closed_by, closed_at,
+                   expected jsonb (por medio), counted jsonb (por medio), difference_cents, notes
+cash_movements     id, org_id, cash_session_id, kind (payment_in | refund_out | withdrawal | deposit | expense), method,
+                   amount_cents, payment_id null, description
+invoices           id, org_id, property_id, folio_id, reservation_id, invoice_type, point_of_sale int, number bigint,
+                   customer_tax_id, customer_name, customer_tax_condition, net_cents, vat_cents, total_cents,
+                   cae, cae_due_date, pdf_path, environment (homologation | production), status (draft | issued | failed),
+                   related_invoice_id null, raw jsonb
+guest_registrations id, org_id, property_id, reservation_id, guest_id, is_primary bool, first_name, last_name,
+                   document_type, document_number_encrypted bytea, nationality, birth_date, address, vehicle_plate,
+                   signature_path, document_photo_path, completed_via (online | front_desk), completed_at, retain_until date
+housekeeping_logs  id, org_id, property_id, unit_id, from_status, to_status, user_id, at, notes
+```
+
+Candado contra la doble venta (va en la primera migración del día 7):
+
+```sql
+create extension if not exists btree_gist;
+alter table reservation_units
+  add constraint no_double_booking
+  exclude using gist (unit_id with =, stay with &&) where (active);
+```
+
+`reserve_inventory(property_id, unit_type_id, check_in, check_out, ...)` toma `pg_advisory_xact_lock` por alojamiento y tipo, verifica disponibilidad por noche (incluidas reservas sin unidad asignada) y recién ahí inserta. Es la única forma de crear o mover una reserva: la usan el panel, el vendedor, el motor de reservas, el webhook de Mercado Pago y el de Channex.
+
+Datos fiscales del alojamiento en `properties.settings.fiscal`: CUIT, razón social, condición frente al IVA, punto de venta, ambiente. El certificado de ARCA va en Vault.
+
+## Channel manager
+
+```
+channel_connections id, org_id, property_id, provider (channex | ical | pxsol), external_property_id, status,
+                    connected_at, certified bool, last_push_at, last_pull_at, last_error
+channel_mappings    id, org_id, property_id, connection_id, local_kind (unit_type | rate_plan), local_id, external_id,
+                    unique (connection_id, local_kind, local_id)
+ari_sync_log        id, org_id, property_id, connection_id, kind (push_delta | push_full | booking_pull), date_from, date_to,
+                    items int, status (ok | partial | failed), response jsonb, duration_ms, at
+overbooking_alerts  id, org_id, property_id, reservation_id, conflicting_reservation_id, detected_at, resolution
+                    (relocated | upgraded | cancelled_by_ota | walked | pending), resolved_by, resolved_at, notes
+```
+
+## Email marketing
+
+```
+email_domains    id, org_id, property_id, domain, resend_domain_id, spf_ok, dkim_ok, dmarc_ok, verified_at, from_name, from_email
+email_templates  id, org_id, property_id, name, blocks jsonb, html_cache, version
+segments         id, org_id, property_id, name, definition jsonb (reglas), size_cached, refreshed_at
+email_campaigns  id, org_id, property_id, name, goal, segment_id, template_id, subject, preview_text, content jsonb,
+                 status (draft | approval | scheduled | sending | sent | cancelled), scheduled_at, sent_at,
+                 source (manual | gap_fill | reactivation), stats jsonb
+email_events     id, org_id, campaign_id null, guest_id, message_id, kind (sent | delivered | opened | clicked | bounced | complained | unsubscribed),
+                 url null, at, raw jsonb
+```
+
+## Motor de contacto
+
+Detalle funcional en `docs/MOTOR-CONTACTO.md`.
+
+```
+contact_policies  org_id, property_id, weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from time, send_to time,
+                  ev_threshold_multiplier numeric default 20, silences jsonb, channel_costs jsonb, approval_mode jsonb
+contact_log       id, org_id, property_id, guest_id, purpose contact_purpose, source, priority, requested_channels contact_channel[],
+                  decision (scheduled | rejected | sent | cancelled), channel contact_channel null, reason, send_at,
+                  expected_value_cents, cost_micros, dedup_key unique, outcome (delivered | opened | replied | booked | ignored | failed) null,
+                  outcome_at, booking_id null
+consents          id, org_id, guest_id, kind (marketing_whatsapp | marketing_email | retargeting | data_processing),
+                  granted bool, source, text_shown, ip, at
+suppressions      id, org_id, guest_id, channel, reason (unsubscribe | bounce | complaint | manual), at
+contact_learning  org_id, property_id, segment, channel contact_channel, purpose contact_purpose, alpha numeric, beta numeric, updated_at
+```
+
+La presión de contacto se calcula en la vista `analytics.v_contact_pressure` (contactos de 7 y 30 días ponderados por canal, menos respuestas).
+
+## Upsell y operaciones
+
+```
+offers             id, org_id, property_id, name, description, category, price_cents, cost_cents, image_path,
+                   segments text[], windows offer_window[], daily_capacity, active
+offer_impressions  id, org_id, property_id, offer_id, guest_id, reservation_id, window, segment, channel (whatsapp | guest_app),
+                   shown_at, accepted bool, accepted_at, revenue_cents
+orders             id, org_id, property_id, reservation_id, guest_id, items jsonb, total_cents, status (requested | confirmed | delivered | cancelled),
+                   payment (folio | mercadopago), offer_impression_id
+tasks              id, org_id, property_id, type, unit_id, reservation_id, title, details, priority (low | normal | high | urgent),
+                   due_at, assigned_user_id, status, origin (guest_app | message | survey | staff | system), source_ref, completed_at, photo_path
+```
+
+## Automatizaciones
+
+```
+journeys      id, org_id, property_id, key, name, trigger jsonb, steps jsonb, active
+journey_runs  id, org_id, journey_id, guest_id, reservation_id, opportunity_id, current_step, status (scheduled | running | done | cancelled | failed),
+              next_run_at, trigger_run_id, log jsonb
+```
+
+## Satisfacción
+
+```
+surveys           id, org_id, property_id, kind (pulse | post_stay | custom), questions jsonb
+survey_responses  id, org_id, property_id, survey_id, guest_id, reservation_id, score, nps, answers jsonb
+feedback_items    id, org_id, property_id, guest_id, reservation_id, unit_id, source (survey | conversation | review | staff), source_id,
+                  aspect, sentiment smallint (-2 a 2), severity (low | medium | high), quote, journey_stage, segment
+reviews           id, org_id, property_id, platform (google | booking | tripadvisor | airbnb), external_id, rating, text, author,
+                  published_at, response, responded_at
+```
+
+Aspectos (lista configurable por alojamiento, estos por defecto): `limpieza`, `descanso`, `desayuno`, `gastronomia`, `atencion`, `checkin`, `pileta_spa`, `wifi`, `ruido`, `ubicacion`, `precio_calidad`, `actividades_chicos`, `estado_unidad`, `comunicacion_previa`.
+
+Etapas del viaje: `anuncio`, `primera_respuesta`, `cotizacion`, `pago`, `pre_llegada`, `llegada`, `estadia`, `salida`, `post_estadia`.
+
+## Pauta
+
+```
+ad_accounts        id, org_id, property_id, platform, external_id, name, currency, timezone, token_secret_id (Vault), status, connected_at
+ad_campaigns       id, org_id, ad_account_id, platform, external_id, name, objective, status       unique (platform, external_id)
+ad_sets            id, org_id, campaign_id, external_id, name, status, daily_budget_cents
+ads                id, org_id, ad_set_id, external_id, name, status, creative_id, preview_url
+ad_insights_daily  org_id, ad_account_id, platform, level (ad | adset | campaign), external_id, date,
+                   spend_cents, impressions, reach, frequency, clicks, outbound_clicks, video_3s_views, video_thruplays,
+                   conversations_started, platform_conversions, platform_conversion_value_cents, raw jsonb
+                   PK (platform, level, external_id, date)
+creatives          id, org_id, property_id, name, kind (video | image | carousel), asset_paths text[], hook, angle, persona_id,
+                   copy_variants jsonb, brief jsonb, status (idea | approved | published | archived), meta_creative_id, performance jsonb
+automation_rules   id, org_id, property_id, name, scope jsonb, condition jsonb, action (pause | scale_budget | alert), action_params jsonb,
+                   cooldown_hours, mode (dry_run | live) default 'dry_run', active
+rule_runs          id, org_id, rule_id, target_external_id, evaluated_at, matched, action_taken, dry_run, details jsonb
+```
+
+## Integración y sistema
+
+```
+integrations     id, org_id, property_id, provider (whatsapp | instagram | mercadopago | channex | pxsol | ical | afipsdk | meta_ads | google_ads | tiktok_ads | ga4 | resend),
+                 external_ids jsonb (ej. phone_number_id, waba_id, pixel_id), secret_id (Vault), status, last_check_at, last_error
+webhook_events   id, provider, external_id, received_at, payload jsonb, processed_at, error   unique (provider, external_id)
+outbox           id, org_id, kind outbox_kind, payload jsonb, dedup_key unique, status, attempts, next_attempt_at,
+                 last_error, response jsonb, sent_at
+ai_runs          id, org_id, property_id, purpose, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+                 cost_micros, latency_ms, conversation_id, success, error
+eval_runs        id, suite, prompt_version, cases_total, passed, scores jsonb, report_path
+budgets          org_id, property_id, kind (ai | whatsapp | email), monthly_limit_cents, alert_pct default 80
+```
+
+## Finanzas e inteligencia
+
+```
+costs        id, org_id, property_id, category (fixed | variable | marketing | payroll | services | other), name, amount_cents, currency,
+             period_month date, recurring bool
+kpi_daily    property_id, date, units_available, units_sold, room_revenue_cents, extras_revenue_cents,
+             adr_cents, occupancy numeric, revpar_cents, trevpar_cents, ad_spend_cents,
+             direct_bookings, ota_bookings, commission_cents, commission_avoided_cents
+             (tabla que llena una tarea nocturna; PK property_id + date)
+personas     id, org_id, property_id, name, description, size, avg_value_cents, traits jsonb, best_offers jsonb, brief jsonb, generated_at
+```
+
+### Esquema `analytics` (solo lectura, para paneles y copiloto)
+
+Vistas con una sola definición por métrica (`docs/METRICAS.md`), todas filtradas por `org_id`: `v_kpi_daily`, `v_channel_economics`, `v_ad_performance`, `v_funnel`, `v_response_times`, `v_offers_performance`, `v_satisfaction_by_aspect`, `v_cash_projection`, `v_pace`, `v_contact_pressure`, `v_campaign_results`, `v_occupancy_gaps`, `v_channel_sync_health`. El rol `copilot_ro` solo tiene `select` sobre este esquema y la variable `app.org_id` define el alcance.
+
+## Datos de demostración
+
+`supabase/seed/` genera un cliente ficticio "Complejo Sierras Demo" (14 cabañas en 3 tipos) con 6 meses de actividad: unos 400 huéspedes, 600 conversaciones (con mensajes realistas en castellano rioplatense), 180 reservas por distintos canales (directas y de OTAs vía Channex simulado), pagos, cuentas, cajas cerradas, facturas de homologación, 3 campañas de email con sus eventos, un registro del motor de contacto con decisiones y rechazos, 2 campañas de Meta con 8 anuncios e insights diarios, encuestas, feedback por aspecto, pedidos y ofertas. Todo con `is_demo = true`. Estos números son inventados para mostrar el producto y la interfaz lo dice.

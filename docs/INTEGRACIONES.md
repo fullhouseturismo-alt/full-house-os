@@ -1,0 +1,166 @@
+# Integraciones
+
+Regla de oro: **antes de escribir código de una integración, leé la documentación vigente** (Context7 o la web oficial) y anotá acá la versión de API usada y la fecha. Lo de abajo está verificado al 16/11/2026 donde dice VERIFICADO; el resto es la mejor información disponible y hay que confirmarlo al implementar.
+
+Cada integración vive en `src/integrations/<proveedor>/` con modo real y modo simulado (`<PROVEEDOR>_MODE=live|mock`).
+
+## Mapa de eventos hacia plataformas
+
+| Evento interno | Meta web (Pixel + CAPI) | Meta mensajería (CAPI) | Google Ads | TikTok Events API | GA4 |
+| --- | --- | --- | --- | --- | --- |
+| `lead_qualified` | `Lead` | `LeadSubmitted` | Acción "FH Lead calificado" | `SubmitForm` | `generate_lead` |
+| `quote_sent` | `InitiateCheckout` | `InitiateCheckout` | (no se envía) | `InitiateCheckout` | `begin_checkout` |
+| `booking_started` (motor de reservas) | `InitiateCheckout` | (no aplica) | (no se envía) | `InitiateCheckout` | `begin_checkout` |
+| `deposit_paid` | `Purchase` | `Purchase` | Acción "FH Seña pagada" | `CompletePayment` | `purchase` |
+
+Decisiones:
+- En `deposit_paid` el valor enviado es el **total de la reserva**, no solo la seña, para que los algoritmos aprendan a traer estadías de más valor.
+- Los consumos de la estadía (upsell) quedan en el sistema y en GA4 como ítems; no se reenvían a Meta para no duplicar compras.
+- Las reservas que entran por OTAs no se envían como conversión: no vienen de la pauta propia y ensuciarían el aprendizaje.
+- Toda conversión sale por `outbox` con `dedup_key` = `<plataforma>:<evento>:<id de reserva u oportunidad>`.
+- Teléfono y email siempre normalizados y cifrados con SHA-256 antes de salir.
+
+## Meta
+
+### App y permisos
+
+Una sola app de Meta de Full House (tipo Business). Pedidos de revisión el día 0 (ver `docs/SETUP-CUENTAS.md`):
+
+- Marketing API: `ads_read`, `ads_management`, `business_management` y la función **Marketing API Access Tier** (desde el 4/5/2026 así se llama la ex "Ads Management Standard Access"; niveles Limited y Full; Full pide 500 llamadas en 15 días con menos de 15% de error). VERIFICADO.
+- WhatsApp: alta como Tech Provider, `whatsapp_business_messaging`, `whatsapp_business_management` y el permiso de eventos para Conversions API de mensajería.
+- Instagram: permiso de mensajes de Instagram (API de Instagram con login de Instagram).
+- Verificación del negocio en el portafolio comercial de Full House. Full House no es una sociedad: se verifica como persona física con CUIT, con el nombre legal de Matías exactamente como figura en su constancia de ARCA. El portfolio puede seguir llamándose "Full House".
+
+### Cómo accede el sistema a los activos de cada hotel
+
+Hoy Matías trabaja sumándose con su Facebook personal como administrador del portfolio de cada cliente. El sistema **no** usa ese perfil:
+
+- Cada hotel agrega al portfolio de Full House como **socio** de su cuenta publicitaria, su dataset (pixel) y su página. Si Matías es administrador del portfolio del hotel, lo hace él mismo.
+- El sistema usa un **usuario del sistema** del portfolio de Full House con token propio (guardado en Vault). Así no depende del perfil personal de Matías, los tokens no vencen cada 60 días y el hotel puede quitar el acceso cuando quiera.
+- Durante el desarrollo, mientras la app está en modo desarrollo y nivel Limited, alcanza con las cuentas donde Matías es administrador; antes del piloto se pasa al esquema de socio.
+
+Versión de Graph API en `META_GRAPH_VERSION` (confirmar la vigente).
+
+### WhatsApp Cloud API
+
+- Webhook: `GET` de verificación (`hub.mode`, `hub.verify_token`, `hub.challenge`) y `POST` con firma `X-Hub-Signature-256` (HMAC SHA-256 del cuerpo crudo con el app secret). Suscribir campos `messages` y estado de plantillas.
+- Enviar: `POST /{phone-number-id}/messages` (texto, plantilla, interactivo, imagen).
+- Audios e imágenes recibidos: `GET /{media-id}` devuelve una URL temporal; se descarga con el token y se guarda en Supabase Storage.
+- Indicador de escritura: se envía junto con la marca de leído del mensaje entrante (confirmar formato vigente).
+- Anuncios de clic a WhatsApp: el primer mensaje trae `referral` con `source_id` (id del anuncio), `source_type`, `headline` y `ctwa_clid`.
+- Plantillas: gestión por API sobre la WABA; categorías marketing y utility.
+- Multi-hotel: cada hotel conecta su número con **Embedded Signup** (botón en el panel). Se guarda `waba_id`, `phone_number_id` y el token en Vault; se suscribe la app a la WABA. Confirmar si el alta como Tech Provider permite **Coexistence** (número usado a la vez en la app de WhatsApp Business y en la API) para hoteles que no quieren dejar la app.
+- Precios (VERIFICADO en la documentación de Meta): desde el 1/10/2026, 1.000 mensajes de servicio gratis por número por mes y después se cobran a la tarifa de servicio del país. Para Argentina, servicio USD 0,026, utility USD 0,0299 y marketing USD 0,07107 por mensaje (tabla de SleekFlow, PROXY). Desde el 1/10/2026 las plantillas utility se cobran también dentro de la ventana de 24 horas (VERIFICADO). Desde el 21/9/2026, quien llega desde un anuncio de clic a WhatsApp abre una ventana de 7 días con todos los mensajes gratis si el negocio responde dentro de las 24 horas (VERIFICADO). Guardar `pricing_category` y `cost_micros` por mensaje. Los precios viven en `src/integrations/whatsapp/pricing.ts` con fecha de vigencia: el motor de contacto los lee de ahí (`docs/MOTOR-CONTACTO.md`).
+- Política (VERIFICADO): desde el 15/1/2026 Meta prohíbe asistentes de IA de propósito general en la API; los bots de atención, reservas y ventas de cada negocio están permitidos.
+- Plan B mientras no sale Tech Provider: número de prueba de Meta y número propio de Full House.
+
+### Instagram
+
+Webhook de mensajes y envío por la API de Instagram. Misma bandeja y mismo vendedor. Plan B: responder desde la app de Instagram.
+
+### Conversions API web
+
+`POST /{pixel_id}/events` con `event_name`, `event_time`, `event_id` (igual al del pixel del navegador para deduplicar), `action_source: "website"`, `event_source_url`, `user_data` (`em`, `ph` cifrados, `fbc`, `fbp`, `client_ip_address`, `client_user_agent`, `external_id`) y `custom_data` (`value`, `currency`). Probar con `test_event_code`. Token de sistema del dataset; no requiere revisión de app.
+
+### Conversions API para mensajería
+
+`POST /{dataset_id}/events` con `action_source: "business_messaging"`, `messaging_channel: "whatsapp"` y `user_data` con `whatsapp_business_account_id` y `ctwa_clid`. El dataset se crea asociado a la WABA. Meta no deduplica estos eventos: la deduplicación es nuestra. Solo acepta una lista cerrada de nombres de evento (confirmar la lista vigente; incluye `Purchase`, `LeadSubmitted`, `InitiateCheckout`).
+
+### Marketing API (lectura)
+
+`GET /act_{id}/insights` con `level=ad`, `time_increment=1`, rango de fechas y campos: gasto, impresiones, alcance, frecuencia, CPM, clics salientes, acciones de video para hook rate y hold rate, y la acción de conversación iniciada por mensajes. Confirmar nombres exactos de campos y `action_type` en la documentación vigente. Respetar los encabezados de uso para no exceder límites.
+
+### Marketing API (escritura)
+
+Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto existente, **siempre en `PAUSED`**. Activar solo con aprobación en el panel. Nomenclatura: `FH | <hotel> | <persona> | <ángulo> | <formato> | <AAAAMMDD>`. Reglas de pausa y escala: cambian estado o presupuesto del conjunto, en modo prueba por defecto.
+
+## Google
+
+- **Google Ads API.** Desde el 10/9/2026 el developer token dejó de usarse: el nivel de acceso va atado al proyecto de Google Cloud que genera las credenciales OAuth. Explorer se pide desde la página de la Google Ads API en ese proyecto; Basic pide verificación de marca y se revisa en minutos (VERIFICADO). Autenticación OAuth con la cuenta administradora de Full House y encabezado `login-customer-id`. Usar la API REST si la librería pide token.
+  - Lectura: `googleAds:searchStream` con GAQL a nivel campaña y grupo.
+  - Conversiones: `uploadClickConversions` con `gclid` (o `gbraid`/`wbraid`), acción, fecha y hora con zona, valor y moneda. Sin gclid: conversiones mejoradas con email y teléfono cifrados.
+- **GA4.** Envío por Measurement Protocol (`measurement_id` + `api_secret`, con `client_id` capturado de la cookie `_ga` por el script de rastreo). Lectura opcional por Data API con cuenta de servicio.
+
+## TikTok
+
+- **Events API:** `POST https://business-api.tiktok.com/open_api/v1.3/event/track/` con encabezado `Access-Token` (generado en el Administrador de eventos, sin revisión de app), código de pixel, evento, `event_id`, `ttclid` y datos cifrados. Confirmar versión.
+- **Marketing API (reportes):** requiere app aprobada y autorización de cada cuenta publicitaria. Plan B: Windsor.ai o CSV.
+
+## Mercado Pago
+
+- Checkout Pro con el SDK oficial `mercadopago`. La aplicación se creó con la **API de Orders** (la nueva de Mercado Pago, elegida el 6/12/2026). Leé la documentación vigente de "Checkout Pro con Orders" antes de programar. Orden con ítem "Seña <hotel> <fechas>", `external_reference` = id de cotización, URL de notificación, URLs de retorno y vencimiento igual a la validez de la cotización. Si algo que hace falta no existe en Orders, se puede usar la API de Preferences con las mismas credenciales; documentá la decisión.
+- Las credenciales de prueba de Checkout Pro empiezan con `APP_USR`: pertenecen a una cuenta de prueba vendedora creada automáticamente con la aplicación (VERIFICADO). Las credenciales de producción de la cuenta dueña de la aplicación no se usan nunca.
+- Webhook: validar el encabezado `x-signature` (HMAC SHA-256 con el secreto del webhook sobre el manifiesto con `data.id`, `x-request-id` y `ts`) y después consultar `GET /v1/payments/{id}`. Nunca confiar en el cuerpo del webhook.
+- Credenciales: cada hotel carga su access token (guardado en Vault). OAuth para cuentas vinculadas en la fase 2.
+- Para Claude Code: existe el servidor MCP oficial de Mercado Pago (VERIFICADO); agregarlo siguiendo la guía oficial al empezar el día 7.
+
+## Pxsol
+
+API pública v2. Se habilita instalando el módulo "Integraciones Generales (API Keys)" dentro de Pxsol: USD 50 por mes por empresa (VERIFICADO). Documentación en developers.pxsol.com. MVP: lectura de reservas y disponibilidad cada 15 minutos.
+
+## iCal
+
+Respaldo para hoteles que todavía no pasaron a Channex.
+
+- Importar: `node-ical`, cada 15 minutos, por unidad o tipo de unidad. Cada evento se vuelve un `inventory_blocks` con su UID.
+- Exportar: `/api/ical/<token>.ics` por unidad con `ical-generator`, para que Booking y Airbnb bloqueen lo vendido directo.
+- Riesgo: las OTAs refrescan su lado cada varias horas. Por eso la reserva se confirma con doble chequeo, el vendedor sabe si la disponibilidad está verificada y el panel muestra el aviso "sincronización lenta" mientras el hotel esté en este modo.
+
+## Channex (channel manager)
+
+- Qué es: channel manager con API abierta y programa de marca blanca. Conecta Booking.com, Airbnb, Expedia, Google Hotel, Agoda, Hostelworld y más; Despegar se conecta a través de su programa de marca blanca, con mapeo y certificación (VERIFICADO en channex.io).
+- Precio de marca blanca: USD 130 por mes más USD 7 por propiedad por mes (VERIFICADO, precio de lista; confirmar al contratar).
+- Ambientes: `https://staging.channex.io` para desarrollo, con cuentas de prueba de OTAs; producción solo después de pasar la certificación de Channex.
+- Autenticación con clave de API (`CHANNEX_API_KEY`) en encabezado. Leé docs.channex.io antes de escribir código: nombres de recursos, límites y formato del envío de disponibilidad, tarifas y restricciones (ARI).
+- Salida: agrupar cambios de pocos segundos en un solo envío por alojamiento; respetar los límites de pedidos por minuto que indique la documentación; sincronización completa de 365 días cada noche.
+- Entrada: webhook de reservas nuevas, modificadas y canceladas. Guardar en `webhook_events`, procesar por `reserve_inventory()` y confirmar la recepción a Channex (si no se confirma, Channex la vuelve a mandar). Lectura de respaldo cada pocos minutos.
+- Comisiones de OTA: tomar la del canal (si viene) o la configurada por canal en el alojamiento.
+- Pagos de OTA: si la OTA cobra al huésped, el pago entra como `ota_collect`; si cobra el hotel, queda como saldo en la cuenta.
+
+## Afip SDK (factura electrónica de ARCA)
+
+- Librería para Node que maneja los servicios web de ARCA (autenticación y factura electrónica), con modo de homologación para pruebas. Precio y límites a confirmar en afipsdk.com antes de contratar (PROXY).
+- Cada hotel usa su CUIT, punto de venta habilitado para factura electrónica y certificado digital. El contador del hotel genera el certificado con la guía del panel; se guarda en Vault.
+- Comprobantes: factura A, B o C, notas de crédito asociadas, PDF con código QR según especificación de ARCA.
+- Comprobantes para turistas extranjeros: preparados y apagados hasta que el contador del hotel valide el tratamiento.
+- Variables: `AFIPSDK_ACCESS_TOKEN`, `ARCA_MODE=homologation|production`.
+
+## ElevenLabs
+
+- Transcripción: `POST https://api.elevenlabs.io/v1/speech-to-text` con el archivo y el modelo de `ELEVENLABS_STT_MODEL`. Scribe v2 cuesta USD 0,22 por hora de audio (PROXY, tabla de precios citada por Stork.AI). Confirmar id del modelo.
+- Fase 2, llamadas: ElevenLabs Agents a USD 0,08 por minuto, con Claude como modelo y número de Twilio o SIP; el modelo y la telefonía se pagan aparte (PROXY).
+
+## Resend (email transaccional y de marketing)
+
+- Precios (VERIFICADO, precio de lista): transaccional gratis hasta 3.000 emails por mes; marketing gratis hasta 1.000 contactos, USD 40 por mes hasta 5.000 y USD 80 hasta 10.000, con envíos ilimitados.
+- Dominio: cada hotel autentica su dominio (o un subdominio, ej. `mail.hotel.com.ar`) con SPF, DKIM y DMARC. El panel muestra los registros DNS exactos y verifica.
+- Envíos automáticos (confirmaciones, check-in online, recordatorios) por la API de envío. Campañas por la API de marketing de Resend (contactos, segmentos y envíos masivos; confirmar nombres vigentes en la documentación).
+- Eventos por webhook firmado: entregado, abierto, clic, rebote, queja. Guardar en `email_events` y actualizar `suppressions`.
+- Baja con un clic: encabezados `List-Unsubscribe` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` en todo email de marketing (lo exigen Gmail y Yahoo para remitentes masivos).
+- Plantillas con React Email.
+
+## Meta: públicos personalizados para retargeting
+
+Marketing API, públicos personalizados por lista de clientes con email y teléfono cifrados (SHA-256). Requiere aceptar los términos de públicos personalizados en cada cuenta publicitaria. Solo se suben huéspedes con consentimiento `retargeting`. Sincronización diaria desde los segmentos que pide el motor de contacto, por `outbox` (`meta_custom_audience`).
+
+## Sentry
+
+SDK oficial. Sentry con `@sentry/nextjs` y en las tareas de Trigger.dev.
+
+## Windsor.ai (opcional)
+
+Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes de USD 19 a 99 por mes según cantidad de fuentes (PROXY). Adaptador `src/integrations/windsor/` que escribe en `ad_insights_daily` con el mismo formato que los conectores nativos.
+
+## Registro de versiones
+
+| Integración | Versión usada | Verificada el | Notas |
+| --- | --- | --- | --- |
+| Meta Graph API | | | |
+| Google Ads API | | | |
+| TikTok Business API | | | |
+| Mercado Pago SDK | | | |
+| Pxsol API | | | |
+| Channex API | | | |
+| Afip SDK | | | |
+| Resend | | | |
+| ElevenLabs STT | | | |

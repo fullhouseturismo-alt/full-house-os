@@ -1,0 +1,29 @@
+# dependencias
+node_modules/
+
+# builds
+.next/
+out/
+dist/
+.vercel/
+.trigger/
+
+# secretos
+.env
+.env.local
+.env.*.local
+.env.production
+
+# tests
+playwright-report/
+test-results/
+coverage/
+.playwright-mcp/
+
+# sistema
+.DS_Store
+Thumbs.db
+*.log
+
+# configuración personal de Claude Code
+.claude/settings.local.json

@@ -1,0 +1,113 @@
+# Bitácora de Full House OS
+
+## Estado actual
+
+- **Día en curso:** 0 (en curso: falta conectar Supabase, Vercel y Sentry y subir el primer commit)
+- **Próximo comando:** `/dia-00` (terminar), después `/siguiente` (día 1)
+- **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
+- **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
+- **Última actualización:** 7/12/2026
+
+## Plan de 19 días
+
+- [ ] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP
+- [ ] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
+- [ ] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
+- [ ] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
+- [ ] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web
+- [ ] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
+- [ ] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
+- [ ] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
+- [ ] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
+- [ ] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
+- [ ] Día 10: motor de reservas web
+- [ ] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4)
+- [ ] Día 12: centro de pauta (ingesta, atribución, CPQL, ROAS real, lectura de 4 partes, públicos de retargeting)
+- [ ] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic)
+- [ ] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas)
+- [ ] Día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas
+- [ ] Día 16: satisfacción y reputación (pulso, encuestas, aspectos, mapa, reseñas)
+- [ ] Día 17: revenue y finanzas, copiloto, informe semanal, personas
+- [ ] Día 18: biblioteca de creativos, publicación en Meta, reglas, consola multi-hotel
+- [ ] Día 19: blindaje, alta guiada de hoteles, salida a producción del piloto
+
+## Dos frentes en paralelo (opcional, desde el día 10)
+
+Se preparan al terminar el día 9 con `/siguiente` (ver "Preparar los dos frentes" en `.claude/skills/siguiente/SKILL.md`).
+
+| Frente | Carpeta | Rama | Días, en este orden |
+| --- | --- | --- | --- |
+| A | `full-house-os` | `frente-a` | 10, 13, 14, 16 |
+| B | `full-house-os-b` | `frente-b` | 11, 12, 15, 17, 18 |
+| Juntos | `full-house-os` | `main` | 19 |
+
+Reglas: cada frente trae `main` al empezar y pasa su trabajo a `main` al terminar cada día con `npm run check` en verde. `trigger:dev` corre solo en el frente A. El frente B usa el puerto 3001.
+
+### Migraciones entre frentes
+
+(Si un frente aplica una migración, la anota acá con fecha y nombre.)
+
+## Aprobaciones externas
+
+| Pedido | Pedido el | Estado | Plan B activo |
+| --- | --- | --- | --- |
+| Verificación del negocio en Meta | Antes del 7/12/2026 (fecha exacta sin anotar) | En revisión | |
+| App de Meta: Marketing API (ads_read, ads_management) | Sin pedir (la app no está creada) | Pendiente | Windsor.ai o cuentas propias |
+| Meta Tech Provider + permisos de WhatsApp | Sin pedir (la app no está creada) | Pendiente | Número de prueba de Meta (cuando exista la app) |
+| Permiso de mensajes de Instagram | Sin pedir (la app no está creada) | Pendiente | Responder desde la app |
+| Google Ads API (Explorer o Basic) | Sin pedir | Pendiente | Modo simulado |
+| TikTok Marketing API | Sin pedir | Pendiente | Windsor.ai o CSV |
+| Mercado Pago credenciales de producción | Sin pedir | Pendiente | Credenciales de prueba (cargadas el 7/12/2026) |
+| Channex: cuenta de staging | Antes del 7/12/2026 | Lista (API key cargada) | |
+| Channex: marca blanca (White Label) | Antes del 7/12/2026 | Pendiente | iCal |
+| Channex: certificación para producción | | Pendiente (después del día 8) | iCal o Pxsol en el piloto |
+| ARCA: certificado del hotel piloto (lo genera su contador) | Afip SDK salteado por ahora | Pendiente | Homologación en modo simulado |
+| Dominio de email del hotel piloto verificado en Resend | | Pendiente | Dominio de Full House |
+
+## Pendientes de Matías antes de ciertos días
+
+- Antes del día 7: crear la cuenta de prueba compradora de Mercado Pago.
+- Antes del día 8: tener la cuenta de staging de Channex.
+- Opcional antes del día 9: cuenta de Afip SDK. Sin ella, la facturación de ARCA se construye en modo simulado y se conecta cuando un hotel la pida (el certificado lo genera el contador de ese hotel).
+
+## Claves faltantes en .env.local (revisado el 7/12/2026 con `node scripts/check-env.mjs`)
+
+Completas: Supabase dev, Claude, ElevenLabs, Trigger.dev, Mercado Pago de prueba (access token), Channex staging, Resend y Sentry.
+
+Vacías (el sistema usa modo simulado mientras tanto):
+
+- **Para el día 1:** `AGENCY_ADMIN_EMAILS`.
+- **Meta (antes del día 4 y 5):** `META_APP_ID`, `META_APP_SECRET`, `META_SYSTEM_USER_TOKEN`, `META_BUSINESS_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TEST_PHONE_NUMBER_ID`, `WHATSAPP_TEST_WABA_ID`, `WHATSAPP_TEST_ACCESS_TOKEN`, `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_CAPI_TEST_EVENT_CODE`. `META_WA_CONFIG_ID` recién cuando salga Tech Provider.
+- **Google (antes del día 11):** `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` (se genera el día 11), `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET`.
+- **TikTok (antes del día 11):** `TIKTOK_PIXEL_CODE`, `TIKTOK_EVENTS_ACCESS_TOKEN`, `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET`.
+- **Webhooks (se generan en su día):** `MP_WEBHOOK_SECRET` (día 7), `CHANNEX_WEBHOOK_SECRET` (día 8), `RESEND_WEBHOOK_SECRET` (día 13).
+- **Opcionales o más adelante:** `AFIPSDK_ACCESS_TOKEN` (antes del día 9, opcional), `COPILOT_DB_URL` (día 17), `SUPABASE_PROD_DB_URL` (día 19), `WINDSOR_API_KEY`.
+
+## Para probar (Matías)
+
+(Claude Code deja acá los pasos de prueba de cada día.)
+
+## Decisiones pendientes
+
+- **Meta:** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Hace falta antes del día 4 para probar WhatsApp de verdad.
+- **Google y TikTok:** pedir el acceso a Google Ads API y a TikTok Marketing API. No urge: se usan desde el día 11.
+- **Material de La Guarida** (ya tenés: el export de GoHighLevel y acceso de administrador a su cuenta publicitaria de Meta). Falta pedir a Milagros o Verónica:
+  - Conformidad de la dueña para usar el sistema con sus datos y su WhatsApp.
+  - Unidades, tipos, capacidad y fotos.
+  - Tarifario de los próximos 6 meses, estadía mínima y diferencias por medio de pago.
+  - Políticas: edad mínima, mascotas, cancelación, horarios de check-in y check-out, seña.
+  - Preguntas frecuentes y cómo llegar.
+  - Alias y titular para transferencias.
+  - Acceso a su Mercado Pago (o un access token).
+  - Qué usa hoy para calendario y OTAs, y en qué OTAs publica.
+  - Reservas futuras ya vendidas (Excel o exportación).
+  - Datos fiscales: CUIT, condición de IVA, punto de venta y contacto del contador.
+  - Qué datos pide el municipio o la provincia en la ficha de pasajeros.
+  - Dominio de su web y quién lo administra.
+  - Lo más urgente es lo que necesita el vendedor para cotizar (unidades, tarifario y políticas): hace falta para el día 5.
+- **Agenda:** confirmar los horarios propuestos para los días 5, 7, 8, 9, 14 y 19.
+- **Firma de los commits:** qué nombre y mail usar (se sugiere el mail "noreply" de GitHub).
+
+## Historial
+
+(Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)

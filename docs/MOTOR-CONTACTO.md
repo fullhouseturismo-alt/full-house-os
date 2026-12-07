@@ -1,0 +1,115 @@
+# Motor de contacto
+
+El motor de contacto decide, para cada mensaje de marketing o de relación, **si** se manda, **por qué canal** y **cuándo**. Existe por dos razones: que el hotel casi nunca pague una plantilla de WhatsApp de marketing, y que el huésped nunca sienta que lo persiguen.
+
+Regla dura: **ningún módulo manda marketing directo.** Campañas de email, secuencias del viaje del huésped, reactivación, relleno de fechas flojas y seguimiento de cotizaciones pasan todos por `requestContact()`.
+
+## Qué cuesta cada canal
+
+Los precios viven en `src/integrations/whatsapp/pricing.ts` y en la tabla de email, con fecha de vigencia y etiqueta. Valores al 16/11/2026:
+
+| Canal | Costo | Etiqueta |
+| --- | --- | --- |
+| Email de marketing (Resend) | Gratis hasta 1.000 contactos; USD 40 por mes hasta 5.000; envíos ilimitados | VERIFICADO (precio de lista) |
+| WhatsApp de servicio (el huésped escribió primero, ventana de 24 h) | 1.000 respuestas gratis por número por mes; después USD 0,026 cada una | PROXY |
+| WhatsApp desde anuncio de clic a WhatsApp | Todos los mensajes gratis durante 7 días si se responde dentro de las 24 h | VERIFICADO |
+| Plantilla utility (confirmaciones, recordatorios) | Se cobra siempre, también dentro de la ventana; USD 0,0299 | VERIFICADO (regla) / PROXY (precio) |
+| Plantilla de marketing de WhatsApp | USD 0,071 cada una | PROXY |
+| Retargeting en Meta | Se paga por impresión, no por contacto | |
+
+Cuando Meta cambie precios, se actualiza `pricing.ts` y el motor recalcula solo.
+
+## La escalera de canales
+
+Para cada pedido de contacto, el motor prueba en orden y se queda con el primer escalón que sirve:
+
+1. **Conversación abierta.** Si el huésped escribió hace poco y la ventana de 24 h (o la de 7 días de un anuncio) sigue abierta, se responde ahí.
+2. **Email.** Canal de remarketing por defecto. Requiere email válido, sin baja ni supresión.
+3. **Invitación a escribir.** El email, Instagram o el conserje llevan un botón de WhatsApp con texto precargado (`https://wa.me/<numero>?text=...` con código de referencia). El huésped abre la conversación: no hace falta plantilla de marketing y la respuesta entra en las 1.000 gratis del mes.
+4. **Retargeting con clic a WhatsApp.** El huésped entra en un público personalizado de Meta (solo si permitió este uso). Se paga la impresión; quien escribe tiene 7 días de mensajes gratis.
+5. **Plantilla de marketing paga.** Solo si se cumplen las tres: consentimiento explícito de WhatsApp de marketing, ya respondió alguna vez por WhatsApp, y el valor esperado supera el umbral (inicial: 20 veces el costo de la plantilla, HIPÓTESIS).
+
+Los mensajes de servicio (confirmación, datos de la estadía, check-in online) no pasan por los topes, pero sí por la elección del canal más barato que alcance: si la ventana está abierta, mensaje de sesión; si no, email; plantilla utility solo cuando el email no alcanza (ej. no hay email o el aviso es urgente).
+
+## Valor esperado
+
+`valor_esperado = probabilidad_de_reserva × margen_esperado − costo_del_canal`
+
+- **Probabilidad de reserva:** por segmento, canal y propósito. Arranca con reglas (tabla en `contact_policies`) y aprende con distribución Beta (aciertos y fallos), igual que el motor de ofertas.
+- **Margen esperado:** tarifa media del segmento para las fechas objetivo por noches típicas, menos comisión cero (venta directa).
+- Si dos pedidos compiten por el mismo huésped el mismo día, gana el de mayor valor esperado; el otro se reprograma dentro de su ventana o se descarta con motivo.
+
+## Reglas para no ser intenso
+
+Valores iniciales (HIPÓTESIS), editables por hotel en `contact_policies`:
+
+- Máximo **1 mensaje de marketing por semana** por huésped, sumando todos los canales, y **3 por mes**.
+- **WhatsApp de marketing: máximo 1 por mes** y solo con consentimiento explícito.
+- **Horario:** de 10:00 a 20:30 en la zona horaria del huésped (si no se conoce, la del hotel). Nada domingos antes de las 11.
+- **Silencios automáticos:**
+  - Alojado: solo mensajes de servicio.
+  - Con reserva futura: solo información de su estadía y ofertas de pre-llegada (máximo 1).
+  - Queja o pulso de 3 o menos en los últimos 60 días: solo recuperación, nada de venta.
+  - Ignoró dos WhatsApp seguidos: WhatsApp en pausa 90 días, sigue el email.
+  - No abrió 6 emails seguidos: pasa a frecuencia mensual; a los 12, se deja de enviar.
+  - Pidió la baja de un canal: nunca más por ese canal.
+- **Consentimiento por canal** (`consents`): email, WhatsApp de marketing, retargeting. Siempre opcional, nunca premarcado, con fecha, fuente y texto aceptado.
+
+## Presión de contacto
+
+Puntaje por huésped que suma contactos de marketing de los últimos 7 y 30 días ponderados por canal (WhatsApp pesa más que email), y resta respuestas e interacciones positivas. Si supera el umbral, el motor espera aunque los topes lo permitan. Se ve en la ficha y en el panel.
+
+## Cómo entiende a cada huésped
+
+Antes de decidir, el motor lee la ficha: etapa, estadías anteriores, ocasión, qué compró, qué valoró, tono de la última charla, qué abrió y qué no, último contacto y fechas libres del hotel. El contenido lo arma Claude (Haiku para variantes, Sonnet para campañas) con las reglas de tono de `docs/AGENTE-VENDEDOR.md`: rioplatense, corto, sin frases de IA, sin bajar precio.
+
+## Relleno de fechas flojas
+
+Tarea diaria (07:00 hora del hotel):
+
+1. Mira la ocupación de las próximas 2 a 8 semanas contra el objetivo del hotel (por fecha, con feriados y fines de semana largos marcados).
+2. Si hay hueco, elige el segmento que históricamente vino en esa época y con mejor valor.
+3. Arma la campaña con una de las cinco palancas (paquete, nombre o temática, escasez real, bonus, reductores de riesgo). Nunca baja de precio.
+4. La deja para aprobar con un toque (WhatsApp al encargado y panel). Con el tiempo, el hotel puede ponerla en automático.
+5. Ejecuta por la escalera: email primero, después invitación a escribir y retargeting.
+
+## Interfaz
+
+```ts
+requestContact({
+  orgId, guestId,
+  purpose: 'marketing' | 'relationship' | 'service' | 'recovery',
+  source: 'campaign' | 'journey' | 'gap_fill' | 'quote_followup' | 'abandoned_booking' | 'reactivation',
+  priority: number,           // 1 a 100
+  allowedChannels: Channel[], // los que el pedido acepta
+  content: ContentByChannel,  // variantes por canal
+  window: { notBefore, notAfter },
+  dedupKey: string
+}): Promise<
+  | { decision: 'scheduled', channel, sendAt, expectedValue, cost }
+  | { decision: 'rejected', reason: RejectReason }
+>
+```
+
+Cada llamada queda en `contact_log` con decisión, canal, costo estimado, valor esperado, motivo y resultado posterior (entregado, abierto, respondido, reserva).
+
+## Tablas
+
+- `contact_policies`: topes, horario, silencios, umbral, precios por canal, modo (aprobación o automático) por fuente.
+- `contact_log`: una fila por pedido con decisión y resultado.
+- `consents`: por huésped y canal.
+- `suppressions`: bajas, rebotes, quejas por canal.
+- `contact_learning`: parámetros Beta por hotel, segmento, canal y propósito.
+
+## Panel de presión de contacto
+
+Contactos por canal y semana, rechazados por tope (y por qué), costo de WhatsApp del mes contra presupuesto, reservas atribuidas por campaña y por canal, bajas y quejas. Alerta si las bajas pasan el 0,5% de una campaña o las quejas el 0,1%.
+
+## Tests obligatorios
+
+- Tres campañas el mismo día al mismo huésped: sale una.
+- Sin consentimiento de WhatsApp: nunca plantilla de marketing.
+- Con email válido y sin presión: nunca plantilla paga para el mismo propósito.
+- Fuera de horario: se reprograma, no se manda.
+- Huésped alojado: ninguna venta.
+- Baja: ningún envío posterior por ese canal.

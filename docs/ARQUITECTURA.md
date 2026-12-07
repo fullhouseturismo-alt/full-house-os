@@ -1,0 +1,142 @@
+# Arquitectura
+
+## Principios
+
+1. **Una sola base de datos** para operar y analizar (Supabase Postgres). Menos piezas, menos errores.
+2. **La app recibe, el motor de tareas ejecuta.** Los webhooks responden rápido y encolan; el trabajo pesado (IA, envíos, ingesta) corre en Trigger.dev con reintentos.
+3. **Cada proveedor detrás de un adaptador** en `src/integrations/<proveedor>/` con la misma forma: `client.ts` (llamadas), `types.ts` (zod), `mock.ts` (modo simulado), `index.ts` (elige real o simulado según `<PROVEEDOR>_MODE`).
+4. **Nada se pierde ni se duplica:** `webhook_events` con id externo único a la entrada y `outbox` con `dedup_key` a la salida.
+5. **Todo número sabe de dónde viene:** cada evento y métrica lleva su etiqueta de confianza.
+6. **Un solo camino para el inventario:** toda reserva se crea o se mueve por `reserve_inventory()`. Nadie escribe directo en `reservations` ni en `reservation_units`.
+7. **Un solo camino para el marketing:** todo contacto de marketing o relación pasa por `requestContact()` (`docs/MOTOR-CONTACTO.md`).
+
+## Piezas y por qué
+
+| Pieza | Rol | Por qué |
+| --- | --- | --- |
+| Next.js en Vercel | Paneles, conserje, API y webhooks | TypeScript de punta a punta, previews por cambio, servidor MCP |
+| Supabase | Postgres, Auth (link mágico por email), Storage (audios, fotos, creativos), Realtime (bandeja), Vault (tokens) | Una pieza en vez de cinco, RLS nativa, MCP oficial |
+| Trigger.dev | Tareas en segundo plano, esperas largas, programación por horario | Sin límite de tiempo, reintentos, panel de ejecuciones, esperas duraderas para secuencias |
+| Claude API | Vendedor, extracción, análisis, copiloto, informes | Calidad en castellano y uso de herramientas; Haiku para volumen barato |
+| ElevenLabs Scribe | Transcripción de audios | Buena precisión, USD 0,22 por hora, mismo proveedor que la voz de fase 2 |
+| WhatsApp Cloud API | Canal principal | Directo con Meta, ctwa_clid en el webhook, sin costo de intermediario |
+| Mercado Pago Checkout Pro | Señas | Link apto para chat y webhook de confirmación |
+| Channex (marca blanca) | Channel manager | Conexiones certificadas con las OTAs sin años de trámites propios; API abierta |
+| Afip SDK | Factura electrónica de ARCA | Maneja la autenticación y los servicios de ARCA desde Node, con homologación |
+| Resend + React Email | Email transaccional y de marketing | Simple en TypeScript, envíos ilimitados en marketing, plantillas como componentes |
+| Sentry | Errores | Aviso inmediato y lectura por MCP |
+
+## Flujos principales
+
+### 1. Mensaje entrante de WhatsApp
+
+1. `POST /api/webhooks/whatsapp` valida la firma `X-Hub-Signature-256` con el app secret.
+2. Guarda el payload en `webhook_events` (si el id ya existe, responde 200 y termina).
+3. Identifica el alojamiento por `phone_number_id` (tabla `integrations`).
+4. Resuelve el huésped por `wa_id` y teléfono; crea o actualiza `guest_identities`.
+5. Crea o actualiza la conversación. Si el mensaje trae `referral` (anuncio de clic a WhatsApp), guarda `source_id` (id del anuncio), `ctwa_clid` y titular, y registra la identidad `ctwa_clid`. Calcula vencimientos de la ventana de servicio (24 h) y de la ventana de entrada gratuita.
+6. Guarda el mensaje. Si es audio, encola `transcribe-audio`.
+7. Encola `seller-reply` con espera corta para juntar mensajes seguidos del huésped (8 a 20 segundos).
+8. Responde 200 en menos de 1 segundo.
+
+### 2. Respuesta del vendedor (`seller-reply`)
+
+1. Si `bot_state` no es `active` o el modo es `off`, termina.
+2. Chequea presupuesto mensual de IA y WhatsApp del alojamiento.
+3. Arma el contexto: instrucciones del vendedor, base de conocimiento y políticas del alojamiento (con caché de instrucciones), perfil del huésped, oportunidad abierta, últimos 30 mensajes y resumen de lo anterior.
+4. Llama a Claude con herramientas en bucle (máximo 6 vueltas). Ver `docs/AGENTE-VENDEDOR.md`.
+5. Según el modo: `shadow` guarda borrador y avisa al encargado; `copilot` envía solo si la intención está habilitada y la confianza es alta, si no, borrador; `autopilot` envía.
+6. Envío: indicador de escritura, demora corta variable, uno o dos mensajes como máximo.
+7. Encola `extract-conversation` (Haiku) para actualizar oportunidad, perfil, puntaje y eventos.
+
+### 3. Seña pagada
+
+1. `POST /api/webhooks/mercadopago` valida la firma `x-signature` con el secreto del webhook.
+2. Guarda en `webhook_events`; consulta el pago a la API de Mercado Pago (nunca confía en el cuerpo del webhook).
+3. Si está aprobado: registra `payments`, vuelve a pasar por `reserve_inventory()`, confirma la reserva, encola `push-ari` hacia Channex, evento `deposit_paid` (verified), encola conversiones en `outbox`, avisa al huésped y al hotel, dispara la secuencia de confirmación.
+4. Si ya no hay disponibilidad: no confirma, alerta urgente al encargado y crea tarea.
+
+### 4. Conversiones salientes
+
+Tarea programada cada minuto `dispatch-outbox`: toma pendientes por lote, llama al adaptador, guarda respuesta, reintenta con espera exponencial hasta 8 intentos, después `dead` con alerta.
+
+### 5. Ingesta de pauta
+
+Tarea programada 05:30 (hora de Argentina) `ingest-ads` por cuenta: baja insights del día anterior y re-baja los últimos 7 días (las plataformas ajustan números). Después corre `compute-attribution` y `refresh-kpis`.
+
+### 6. Viaje del huésped
+
+Los eventos disparan `journey_runs`. La tarea `run-journey` avanza paso a paso con esperas duraderas de Trigger.dev; antes de cada paso revisa condiciones (por ejemplo, si el huésped ya respondió o ya reservó, el seguimiento se cancela). Los pasos de marketing y relación piden permiso a `requestContact()`; si el motor rechaza, el paso queda registrado con el motivo y la secuencia sigue.
+
+### 7. Trabajos programados
+
+| Tarea | Cuándo | Qué hace |
+| --- | --- | --- |
+| `push-ari` | ante cada cambio (agrupado) | Disponibilidad, tarifas y restricciones a Channex |
+| `full-ari-sync` | 02:30 | Envío completo de 365 días a Channex |
+| `pull-channex-bookings` | cada 5 min | Lectura de respaldo de reservas de OTAs |
+| `daily-close` | 03:00 (hora del alojamiento) | Cierre diario y reporte |
+| `gap-fill` | 07:00 (hora del alojamiento) | Detecta fechas flojas y propone campañas |
+| `sync-custom-audiences` | 04:00 | Públicos de retargeting a Meta |
+| `contact-learning` | 04:30 | Actualiza el aprendizaje del motor de contacto |
+| `registration-retention` | 05:00 | Borra fichas de pasajeros vencidas |
+| `sync-ical` | cada 15 min | Importa calendarios de OTAs (hoteles sin Channex) |
+| `sync-pxsol` | cada 15 min | Lee reservas y disponibilidad de Pxsol |
+| `dispatch-outbox` | cada minuto | Envía conversiones y mensajes pendientes |
+| `ingest-ads` | 05:30 | Pauta del día anterior y últimos 7 días |
+| `refresh-kpis` | 06:00 | Llena `kpi_daily` |
+| `evaluate-ad-rules` | cada hora | Reglas de pausa y escala |
+| `weekly-report` | lunes 08:30 | Informe semanal por alojamiento |
+| `generate-personas` | día 1 de cada mes | Personas y briefs |
+| `budget-guard` | cada hora | Alertas al 80% y corte al 100% |
+
+### 8. Copiloto
+
+Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`. La consulta corre con `COPILOT_DB_URL` (rol `copilot_ro`), dentro de una transacción con `set_config('app.org_id', ...)`, `statement_timeout` de 5 segundos y límite de 500 filas. Se valida que sea un solo `select` o `with` sobre el esquema `analytics`.
+
+### 9. Motor de contacto
+
+1. Un módulo llama a `requestContact()` con huésped, propósito, canales posibles, contenido, ventana y `dedup_key`.
+2. El motor lee ficha, consentimientos, supresiones, `contact_log` reciente y política del hotel.
+3. Aplica silencios y topes. Si no pasa, registra `rejected` con motivo.
+4. Recorre la escalera de canales y calcula el valor esperado de cada escalón.
+5. Elige canal y horario (dentro de la ventana y del horario permitido), registra `scheduled` y encola el envío en `outbox`.
+6. Los resultados (entregado, abierto, respondido, reserva) actualizan `contact_log` y los parámetros de aprendizaje.
+
+### 10. Channel manager
+
+- **Salida:** cualquier cambio de reserva, bloqueo, tarifa o restricción encola `push-ari` con el rango afectado. La tarea espera unos segundos para agrupar cambios del mismo alojamiento y manda un solo envío a Channex. Resultado en `ari_sync_log`.
+- **Entrada:** `POST /api/webhooks/channex` guarda en `webhook_events`, responde rápido y encola `process-ota-booking`, que pasa por `reserve_inventory()`. Si choca: `overbooking_alerts`, alerta urgente y sugerencia de reubicación. Al terminar, confirma la recepción a Channex.
+
+### 11. Cierre diario
+
+`daily-close` a la hora configurada por alojamiento (03:00 por defecto): carga las noches en las cuentas, marca no-shows según política, recalcula `kpi_daily` del día y manda el reporte por email al dueño y al encargado.
+
+## Patrones de código
+
+- **Adaptadores con modo simulado:** permiten construir y probar todo aunque una aprobación no haya salido.
+- **Cliente de IA único** (`src/ai/client.ts`): elige modelo por propósito, aplica caché de instrucciones, registra en `ai_runs`, corta si el presupuesto se agotó.
+- **Validación en los bordes:** todo lo que entra (formularios, webhooks, respuestas de APIs) pasa por zod.
+- **Acciones de servidor con la sesión del usuario** para que RLS proteja; clave secreta solo en webhooks y tareas, siempre con `org_id` explícito.
+- **Tokens de terceros en Vault:** la tabla guarda solo el id del secreto.
+
+## Entornos y despliegue
+
+- GitHub privado. Vercel conectado: cada rama genera un preview; `main` es producción.
+- Variables de entorno de producción cargadas en Vercel y en Trigger.dev (no en archivos).
+- Migraciones: a desarrollo con `npm run db:push`; a producción solo con `/desplegar` (usa `SUPABASE_PROD_DB_URL`).
+- Tareas de Trigger.dev: `npx trigger.dev@latest deploy` desde `/desplegar`.
+
+## Pruebas
+
+| Tipo | Dónde | Qué cubre |
+| --- | --- | --- |
+| Unidad | `tests/unit/` | Lógica de `domain/`: cotizador, disponibilidad, motor de ofertas, motor de contacto, atribución, métricas |
+| Concurrencia | `tests/concurrency/` | Candado contra la doble venta (20 confirmaciones simultáneas, pasa una) |
+| RLS | `tests/rls/` | Aislamiento entre hoteles por tabla |
+| Punta a punta | `tests/e2e/` | Login, bandeja, cotización, pago simulado, calendario, check-in y check-out, motor de reservas, baja de email, conserje |
+| Evals | `tests/evals/` | Calidad del vendedor y del copiloto |
+
+## Escala
+
+Índices por `org_id` y fecha en tablas grandes. `events` se particiona por mes cuando pase los 10 millones de filas. En la fase 2, exportación nocturna a BigQuery para modelos (BigQuery ML) y Looker Studio.
