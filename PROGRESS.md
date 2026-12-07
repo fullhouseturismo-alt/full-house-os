@@ -64,6 +64,19 @@ Reglas: cada frente trae `main` al empezar y pasa su trabajo a `main` al termina
 | ARCA: certificado del hotel piloto (lo genera su contador) | Afip SDK salteado por ahora | Pendiente | Homologación en modo simulado |
 | Dominio de email del hotel piloto verificado en Resend | | Pendiente | Dominio de Full House |
 
+## Agenda (confirmada por Matías el 7/12/2026)
+
+Arranque del día 1: miércoles 9/12/2026, un día de trabajo por día hábil. Días en que Matías está presente de 10 a 12:
+
+| Día | Fecha | Para qué |
+| --- | --- | --- |
+| 5 | martes 15/12 | Vendedor IA y prueba por WhatsApp |
+| 7 | jueves 17/12 | Reservas y pago de prueba con Mercado Pago |
+| 8 | viernes 18/12 | Channex |
+| 9 | lunes 21/12 | Recepción, caja y ARCA |
+| 14 | miércoles 30/12 | Reglas del motor de contacto |
+| 19 | viernes 8/1/2027 | Salida a producción |
+
 ## Pendientes de Matías antes de ciertos días
 
 - Antes del día 7: crear la cuenta de prueba compradora de Mercado Pago.
@@ -105,7 +118,6 @@ Vacías (el sistema usa modo simulado mientras tanto):
   - Qué datos pide el municipio o la provincia en la ficha de pasajeros.
   - Dominio de su web y quién lo administra.
   - Lo más urgente es lo que necesita el vendedor para cotizar (unidades, tarifario y políticas): hace falta para el día 5.
-- **Agenda:** confirmar los horarios propuestos para los días 5, 7, 8, 9, 14 y 19.
 
 ## Historial
 
