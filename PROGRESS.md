@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Día en curso:** 0 (en curso: falta conectar Supabase, Vercel y Sentry y subir el primer commit)
+- **Día en curso:** 0 (en curso: repositorio en GitHub listo; falta conectar Supabase, Vercel y Sentry con `/mcp`)
 - **Próximo comando:** `/dia-00` (terminar), después `/siguiente` (día 1)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
@@ -106,8 +106,9 @@ Vacías (el sistema usa modo simulado mientras tanto):
   - Dominio de su web y quién lo administra.
   - Lo más urgente es lo que necesita el vendedor para cotizar (unidades, tarifario y políticas): hace falta para el día 5.
 - **Agenda:** confirmar los horarios propuestos para los días 5, 7, 8, 9, 14 y 19.
-- **Firma de los commits:** qué nombre y mail usar (se sugiere el mail "noreply" de GitHub).
 
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 7/12/2026: día 0 (parcial). Programas revisados, `scripts/check-env.mjs`, Project ID en `.mcp.json`, Context7 y Playwright probados, repositorio subido a GitHub, aprobaciones y material de La Guarida anotados. Commit `9a96f85`.
