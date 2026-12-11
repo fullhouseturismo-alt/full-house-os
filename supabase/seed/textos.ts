@@ -127,11 +127,11 @@ export type Contexto = {
 
 const SALUDOS = [
   "Hola!",
-  "Hola, buenas tardes",
+  "Hola, buenas tardes.",
   "Buenas!",
   "Hola, cómo va?",
-  "Buen día",
-  "Hola, buenas noches",
+  "Buen día.",
+  "Hola, buenas noches.",
 ];
 const FECHAS = (c: Contexto) => `del ${c.desde} al ${c.hasta}`;
 const GRUPO = (c: Contexto) =>

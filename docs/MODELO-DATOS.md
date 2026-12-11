@@ -73,6 +73,26 @@ Funciones agregadas en la migración del día 1 (además de las de arriba):
 - Enum `agency_access_level` (`full` | `commercial`) para `agency_clients.access_level`. `profiles` guarda también `email` (lo copia el trigger `handle_new_user`).
 - `audit_log` no se edita ni se borra desde la interfaz; cada usuario escribe solo a su nombre.
 
+Agregado el día 2 (migraciones `20261211170000` a `20261211171000`):
+
+- `can_read(org, área)` decide la lectura de cada tabla de negocio por área:
+  - `ops`: cualquier miembro y la agencia (`unit_types`, `units`, `tasks`, `housekeeping_logs`).
+  - `business`: dueño, encargado, recepción, ventas y la agencia (huéspedes, conversaciones, reservas, ofertas, satisfacción, canales).
+  - `marketing`: dueño, encargado, ventas y la agencia (pauta, email, motor de contacto, `ai_runs`, `outbox`). Recepción no.
+  - `finance`: dueño, encargado, recepción y la agencia con acceso `full` (cuentas, pagos, caja, facturas, ficha de pasajeros).
+  - `management`: dueño, encargado y la agencia con acceso `full` (`costs`, `budgets`, `kpi_daily`).
+- `private.org_table(tabla, área, roles)` arma RLS, trigger de `updated_at` y políticas de cada tabla. Sin roles de escritura, la tabla solo la escriben webhooks y tareas (por ejemplo `reservations` y `reservation_units`: el día 7 se escriben solo con `reserve_inventory()`).
+- Pendiente para el día 9: hoy `housekeeping` y `maintenance` leen las tablas `ops` de todo el cliente, no solo de su alojamiento.
+- `guest_registrations.document_number_encrypted` no tiene permiso de lectura para la interfaz (se lee el día 9 con una función que registra el acceso).
+- `webhook_events` y `eval_runs` no tienen `org_id` ni políticas: solo los usa la clave secreta.
+- `availability(property, check_in, check_out, channel?)`: por tipo y noche, unidades activas menos reservas activas (con y sin unidad asignada) menos bloqueos, con la marca `verified` según la fuente de verdad del alojamiento. Corre con los permisos de quien la llama.
+- `store_secret(secreto, nombre, descripción)` y `read_secret(id)`: Vault, solo para el rol de servicio.
+- `refresh_kpi_daily(property, desde, hasta)`: copia `analytics.v_kpi_daily` en `kpi_daily`. Solo rol de servicio.
+- Triggers: `refresh_guest_value` (valor de vida = total de reservas confirmadas, alojadas o cerradas; estadías = reservas cerradas), `refresh_folio_balance` (saldo de la cuenta = suma de sus movimientos; los pagos van en negativo) y `sync_reservation_units_active`.
+- Tiempo real activado en `conversations` y `messages`.
+- Las vistas `analytics.*` usan `security_invoker`: cada usuario ve lo que le permiten las tablas. El esquema todavía no está expuesto en la API (se expone cuando un panel lo use) y el rol `copilot_ro` llega el día 17.
+- Migraciones a fhos-dev: `npm run db:push` las aplica por la API de Supabase con `SUPABASE_ACCESS_TOKEN` (no usa la contraseña de la base).
+
 ## Enums
 
 ```

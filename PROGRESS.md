@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 1 terminado
+- **Día en curso:** 2 terminado
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 2: modelo de datos completo y datos de demostración)
+- **Próximo comando:** `/siguiente` (día 3: núcleo de datos, identidad y ficha 360)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
 - **Última actualización:** 11/12/2026
@@ -13,7 +13,7 @@
 
 - [x] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP (Vercel pasa al día 1)
 - [x] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
-- [ ] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
+- [x] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
 - [ ] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
 - [ ] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web
 - [ ] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
@@ -101,6 +101,15 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 2
+
+1. Entrá a https://full-house-os.vercel.app y arriba, en **Alojamiento**, elegí **Complejo Sierras Demo**. Tiene que aparecer la franja amarilla "Estás viendo datos de demostración".
+2. Tocá **Huéspedes**: 800 huéspedes ordenados por valor de vida. Buscá un apellido (por ejemplo "González") y fijate que filtre.
+3. Tocá **Reservas**: mirá las pestañas Próximas, Alojados, Pasadas y Canceladas. Fijate si los precios, las noches y la mezcla de canales te parecen creíbles.
+4. Tocá **Bandeja** y abrí varias conversaciones: ganadas, perdidas por precio, sin lugar, sin respuesta. Fijate que se lean naturales, como escribe la gente de verdad.
+5. Hacé lo mismo desde el celular: en la bandeja, al tocar una conversación se abre sola y "Volver" te lleva a la lista.
+6. Contame qué te parece irreal para un complejo de cabañas en Córdoba (precios, ocupación, canales, cómo hablan) y lo ajustamos.
+
 ### Día 1
 
 1. Desde la compu, entrá a https://full-house-os.vercel.app. Tiene que aparecer la pantalla negra "Entrá con tu email".
@@ -128,7 +137,8 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 ## Decisiones pendientes
 
-- **Contraseña de la base de fhos-dev:** la de `.env.local` (`SUPABASE_DB_PASSWORD`) no funciona, y en la sesión del 11/12 se vio un pedazo. Resetearla en Supabase (fhos-dev → Project Settings → Database → Reset database password) y pegar la nueva en `.env.local`. Mientras tanto las migraciones se aplican con el conector de Supabase.
+- **Contraseña de la base de fhos-dev:** la de `.env.local` no funciona y en la sesión del 11/12 se vio un pedazo. Ya no frena nada (desde el día 2 las migraciones van por la API con el token), pero conviene resetearla por seguridad: Supabase, fhos-dev, Project Settings, Database, Reset database password, y pegar la nueva en `.env.local`.
+- **Números de la demo:** el plan decía unas 180 reservas y 400 huéspedes, pero con 14 cabañas eso daba una ocupación del 15%, irreal. Quedaron 429 reservas en 9 meses (ocupación de 25 a 38% en temporada baja, 55% de enero ya vendido) y 800 huéspedes. Tarifas por noche desde $ 72.000 (Arroyo, 2 personas), $ 98.000 (Familiar, 4) y $ 135.000 (Grande, 6) en junio, con 2% de aumento por mes y recargos por temporada. Vacaciones de invierno de Córdoba puestas del 6 al 19 de julio. Si algo no te cierra, se cambia y se recarga en un minuto.
 - **Email del link de entrada:** hoy sale en inglés desde Supabase (el plan gratis no deja cambiarlo sin SMTP propio). Para mandarlo en castellano y con la marca: verificar un dominio en Resend (¿el de Full House?) y conectarlo como SMTP de Supabase; después `node --env-file=.env.local scripts/supabase-auth-config.mjs --plantillas`.
 
 - **Conector de Vercel en Claude Code:** sigue sin sesión (el deploy anda igual). Volver a probar `/mcp` cuando haya tiempo; sirve para leer logs de Vercel.
@@ -153,6 +163,8 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 11/12/2026: día 2 cerrado. 70 tablas con RLS por área, disponibilidad, secretos en Vault, 13 vistas de métricas, demo Complejo Sierras (9 meses, idempotente) y pantallas de huéspedes, reservas y bandeja. 393 tests de unidad y RLS y 20 punta a punta en verde. Commit COMMIT_DIA2.
 
 - 11/12/2026: día 1 cerrado. App en Vercel, login por link, multi-cliente con RLS, panel, alojamientos, consola, Sentry y Trigger.dev probados; 32 tests de unidad y RLS y 18 punta a punta en verde (también contra Vercel). Commit `36588eb`.
 

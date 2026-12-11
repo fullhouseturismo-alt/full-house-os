@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 60_000,
   fullyParallel: false,
+  // De a uno: el servidor de desarrollo compila cada página la primera vez y en paralelo se corta por tiempo.
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {

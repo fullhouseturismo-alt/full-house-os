@@ -49,6 +49,8 @@ const HOY = hoyLocal();
 const INICIO = sumarDias(HOY, -183);
 const FIN = sumarDias(HOY, 92);
 const AHORA = new Date().toISOString();
+/** Nunca después de ahora: la demo no tiene hechos en el futuro. */
+const pasado = (iso: string) => (iso > AHORA ? new Date(Date.now() - 60_000).toISOString() : iso);
 
 // ---------- Calendario de demanda ----------
 const FINDES_LARGOS = [
@@ -523,7 +525,7 @@ async function main() {
           ? a.entre(10, 40)
           : a.entre(1, 21);
       let creadaDia = sumarDias(f, -anticipacion);
-      if (creadaDia > HOY) creadaDia = HOY;
+      if (creadaDia >= HOY) creadaDia = sumarDias(HOY, -1);
       const creada = momento(creadaDia, a.entre(9, 22), a.entre(0, 59));
       const noche: number[] = [];
       for (let i = 0; i < noches; i++)
@@ -821,17 +823,25 @@ async function main() {
         created_at: t,
       });
     }
+    const desfases: number[] = [];
+    let acumulado = 0;
     opts.lineas.forEach((l, i) => {
-      if (i > 0) {
-        t = sumarMinutos(
-          t,
+      if (i > 0)
+        acumulado +=
           l.quien === "ai" || l.quien === "system"
             ? a.entre(1, 2)
             : l.quien === "human"
               ? a.entre(8, 90)
-              : a.entre(3, 240),
-        );
-      }
+              : a.entre(3, 240);
+      desfases.push(acumulado);
+    });
+    // Nada en el futuro: si la charla terminaría después de ahora, empieza antes.
+    const limite = Date.now() - 15 * 60_000;
+    const fin = Date.parse(opts.inicio) + acumulado * 60_000;
+    const comienzo = fin > limite ? new Date(limite - acumulado * 60_000).toISOString() : opts.inicio;
+    if (corrida) corridasIa[corridasIa.length - 1]!.created_at = comienzo;
+    opts.lineas.forEach((l, i) => {
+      t = sumarMinutos(comienzo, desfases[i]!);
       if (l.dir === "in") ultimaEntrante = t;
       mensajes.push({
         org_id: ORG,
@@ -872,7 +882,7 @@ async function main() {
       summary: opts.resumen,
       sentiment: opts.puntaje > 60 ? 1 : 0,
       is_demo: true,
-      created_at: opts.inicio,
+      created_at: comienzo,
       referral: anuncio
         ? {
             source_type: "ad",
@@ -886,7 +896,7 @@ async function main() {
       ...base,
       guest_id: opts.huesped.id,
       name: "conversation_started",
-      occurred_at: opts.inicio,
+      occurred_at: comienzo,
       source: opts.canal,
       channel: opts.canal,
       dedup_key: `conv-${id}`,
@@ -1064,7 +1074,7 @@ async function main() {
     const h = i < pool.length ? pool[i]! : a.elegir(huespedes);
     // Más consultas en primavera (para el verano) y en junio (para invierno).
     let dia: string;
-    do dia = sumarDias(INICIO, a.entre(0, diasEntre(INICIO, HOY)));
+    do dia = sumarDias(INICIO, a.entre(0, diasEntre(INICIO, HOY) - 1));
     while (!(md(dia) >= "09-01" || md(dia) <= "07-10") && a.chance(0.45));
     const anticip = md(dia) >= "10-01" ? a.entre(20, 70) : a.entre(5, 35);
     const desde = sumarDias(dia, anticip);
@@ -1153,7 +1163,7 @@ async function main() {
       qualified_at: etapa === "new" ? null : sumarMinutos(inicio, 2),
       quoted_at: cotizada ? sumarMinutos(inicio, 4) : null,
       lost_at:
-        etapa === "lost" ? sumarMinutos(inicio, a.entre(60, 4000)) : null,
+        etapa === "lost" ? pasado(sumarMinutos(inicio, a.entre(60, 4000))) : null,
       is_demo: true,
       created_at: inicio,
     });
@@ -1197,7 +1207,7 @@ async function main() {
         ...base,
         guest_id: h.id,
         name: "opportunity_lost",
-        occurred_at: sumarMinutos(inicio, 4000),
+        occurred_at: pasado(sumarMinutos(inicio, 4000)),
         dedup_key: `lost-${oppId}`,
         confidence: "verified",
         properties: { motivo },
@@ -1400,7 +1410,7 @@ async function main() {
       created_at: r.creada,
       cancelled_at:
         r.estado === "cancelled"
-          ? sumarMinutos(r.creada, a.entre(60 * 24, 60 * 24 * 10))
+          ? pasado(sumarMinutos(r.creada, a.entre(60 * 24, 60 * 24 * 10)))
           : null,
       cancel_reason:
         r.estado === "cancelled"
@@ -2425,7 +2435,7 @@ async function main() {
       [0, 1],
     ] as const);
     const rid = a.uuid();
-    const cuando = momento(sumarDias(r.hasta, 1), a.entre(10, 21));
+    const cuando = pasado(momento(sumarDias(r.hasta, 1), a.entre(10, 21)));
     respuestas.push({
       ...base,
       id: rid,
@@ -2497,10 +2507,7 @@ async function main() {
           : r.canal === "airbnb"
             ? "airbnb"
             : "google";
-      const cuando = momento(
-        sumarDias(r.hasta, a.entre(1, 6)),
-        a.entre(10, 22),
-      );
+      const cuando = pasado(momento(sumarDias(r.hasta, a.entre(1, 6)), a.entre(10, 22)));
       return {
         ...base,
         platform: plataforma,

@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
+import type { Currency } from "@/lib/money";
 
 export const PROPERTY_COOKIE = "fhos_property";
 
@@ -19,6 +20,7 @@ export type PanelProperty = {
   city: string | null;
   orgId: string;
   isDemo: boolean;
+  currency: Currency;
 };
 
 export type PanelContext = {
@@ -50,7 +52,7 @@ export const getPanelContext = cache(async (): Promise<PanelContext> => {
       .eq("user_id", user.id),
     supabase
       .from("properties")
-      .select("id, name, slug, city, org_id, is_demo")
+      .select("id, name, slug, city, org_id, is_demo, currency")
       .order("name"),
   ]);
 
@@ -74,6 +76,7 @@ export const getPanelContext = cache(async (): Promise<PanelContext> => {
     city: p.city,
     orgId: p.org_id,
     isDemo: p.is_demo,
+    currency: p.currency === "USD" ? "USD" : "ARS",
   }));
 
   const selectedId = (await cookies()).get(PROPERTY_COOKIE)?.value;

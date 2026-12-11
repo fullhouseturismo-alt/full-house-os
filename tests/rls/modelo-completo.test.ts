@@ -205,7 +205,7 @@ describe.each(ORG_TABLES.map((t) => [t]))("%s", (table: OrgTable) => {
   });
 
   it("el dueño de otro hotel no puede escribir en nombre de este", async () => {
-    const { id: _ignorado, ...row } = { id: undefined, ...fixture.rows[table] };
+    const row = { ...fixture.rows[table] };
     const { error } = await loose(users.ownerB.client).from(table).insert(row);
     expect(error?.code).toBe("42501");
   });

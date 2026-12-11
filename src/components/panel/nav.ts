@@ -46,9 +46,9 @@ export const NAV: NavGroup[] = [
   {
     label: "Ventas",
     items: [
-      { label: "Bandeja", href: "/bandeja", icon: Inbox, day: 4 },
+      { label: "Bandeja", href: "/bandeja", icon: Inbox },
       { label: "Pipeline", href: "/pipeline", icon: KanbanSquare, day: 4 },
-      { label: "Huéspedes", href: "/huespedes", icon: Users, day: 3 },
+      { label: "Huéspedes", href: "/huespedes", icon: Users },
       {
         label: "Asistente",
         href: "/asistente",
@@ -61,7 +61,7 @@ export const NAV: NavGroup[] = [
     label: "Hotel",
     items: [
       { label: "Calendario", href: "/calendario", icon: CalendarDays, day: 7 },
-      { label: "Reservas", href: "/reservas", icon: BedDouble, day: 7 },
+      { label: "Reservas", href: "/reservas", icon: BedDouble },
       { label: "Canales", href: "/canales", icon: Route, day: 8 },
       { label: "Recepción", href: "/recepcion", icon: ConciergeBell, day: 9 },
       { label: "Caja y facturación", href: "/caja", icon: Receipt, day: 9 },
