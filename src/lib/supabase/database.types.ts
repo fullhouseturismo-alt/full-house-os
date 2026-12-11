@@ -1351,6 +1351,7 @@ export type Database = {
       conversations: {
         Row: {
           assigned_user_id: string | null
+          awaiting_reply: boolean | null
           bot_mode_override: Database["public"]["Enums"]["bot_mode"] | null
           bot_state: string
           channel: Database["public"]["Enums"]["channel"]
@@ -1363,6 +1364,7 @@ export type Database = {
           is_demo: boolean
           last_inbound_at: string | null
           last_message_at: string | null
+          last_outbound_at: string | null
           lead_score: number | null
           org_id: string
           property_id: string
@@ -1376,6 +1378,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assigned_user_id?: string | null
+          awaiting_reply?: never
           bot_mode_override?: Database["public"]["Enums"]["bot_mode"] | null
           bot_state?: string
           channel: Database["public"]["Enums"]["channel"]
@@ -1388,6 +1391,7 @@ export type Database = {
           is_demo?: boolean
           last_inbound_at?: string | null
           last_message_at?: string | null
+          last_outbound_at?: string | null
           lead_score?: number | null
           org_id: string
           property_id: string
@@ -1400,6 +1404,7 @@ export type Database = {
         }
         Update: {
           assigned_user_id?: string | null
+          awaiting_reply?: never
           bot_mode_override?: Database["public"]["Enums"]["bot_mode"] | null
           bot_state?: string
           channel?: Database["public"]["Enums"]["channel"]
@@ -1412,6 +1417,7 @@ export type Database = {
           is_demo?: boolean
           last_inbound_at?: string | null
           last_message_at?: string | null
+          last_outbound_at?: string | null
           lead_score?: number | null
           org_id?: string
           property_id?: string
@@ -3298,6 +3304,7 @@ export type Database = {
           id: string
           media_path: string | null
           media_type: string | null
+          meta: NonNullable<Json>
           org_id: string
           pricing_category: string | null
           sender_type: Database["public"]["Enums"]["sender_type"]
@@ -3320,6 +3327,7 @@ export type Database = {
           id?: string
           media_path?: string | null
           media_type?: string | null
+          meta?: NonNullable<Json>
           org_id: string
           pricing_category?: string | null
           sender_type: Database["public"]["Enums"]["sender_type"]
@@ -3341,6 +3349,7 @@ export type Database = {
           id?: string
           media_path?: string | null
           media_type?: string | null
+          meta?: NonNullable<Json>
           org_id?: string
           pricing_category?: string | null
           sender_type?: Database["public"]["Enums"]["sender_type"]
@@ -5620,6 +5629,19 @@ export type Database = {
       refresh_kpi_daily: {
         Args: { p_from: string; p_property_id: string; p_to: string }
         Returns: number
+      }
+      response_times: {
+        Args: { p_from: string; p_property_id: string }
+        Returns: {
+          avg_seconds: number
+          band: string
+          channel: Database["public"]["Enums"]["channel"]
+          first_median_seconds: number
+          first_replies: number
+          median_seconds: number
+          replies: number
+          responder: Database["public"]["Enums"]["sender_type"]
+        }[]
       }
       store_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }

@@ -139,6 +139,9 @@ export type TrackInput = {
   valueCents?: number | null;
   currency?: "ARS" | "USD" | null;
   confidence?: Confidence;
+  /** Id del anuncio o campaña cuando viene de la plataforma (por ejemplo el referral de WhatsApp). */
+  adId?: string | null;
+  campaignId?: string | null;
   properties?: Record<string, Json | undefined>;
 };
 
@@ -168,8 +171,8 @@ export function eventRow(
     source: input.source,
     channel: input.channel ?? null,
     ad_platform: adPlatformFor(clickIds, utm),
-    campaign_id: utm.utm_campaign ?? null,
-    ad_id: utm.utm_content ?? null,
+    campaign_id: input.campaignId ?? utm.utm_campaign ?? null,
+    ad_id: input.adId ?? utm.utm_content ?? null,
     utm,
     click_ids: clickIds,
     value_cents: input.valueCents ?? null,

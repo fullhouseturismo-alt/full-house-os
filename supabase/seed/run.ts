@@ -2642,8 +2642,18 @@ async function main() {
     {
       ...base,
       provider: "whatsapp",
-      status: "pending",
-      external_ids: { modo: "simulado" },
+      status: "active",
+      external_ids: {
+        mode: "mock",
+        phone_number_id: "simulado-complejo-sierras",
+        display_phone: "+54 9 3546 55-0000",
+      },
+    },
+    {
+      ...base,
+      provider: "instagram",
+      status: "active",
+      external_ids: { mode: "mock", ig_account_id: "simulado-ig-complejo-sierras" },
     },
     {
       ...base,
