@@ -27,3 +27,13 @@ Thumbs.db
 
 # configuración personal de Claude Code
 .claude/settings.local.json
+
+# next.js y typescript
+/build
+*.tsbuildinfo
+next-env.d.ts
+*.pem
+
+# supabase
+supabase/.temp/
+supabase/.branches/

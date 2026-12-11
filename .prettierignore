@@ -1,0 +1,8 @@
+node_modules
+.next
+.trigger
+package-lock.json
+src/lib/supabase/database.types.ts
+supabase/migrations
+playwright-report
+test-results
