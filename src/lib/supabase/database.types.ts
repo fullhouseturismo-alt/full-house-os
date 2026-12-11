@@ -5548,6 +5548,10 @@ export type Database = {
         Returns: boolean
       }
       read_secret: { Args: { p_id: string }; Returns: string }
+      refresh_kpi_daily: {
+        Args: { p_from: string; p_property_id: string; p_to: string }
+        Returns: number
+      }
       store_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }
         Returns: string
