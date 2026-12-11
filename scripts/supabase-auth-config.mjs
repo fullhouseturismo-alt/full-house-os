@@ -5,7 +5,7 @@
 // Uso: node --env-file=.env.local scripts/supabase-auth-config.mjs [--plantillas] [url extra ...]
 const ref = process.env.SUPABASE_DEV_PROJECT_REF;
 const token = process.env.SUPABASE_ACCESS_TOKEN;
-const siteUrl = process.env.APP_URL || "http://localhost:3000";
+const siteUrl = process.env.AUTH_SITE_URL || "https://full-house-os.vercel.app";
 
 if (!ref || !token) {
   console.error(
@@ -19,7 +19,8 @@ const extras = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const permitidas = [
   "http://localhost:3000/**",
   "http://localhost:3001/**",
-  "https://*-fullhouseturismo-alts-projects.vercel.app/**",
+  "https://full-house-os.vercel.app/**",
+  "https://*-full-house2.vercel.app/**",
   ...extras.map((u) => `${u.replace(/\/$/, "")}/**`),
 ];
 

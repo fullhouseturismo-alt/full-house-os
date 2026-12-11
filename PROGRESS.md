@@ -2,12 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 1 (fundaciones), casi terminado
-- **Hecho hoy:** app Next.js con la marca, login por link mágico, multi-cliente con RLS, panel con todos los módulos, alta de alojamientos, consola Full House, Sentry (recibió el error de prueba), Trigger.dev configurado, 32 tests de unidad y RLS y 18 punta a punta en verde
-- **Falta del día 1:**
-  1. Matías inicia sesión en Trigger.dev (link en la terminal) y se corre la tarea `hello`.
-  2. Matías importa el repositorio en Vercel y carga las variables; se verifica el deploy y se agrega la URL al login de Supabase (`node --env-file=.env.local scripts/supabase-auth-config.mjs <url>`).
-- **Próximo comando:** `/siguiente` (termina el día 1 y sigue con el día 2)
+- **Día en curso:** 1 terminado
+- **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
+- **Próximo comando:** `/siguiente` (día 2: modelo de datos completo y datos de demostración)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
 - **Última actualización:** 11/12/2026
@@ -15,7 +12,7 @@
 ## Plan de 19 días
 
 - [x] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP (Vercel pasa al día 1)
-- [ ] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
+- [x] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
 - [ ] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
 - [ ] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
 - [ ] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web
@@ -104,6 +101,16 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 1
+
+1. Desde la compu, entrá a https://full-house-os.vercel.app. Tiene que aparecer la pantalla negra "Entrá con tu email".
+2. Poné tu email y tocá **Mandame el link**. Abrí el email (puede llegar en inglés y desde Supabase, y puede caer en spam) y tocá el link. Tenés que entrar al panel y ver "Administrador Full House" abajo a la izquierda.
+3. Repetí el paso 2 desde el celular, o pedí el link en la compu y abrilo en el celular: también tiene que entrar.
+4. En la barra lateral, tocá **Alojamientos** y después **Nuevo alojamiento**. Creá uno de prueba (por ejemplo "Prueba Matías", Cabañas, Villa Gesell). Tiene que aparecer en la lista con la marca "Elegido" y arriba en el selector.
+5. Entrá a **Consola** (abajo de todo): tiene que aparecer como cliente.
+6. Tocá **Modo oscuro** abajo a la izquierda (en el celular, dentro del menu ☰). Recargá la página: tiene que seguir oscuro.
+7. Tocá **Salir**: te tiene que devolver al login.
+
 ### Día 0
 
 1. Escribí `/estado`: tiene que mostrar Supabase, Sentry, Context7 y Playwright conectados (Vercel todavía no).
@@ -121,7 +128,10 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 ## Decisiones pendientes
 
-- **Vercel (día 1):** el conector de Vercel no deja iniciar sesión. El día 1 se conecta el proyecto desde vercel.com importando el repositorio de GitHub, y se vuelve a probar `/mcp`.
+- **Contraseña de la base de fhos-dev:** la de `.env.local` (`SUPABASE_DB_PASSWORD`) no funciona, y en la sesión del 11/12 se vio un pedazo. Resetearla en Supabase (fhos-dev → Project Settings → Database → Reset database password) y pegar la nueva en `.env.local`. Mientras tanto las migraciones se aplican con el conector de Supabase.
+- **Email del link de entrada:** hoy sale en inglés desde Supabase (el plan gratis no deja cambiarlo sin SMTP propio). Para mandarlo en castellano y con la marca: verificar un dominio en Resend (¿el de Full House?) y conectarlo como SMTP de Supabase; después `node --env-file=.env.local scripts/supabase-auth-config.mjs --plantillas`.
+
+- **Conector de Vercel en Claude Code:** sigue sin sesión (el deploy anda igual). Volver a probar `/mcp` cuando haya tiempo; sirve para leer logs de Vercel.
 
 - **Meta:** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Hace falta antes del día 4 para probar WhatsApp de verdad.
 - **Google y TikTok:** pedir el acceso a Google Ads API y a TikTok Marketing API. No urge: se usan desde el día 11.
@@ -143,6 +153,8 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 11/12/2026: día 1 cerrado. App en Vercel, login por link, multi-cliente con RLS, panel, alojamientos, consola, Sentry y Trigger.dev probados; 32 tests de unidad y RLS y 18 punta a punta en verde (también contra Vercel). Commit `HASH`.
 
 - 7/12/2026: día 0 cerrado. Supabase y Sentry conectados y probados; Vercel falla al iniciar sesión y pasa al día 1. Agenda confirmada.
 - 7/12/2026: día 0 (primera parte). Programas revisados, `scripts/check-env.mjs`, Project ID en `.mcp.json`, Context7 y Playwright probados, repositorio subido a GitHub, aprobaciones y material de La Guarida anotados. Commit `9a96f85`.

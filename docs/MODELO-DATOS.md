@@ -64,6 +64,15 @@ Reglas:
 - `destination_viewer` no lee ninguna tabla de negocio: solo vistas agregadas del esquema `destination`.
 - Cada tabla nueva tiene un test en `tests/rls/` con dos hoteles que intenta leer y escribir cruzado.
 
+Funciones agregadas en la migración del día 1 (además de las de arriba):
+
+- `has_direct_role(org, roles)`: rol propio en la organización, sin contar el acceso por agencia (lo usa `agency_clients`: el nivel de acceso lo cambia solo el dueño).
+- `has_property_access(property)` y `can_see_property(org, property)`: membresía de todo el org, del alojamiento puntual, o agencia que lo opera. La política de `properties` usa la segunda porque recibe los datos de la fila.
+- `is_agency_member(roles)`: es miembro de la organización agencia.
+- `create_client_property(...)`: alta de cliente + `agency_clients` + primer alojamiento + `audit_log`, solo para `agency_admin`. Las organizaciones no se crean de otra forma desde la interfaz.
+- Enum `agency_access_level` (`full` | `commercial`) para `agency_clients.access_level`. `profiles` guarda también `email` (lo copia el trigger `handle_new_user`).
+- `audit_log` no se edita ni se borra desde la interfaz; cada usuario escribe solo a su nombre.
+
 ## Enums
 
 ```

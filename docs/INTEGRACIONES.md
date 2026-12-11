@@ -164,3 +164,15 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 | Afip SDK | | | |
 | Resend | | | |
 | ElevenLabs STT | | | |
+
+
+## Versiones usadas (día 1, 11/12/2026)
+
+| Pieza | Versión | Notas |
+| --- | --- | --- |
+| Next.js | 16.5.1 | El "middleware" se llama `proxy` (`src/proxy.ts`). Sin `cacheComponents`: el panel depende de la sesión |
+| @supabase/ssr / supabase-js | 0.12 / 2.120 | El link mágico se pide con flujo implicit (`createOtpClient`) para que ande desde otro navegador |
+| Supabase CLI | 3.6 | Entra con `SUPABASE_ACCESS_TOKEN`; `db:types` usa `--remote=<ref>` |
+| @sentry/nextjs | 11.27 | `withSentryConfig` se importa de `@sentry/nextjs/config`; `dataCollection` reemplaza a `sendDefaultPii` |
+| Trigger.dev (SDK y CLI) | 4.9.7 | El binario se llama `trigger`; `trigger dev` pregunta por el MCP la primera vez |
+| Zod | 4 | `z.email()` y `z.url()` |
