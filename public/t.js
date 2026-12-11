@@ -1,0 +1,167 @@
+/* Full House OS: rastreo para la web del hotel. Sin dependencias.
+   Uso: <script src="https://APP/t.js" data-property="slug-del-alojamiento" async></script>
+   Expone window.FHOS.track(nombre, datos) y window.FHOS.identify({name, phone, email, marketing_email}). */
+(function () {
+  var s = document.currentScript;
+  if (!s || window.FHOS) return;
+  var P = s.getAttribute("data-property");
+  var API = new URL(s.src).origin + "/api/track";
+  var AGE = 90 * 86400;
+  var KEYS = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+    "utm_term",
+    "fbclid",
+    "gclid",
+    "ttclid",
+  ];
+
+  function gc(n) {
+    var m = document.cookie.match("(?:^|; )" + n + "=([^;]*)");
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function sc(n, v) {
+    document.cookie =
+      n +
+      "=" +
+      encodeURIComponent(v) +
+      "; path=/; max-age=" +
+      AGE +
+      "; SameSite=Lax" +
+      (location.protocol === "https:" ? "; Secure" : "");
+  }
+  function rnd(n) {
+    var a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+      b = new Uint8Array(n),
+      o = "";
+    crypto.getRandomValues(b);
+    for (var i = 0; i < n; i++) o += a[b[i] % a.length];
+    return o;
+  }
+  function uid() {
+    return crypto.randomUUID
+      ? crypto.randomUUID()
+      : rnd(8) + "-" + rnd(4) + "-" + rnd(4) + "-" + rnd(12);
+  }
+
+  var aid = gc("fhos_aid") || uid();
+  sc("fhos_aid", aid);
+  var rc = gc("fhos_rc") || rnd(6);
+  sc("fhos_rc", rc);
+
+  // Origen: si la visita trae UTM o ID de clic, reemplaza al anterior (último toque).
+  var q = new URLSearchParams(location.search),
+    at = {};
+  try {
+    at = JSON.parse(gc("fhos_attr") || "{}");
+  } catch {
+    at = {};
+  }
+  if (
+    KEYS.some(function (k) {
+      return q.get(k);
+    })
+  ) {
+    var prev = at;
+    at = {};
+    KEYS.forEach(function (k) {
+      if (q.get(k)) at[k] = q.get(k).slice(0, 500);
+    });
+    at.fbc = at.fbclid ? (prev.fbclid === at.fbclid && prev.fbc ? prev.fbc : "fb.1." + Date.now() + "." + at.fbclid) : undefined;
+  }
+  sc("fhos_attr", JSON.stringify(at));
+
+  function utm() {
+    var o = {};
+    KEYS.slice(0, 5).forEach(function (k) {
+      if (at[k]) o[k] = at[k];
+    });
+    return o;
+  }
+  function clk() {
+    var ga = gc("_ga"),
+      o = {
+        fbclid: at.fbclid,
+        gclid: at.gclid,
+        ttclid: at.ttclid,
+        fbp: gc("_fbp"),
+        fbc: gc("_fbc") || at.fbc,
+      };
+    if (ga) o.ga = ga.split(".").slice(-2).join(".");
+    for (var k in o) if (!o[k]) delete o[k];
+    return o;
+  }
+  function ev(n, props) {
+    return {
+      n: n,
+      id: uid(),
+      url: location.href.slice(0, 2000),
+      ref: document.referrer ? document.referrer.slice(0, 2000) : undefined,
+      props: props,
+    };
+  }
+  function send(evs, extra) {
+    var body = { p: P, aid: aid, utm: utm(), clk: clk(), e: evs };
+    for (var k in extra || {}) body[k] = extra[k];
+    var data = JSON.stringify(body);
+    if (!extra && navigator.sendBeacon && navigator.sendBeacon(API, data))
+      return Promise.resolve({ ok: true });
+    return fetch(API, {
+      method: "POST",
+      body: data,
+      keepalive: true,
+      headers: { "Content-Type": "text/plain" },
+    })
+      .then(function (r) {
+        return r.json();
+      })
+      .catch(function () {
+        return { ok: false };
+      });
+  }
+
+  // Botones de WhatsApp: suman "ref:XXXX" al texto para reconocer la visita cuando escriba.
+  function decorate(root) {
+    var links = (root || document).querySelectorAll(
+      'a[href*="wa.me/"], a[href*="api.whatsapp.com/send"], a[href^="whatsapp:"]',
+    );
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i];
+      if (a.getAttribute("data-fhos")) continue;
+      a.setAttribute("data-fhos", "1");
+      try {
+        var u = new URL(a.href);
+        var t = u.searchParams.get("text") || "";
+        if (t.indexOf("ref:") === -1) {
+          u.searchParams.delete("text");
+          var rest = u.search.replace(/^\?/, "");
+          u.search = (rest ? rest + "&" : "") + "text=" + encodeURIComponent((t ? t + " " : "") + "ref:" + rc);
+        }
+        a.href = u.toString();
+      } catch {}
+      a.addEventListener("click", function () {
+        send([ev("whatsapp_click")], { rc: rc });
+      });
+    }
+  }
+
+  window.FHOS = {
+    aid: aid,
+    ref: rc,
+    track: function (n, props) {
+      return send([ev(n, props)]);
+    },
+    identify: function (who, props) {
+      return send([ev("form_submit", props)], { who: who });
+    },
+  };
+
+  send([ev("page_view")]);
+  decorate();
+  if (window.MutationObserver)
+    new MutationObserver(function () {
+      decorate();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+})();

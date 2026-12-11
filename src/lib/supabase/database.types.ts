@@ -5315,6 +5315,71 @@ export type Database = {
           },
         ]
       }
+      tracking_refs: {
+        Row: {
+          anonymous_id: string
+          claimed_at: string | null
+          click_ids: NonNullable<Json>
+          code: string
+          created_at: string
+          guest_id: string | null
+          id: string
+          org_id: string
+          property_id: string
+          updated_at: string
+          utm: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          anonymous_id: string
+          claimed_at?: string | null
+          click_ids?: NonNullable<Json>
+          code: string
+          created_at?: string
+          guest_id?: string | null
+          id?: string
+          org_id: string
+          property_id: string
+          updated_at?: string
+          utm?: NonNullable<Json>
+        }
+        Update: {
+          anonymous_id?: string
+          claimed_at?: string | null
+          click_ids?: NonNullable<Json>
+          code?: string
+          created_at?: string
+          guest_id?: string | null
+          id?: string
+          org_id?: string
+          property_id?: string
+          updated_at?: string
+          utm?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracking_refs_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracking_refs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracking_refs_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       unit_types: {
         Row: {
           amenities: NonNullable<Json>
@@ -5546,6 +5611,10 @@ export type Database = {
       is_agency_member: {
         Args: { roles: Database["public"]["Enums"]["member_role"][] }
         Returns: boolean
+      }
+      merge_guests: {
+        Args: { p_primary: string; p_secondary: string }
+        Returns: undefined
       }
       read_secret: { Args: { p_id: string }; Returns: string }
       refresh_kpi_daily: {

@@ -14,7 +14,6 @@
     "e2e": "dotenv -e .env.local -- playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:new": "supabase migration new",
-    
     "db:push": "dotenv -e .env.local -- node scripts/supabase.mjs push",
     "db:types": "dotenv -e .env.local -- node scripts/supabase.mjs types",
     "db:seed": "dotenv -e .env.local -- tsx supabase/seed/run.ts",
@@ -32,6 +31,7 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^1.90.0",
     "next": "16.5.1",
     "next-themes": "^0.4.6",

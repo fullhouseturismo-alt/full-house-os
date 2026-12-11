@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/g/", "/r/", "/api/", "/monitoring"];
+const PUBLIC_PREFIXES = ["/login", "/auth", "/g/", "/r/", "/api/", "/monitoring", "/demo-web"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p));
