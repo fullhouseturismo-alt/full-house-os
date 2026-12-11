@@ -6,7 +6,7 @@
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
 - **Próximo comando:** `/siguiente` (día 6: pruebas del vendedor, humanización, seguimientos)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
-- **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
+- **Bloqueos:** falta cargar `ANTHROPIC_API_KEY` en Vercel (sin eso el vendedor no contesta en la app publicada; en la compu anda). la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 11/12/2026
 
 ## Plan de 19 días
@@ -104,6 +104,8 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ### Día 5
 
 El vendedor arranca en **modo Sombra**: escribe cada respuesta como borrador y no manda nada sin que alguien la apruebe.
+
+**Antes de probar (una sola vez):** Vercel no tiene la clave de Claude, así que en la app publicada el vendedor todavía no contesta. En vercel.com, proyecto full-house-os, Settings, Environment Variables: agregá `ANTHROPIC_API_KEY` con la misma clave que tenés en `.env.local`, marcando Production y Preview, y tocá Save. Después, en Deployments, en el último tocá los tres puntos y **Redeploy**.
 
 1. Entrá a https://full-house-os.vercel.app, elegí **Complejo Sierras Demo** arriba y tocá **Asistente** en el menú.
 2. Revisá **Políticas** e **Información del alojamiento**: es lo único que el vendedor puede contar. Cambiá algo, tocá **Guardar** y fijate que diga "Guardado".
