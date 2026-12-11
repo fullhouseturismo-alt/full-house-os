@@ -2,11 +2,11 @@
 
 ## Estado actual
 
-- **Día en curso:** 3 terminado
+- **Día en curso:** 4 terminado (WhatsApp real pendiente de la app de Meta)
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 4: bandeja unificada, pipeline, WhatsApp Cloud API y chat web)
+- **Próximo comando:** `/siguiente` (día 5: vendedor IA v1)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
-- **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
+- **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 11/12/2026
 
 ## Plan de 19 días
@@ -15,7 +15,7 @@
 - [x] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
 - [x] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
 - [x] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
-- [ ] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web
+- [x] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web (falta conectar el número real cuando exista la app de Meta)
 - [ ] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
 - [ ] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
 - [ ] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
@@ -101,6 +101,21 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 4
+
+Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo simulado: el botón **Simular mensaje** hace lo mismo que un WhatsApp real (pasa por el mismo webhook).
+
+1. Entrá a https://full-house-os.vercel.app, elegí **Complejo Sierras Demo** y tocá **Bandeja**. Arriba a la derecha tiene que decir **En vivo** con un punto verde.
+2. Tocá **Simular mensaje**. Dejá WhatsApp, poné tu nombre y un teléfono, escribí "Hola! Tienen lugar para 2 adultos del 9 al 12 de enero?", tildá **Vino de un anuncio de Meta** y tocá **Mandar a la bandeja**. Cerrá el panel: la conversación tiene que estar primera, con las marcas **Sin responder** y **Anuncio**, sin recargar.
+3. Abrila. Arriba tiene que decir **Entrada gratis por anuncio**. Escribí una respuesta y tocá **Enviar** (o Ctrl+Enter): aparece a la derecha con una tilde y el estado pasa a **Atiende una persona**.
+4. Tocá **Devolver al bot** y después **Tomar control**: el estado cambia cada vez.
+5. Audio: en **Simular mensaje** grabá con el celular un audio de unos 20 segundos diciendo fechas y cantidad de personas, y subilo en **Audio**. A los pocos segundos tiene que aparecer el reproductor con el texto abajo.
+6. Ventana cerrada: abrí una conversación vieja de la demo (de hace varios días). Tiene que decir **Ventana de 24 h cerrada** y el compositor solo deja elegir plantillas, con la vista previa.
+7. Probá los filtros: **Sin responder**, **Mías**, **El bot necesita ayuda**, por canal y por etapa.
+8. Tocá **Pipeline**. Buscá tu consulta en **Nueva**, arrastrala a **Cotizada** (en el celular usá el selector de la tarjeta) y después pasala a **Perdida**: te tiene que pedir el motivo sí o sí. Abajo mirá los tiempos de respuesta por franja.
+9. Chat web: abrí https://full-house-os.vercel.app/demo-web en el celular, tocá **Escribinos** abajo a la derecha y mandá un mensaje. En la bandeja aparece como **Chat web**; respondelo desde ahí y mirá que llegue al celular en unos segundos.
+
+
 ### Día 3
 
 1. En el celular, abrí https://full-house-os.vercel.app/demo-web?utm_source=meta&fbclid=PRUEBA1 (simula que llegaste desde un anuncio de Meta).
@@ -157,7 +172,10 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 - **Conector de Vercel en Claude Code:** sigue sin sesión (el deploy anda igual). Volver a probar `/mcp` cuando haya tiempo; sirve para leer logs de Vercel.
 
-- **Meta:** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Hace falta antes del día 4 para probar WhatsApp de verdad.
+- **Meta (lo más urgente):** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Con eso te guío para pegar en Meta la dirección del webhook (`https://full-house-os.vercel.app/api/webhooks/whatsapp`) y el token de verificación, suscribir `messages`, y probamos tu WhatsApp de verdad. Ideal antes del martes 15/12 (día 5).
+- **Respuestas desde el panel:** quien responde a mano toma el control y el bot se pausa en esa conversación hasta que alguien toque **Devolver al bot**. ¿Te sirve así o preferís que vuelva solo al bot después de un tiempo (por ejemplo 12 horas sin mensajes del equipo)?
+- **Motivos de pérdida:** dejé los seis de la demo (no respondió, caro, sin lugar, otro alojamiento, cambió de planes, otra zona) más "Otro motivo" libre. Si querés otra lista, decime.
+- **Chat web en webs reales:** el globito sale con el color de Full House. Se puede poner el color de cada hotel; hace falta saberlo cuando cargue sus webs.
 - **Google y TikTok:** pedir el acceso a Google Ads API y a TikTok Marketing API. No urge: se usan desde el día 11.
 - **Material de La Guarida** (ya tenés: el export de GoHighLevel y acceso de administrador a su cuenta publicitaria de Meta). Falta pedir a Milagros o Verónica:
   - Conformidad de la dueña para usar el sistema con sus datos y su WhatsApp.
@@ -177,6 +195,8 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 11/12/2026: día 4 cerrado (WhatsApp real pendiente de la app de Meta). Adaptador de WhatsApp (real y simulado), webhook con firma y sin duplicados, estados, costo por mensaje, Instagram simulado, transcripción de audios con ElevenLabs, bandeja en vivo con filtros, compositor con plantillas, tomar control y simulador, pipeline con arrastre y motivo de pérdida obligatorio, tiempos de respuesta por franja y chat web. 451 tests de unidad y RLS y 34 punta a punta en verde. Commit COMMIT_DIA4.
 
 - 11/12/2026: día 3 cerrado. Identidad (teléfonos argentinos a +549, unión por teléfono, email, IDs de clic y código ref), eventos con etiqueta de confianza, /api/track, script t.js (4,7 KB), web de prueba /demo-web, ficha 360 con línea de tiempo, filtros y unión de fichas. 425 tests de unidad y RLS y 24 punta a punta en verde. Commit `cc84741`.
 

@@ -155,7 +155,7 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 
 | Integración | Versión usada | Verificada el | Notas |
 | --- | --- | --- | --- |
-| Meta Graph API | | | |
+| Meta Graph API | v25.0 (`META_GRAPH_VERSION`) | 11/12/2026 | WhatsApp Cloud API: mensajes, marca de leído con indicador de escritura, media, plantillas |
 | Google Ads API | | | |
 | TikTok Business API | | | |
 | Mercado Pago SDK | | | |
@@ -163,7 +163,7 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 | Channex API | | | |
 | Afip SDK | | | |
 | Resend | | | |
-| ElevenLabs STT | | | |
+| ElevenLabs STT | `scribe_v2` (`ELEVENLABS_STT_MODEL`) | 11/12/2026 | `POST /v1/speech-to-text`, multipart con `model_id`, `file` y `language_code` |
 
 
 ## Versiones usadas (día 1, 11/12/2026)
@@ -184,3 +184,14 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 - Cookies propias del dominio del hotel por 90 días: `fhos_aid` (visitante anónimo), `fhos_attr` (UTM e IDs de clic, último toque) y `fhos_rc` (código ref). Si llega un `fbclid` arma `fbc` como `fb.1.<milisegundos>.<fbclid>`; el client id de GA sale de `_ga`.
 - Suma `ref:XXXX` al texto de todo link a wa.me o api.whatsapp.com y manda `whatsapp_click`. Expone `window.FHOS.track()` e `identify()`.
 - `/api/track` acepta solo los eventos web permitidos, hasta 16 KB, con límite de 120 pedidos por minuto por IP. El límite vive en memoria de cada instancia de Vercel: frena abusos simples, no es global.
+
+## Bandeja: WhatsApp, Instagram, chat web y audios (día 4)
+
+- **Webhook de WhatsApp:** `https://full-house-os.vercel.app/api/webhooks/whatsapp`. Token de verificación: `WHATSAPP_VERIFY_TOKEN`. Firma con `META_APP_SECRET`. Campo a suscribir: `messages`. Responde en menos de 1 segundo: guarda el evento crudo en `webhook_events` (único por proveedor e id) y procesa después de responder con `after()` de Next. La tarea `reprocess-webhooks` (cada 5 minutos) reintenta los eventos sin procesar.
+- **Instagram:** `/api/webhooks/instagram`, mismo esquema. En modo simulado hasta que salga el permiso de mensajes.
+- **Modo simulado por integración:** `external_ids.mode = "mock"` en la fila de `integrations` (o `WHATSAPP_MODE=mock`). No llama a Meta: los envíos devuelven ids `wamid.simulado...`. La demo Complejo Sierras queda así, con el botón **Simular mensaje** en la bandeja.
+- **Token de cada número:** de Supabase Vault. El número de prueba de Meta usa `WHATSAPP_TEST_ACCESS_TOKEN` cuando su `phone_number_id` coincide con `WHATSAPP_TEST_PHONE_NUMBER_ID`.
+- **Respuestas desde el panel:** se envían en el momento (no por `outbox`) porque la persona espera ver el resultado. Si el canal falla, el mensaje queda guardado con estado "falló" y el motivo. Con la ventana de 24 horas cerrada solo se ofrecen plantillas aprobadas; si Meta igual responde 131047 (ventana cerrada), se avisa sin guardar el mensaje.
+- **Costo por mensaje:** `pricing_category` y `cost_micros` (millonésimas de dólar) en cada mensaje saliente, con la tabla de `src/integrations/whatsapp/pricing.ts`: entrada gratis por anuncio (7 días), 1.000 de servicio gratis por mes y número, después servicio, utility o marketing.
+- **Audios:** se bajan a Storage (`media/{org}/whatsapp/...`, privado, lectura con link firmado de 1 hora) y la tarea `transcribe-audio` los pasa por ElevenLabs. En Vercel con la clave de desarrollo de Trigger.dev, o con `TRANSCRIBE_INLINE=1`, se transcribe en el momento.
+- **Chat web:** el script `/t.js` con `data-chat="1"` carga `/chat.js` (globito con estilos aislados). `POST /api/webchat` manda el mensaje y `GET /api/webchat` trae las respuestas cada 4 segundos mientras está abierto. El hilo es el visitante anónimo. Mismos dominios permitidos que `/api/track`; 20 mensajes por minuto por IP.

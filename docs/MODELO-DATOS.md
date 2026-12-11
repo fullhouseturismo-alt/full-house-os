@@ -411,3 +411,14 @@ Vistas con una sola definición por métrica (`docs/METRICAS.md`), todas filtrad
 ## Datos de demostración
 
 `supabase/seed/` genera un cliente ficticio "Complejo Sierras Demo" (14 cabañas en 3 tipos) con 6 meses de actividad: unos 400 huéspedes, 600 conversaciones (con mensajes realistas en castellano rioplatense), 180 reservas por distintos canales (directas y de OTAs vía Channex simulado), pagos, cuentas, cajas cerradas, facturas de homologación, 3 campañas de email con sus eventos, un registro del motor de contacto con decisiones y rechazos, 2 campañas de Meta con 8 anuncios e insights diarios, encuestas, feedback por aspecto, pedidos y ofertas. Todo con `is_demo = true`. Estos números son inventados para mostrar el producto y la interfaz lo dice.
+
+## Cambios del día 4 (bandeja)
+
+Migración `20261212090000_bandeja_whatsapp.sql`:
+
+- `conversations.last_outbound_at` y `conversations.awaiting_reply` (columna calculada: el último mensaje es del huésped). Índice para el filtro "Sin responder".
+- `messages.meta` (jsonb): código ref, tipo de archivo, error del canal.
+- Disparador `messages_touch_conversation`: cada mensaje entrante actualiza `last_inbound_at` y la ventana de 24 horas; cada saliente enviado (no borrador) actualiza `last_outbound_at`.
+- Espacio de archivos `media` (privado, 25 MB): la primera carpeta es el `org_id` y lo lee quien tiene acceso al área comercial de esa organización.
+- Función `response_times(property, desde)`: tiempos de respuesta por franja horaria (madrugada, mañana, tarde, noche en la hora del alojamiento), canal y quién respondió.
+- Chat web: canal `webchat`, `external_thread_id` = visitante anónimo. El consentimiento de datos se guarda con `source = 'chat_web'`.
