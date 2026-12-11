@@ -2,11 +2,15 @@
 
 ## Estado actual
 
-- **Día en curso:** 0 terminado (con Vercel pendiente, se resuelve el día 1)
-- **Próximo comando:** `/siguiente` (día 1, miércoles 9/12)
+- **Día en curso:** 1 (fundaciones), casi terminado
+- **Hecho hoy:** app Next.js con la marca, login por link mágico, multi-cliente con RLS, panel con todos los módulos, alta de alojamientos, consola Full House, Sentry (recibió el error de prueba), Trigger.dev configurado, 32 tests de unidad y RLS y 18 punta a punta en verde
+- **Falta del día 1:**
+  1. Matías inicia sesión en Trigger.dev (link en la terminal) y se corre la tarea `hello`.
+  2. Matías importa el repositorio en Vercel y carga las variables; se verifica el deploy y se agrega la URL al login de Supabase (`node --env-file=.env.local scripts/supabase-auth-config.mjs <url>`).
+- **Próximo comando:** `/siguiente` (termina el día 1 y sigue con el día 2)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
-- **Última actualización:** 7/12/2026
+- **Última actualización:** 11/12/2026
 
 ## Plan de 19 días
 
