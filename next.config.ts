@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Sin cacheComponents: el panel entero depende de la sesión del usuario y se arma en cada pedido.
 const nextConfig: NextConfig = {
@@ -12,4 +13,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "full-house-wu",
+  project: "javascript-nextjs",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  // Mapas de código fuente solo si hay token (en Vercel); en local no hacen falta.
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+});
