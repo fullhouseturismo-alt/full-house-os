@@ -124,6 +124,7 @@ Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`
 
 - GitHub privado. Vercel conectado: cada rama genera un preview; `main` es producción.
 - Variables de entorno de producción cargadas en Vercel y en Trigger.dev (no en archivos).
+- Las funciones de Vercel corren en San Pablo (`gru1`, en `vercel.json`), la misma región que Supabase (`sa-east-1`). En Washington (la región por defecto) cada consulta a la base cruza el continente y un mensaje entrante tardaba 4 a 5 segundos en guardarse. `fhos-prod` también tiene que estar en `sa-east-1`.
 - Migraciones: a desarrollo con `npm run db:push`; a producción solo con `/desplegar` (usa `SUPABASE_PROD_DB_URL`).
 - Tareas de Trigger.dev: `npx trigger.dev@latest deploy` desde `/desplegar`.
 
