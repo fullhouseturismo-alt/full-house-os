@@ -196,7 +196,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 11/12/2026: día 4 cerrado (WhatsApp real pendiente de la app de Meta). Adaptador de WhatsApp (real y simulado), webhook con firma y sin duplicados, estados, costo por mensaje, Instagram simulado, transcripción de audios con ElevenLabs, bandeja en vivo con filtros, compositor con plantillas, tomar control y simulador, pipeline con arrastre y motivo de pérdida obligatorio, tiempos de respuesta por franja y chat web. 451 tests de unidad y RLS y 34 punta a punta en verde. Commit `d99e776`.
+- 11/12/2026: día 4 cerrado (WhatsApp real pendiente de la app de Meta). Adaptador de WhatsApp (real y simulado), webhook con firma y sin duplicados, estados, costo por mensaje, Instagram simulado, transcripción de audios con ElevenLabs, bandeja en vivo con filtros, compositor con plantillas, tomar control y simulador, pipeline con arrastre y motivo de pérdida obligatorio, tiempos de respuesta por franja y chat web. 451 tests de unidad y RLS y 34 punta a punta en verde; las pruebas del día contra Vercel, 16 de 16. Las funciones de Vercel pasaron a San Pablo, al lado de la base: un mensaje entrante bajó de 4,5 a menos de 1 segundo. Commit `d99e776`.
 
 - 11/12/2026: día 3 cerrado. Identidad (teléfonos argentinos a +549, unión por teléfono, email, IDs de clic y código ref), eventos con etiqueta de confianza, /api/track, script t.js (4,7 KB), web de prueba /demo-web, ficha 360 con línea de tiempo, filtros y unión de fichas. 425 tests de unidad y RLS y 24 punta a punta en verde. Commit `cc84741`.
 
