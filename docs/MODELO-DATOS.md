@@ -190,7 +190,7 @@ Nombres estándar (no inventar otros sin agregarlos acá):
 | Etapa | Eventos |
 | --- | --- |
 | Web | `page_view`, `booking_engine_view`, `booking_started`, `booking_abandoned`, `whatsapp_click`, `form_submit` |
-| Conversación | `conversation_started`, `message_received`, `message_sent`, `audio_transcribed`, `handoff_requested` |
+| Conversación | `conversation_started`, `message_received`, `message_sent`, `audio_transcribed`, `handoff_requested`, `manager_notified`, `objection_logged`, `bot_unanswered` |
 | Venta | `lead_qualified`, `quote_sent`, `payment_link_sent`, `deposit_paid`, `reservation_confirmed`, `reservation_modified`, `reservation_cancelled`, `ota_reservation_received`, `opportunity_lost` |
 | Estadía | `pre_arrival_sent`, `checkin_online_completed`, `checked_in`, `request_created`, `task_completed`, `offer_shown`, `offer_accepted`, `order_placed`, `pulse_answered`, `folio_charge`, `invoice_issued`, `checked_out` |
 | Post | `nps_answered`, `review_requested`, `review_posted`, `rebooked` |

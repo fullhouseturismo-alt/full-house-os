@@ -9,6 +9,7 @@ import {
   recordOutbound,
   renderTemplate,
   type ConversationForSend,
+  type RecordOutboundInput,
 } from "@/domain/messaging/outbound";
 import { sendInstagramText } from "./instagram/client";
 import {
@@ -60,6 +61,8 @@ export async function sendToConversation(
     senderType: Enums["sender_type"];
     senderUserId?: string | null;
     content: SendContent;
+    /** Completa un borrador del vendedor en vez de crear un mensaje nuevo. */
+    draft?: RecordOutboundInput["draft"];
   },
 ): Promise<SendResult> {
   const c = await loadConversationForSend(
@@ -112,7 +115,11 @@ export async function sendToConversation(
     body,
     category: plan.category,
     costMicros: plan.costMicros,
-    meta: (template ? { template: template.name } : {}) as Record<string, string>,
+    meta: (template ? { template: template.name } : {}) as Record<
+      string,
+      string
+    >,
+    draft: input.draft,
   };
 
   try {

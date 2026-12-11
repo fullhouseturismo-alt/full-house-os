@@ -136,6 +136,13 @@ export type RecordOutboundInput = {
   category: PricingCategory | null;
   costMicros: number;
   meta?: Record<string, Json>;
+  /** Si viene, se completa ese borrador del vendedor en vez de crear un mensaje nuevo. */
+  draft?: {
+    id: string;
+    status: "approved" | "edited";
+    originalBody: string;
+    meta: Record<string, Json>;
+  };
 };
 
 export async function recordOutbound(
@@ -143,23 +150,46 @@ export async function recordOutbound(
   input: RecordOutboundInput,
 ): Promise<string> {
   const c = input.conversation;
-  const { data, error } = await db
-    .from("messages")
-    .insert({
-      org_id: c.org_id,
-      conversation_id: c.id,
-      direction: "out",
-      sender_type: input.senderType,
-      sender_user_id: input.senderUserId ?? null,
-      body: input.body,
-      external_id: input.externalId,
-      status: input.status,
-      pricing_category: input.status === "failed" ? null : input.category,
-      cost_micros: input.status === "failed" ? 0 : input.costMicros,
-      meta: input.meta ?? {},
-    })
-    .select("id, sent_at")
-    .single();
+  const row = {
+    org_id: c.org_id,
+    conversation_id: c.id,
+    direction: "out",
+    sender_type: input.senderType,
+    sender_user_id: input.senderUserId ?? null,
+    body: input.body,
+    external_id: input.externalId,
+    status: input.status,
+    pricing_category: input.status === "failed" ? null : input.category,
+    cost_micros: input.status === "failed" ? 0 : input.costMicros,
+    meta: input.meta ?? {},
+  };
+  const { data, error } = input.draft
+    ? await db
+        .from("messages")
+        .update({
+          body: row.body,
+          external_id: row.external_id,
+          status: row.status,
+          pricing_category: row.pricing_category,
+          cost_micros: row.cost_micros,
+          sender_user_id: row.sender_user_id,
+          // Fallido: vuelve a quedar como borrador para reintentar; si salió, cuenta como respuesta.
+          draft_status:
+            input.status === "failed" ? "proposed" : input.draft.status,
+          sent_at: new Date().toISOString(),
+          meta: {
+            ...input.draft.meta,
+            ...(input.meta ?? {}),
+            ...(input.draft.status === "edited"
+              ? { original_body: input.draft.originalBody }
+              : {}),
+          },
+        })
+        .eq("id", input.draft.id)
+        .eq("draft_status", "proposed")
+        .select("id, sent_at")
+        .single()
+    : await db.from("messages").insert(row).select("id, sent_at").single();
   if (error) throw error;
   if (input.status !== "failed") {
     await track(db, {

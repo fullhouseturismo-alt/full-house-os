@@ -19,13 +19,28 @@ import { Button } from "@/components/ui/button";
 import { windowState } from "@/domain/messaging/window";
 import { getPanelContext } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/dates";
-import { CONVERSATION_CHANNEL, OPPORTUNITY_STAGE, SENDER } from "@/lib/labels";
+import {
+  BOT_MODE,
+  CONVERSATION_CHANNEL,
+  OPPORTUNITY_STAGE,
+  SENDER,
+} from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { canSell } from "@/lib/permissions";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { returnToBotAction, takeControlAction } from "./actions";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { botSettingsFrom } from "@/domain/sales/bot-settings";
+import {
+  returnToBotAction,
+  setConversationModeAction,
+  takeControlAction,
+} from "./actions";
+import { DraftActions } from "./draft-actions";
 import { Composer } from "./composer";
 import { InboxRealtime } from "./realtime";
 import { Simulator } from "./simulator";
@@ -109,7 +124,12 @@ export default async function BandejaPage({
     "id, channel, status, bot_state, awaiting_reply, assigned_user_id, last_message_at, summary, referral, guests(display_name, phone_e164)";
   let list = supabase
     .from("conversations")
-    .select((stage ? `${columns}, opportunities!inner(stage)` : columns) as typeof columns, { count: "exact" })
+    .select(
+      (stage
+        ? `${columns}, opportunities!inner(stage)`
+        : columns) as typeof columns,
+      { count: "exact" },
+    )
     .eq("property_id", property.id);
   if (filter === "sin-responder") list = list.eq("awaiting_reply", true);
   if (filter === "mias") list = list.eq("assigned_user_id", ctx.user.id);
@@ -131,7 +151,7 @@ export default async function BandejaPage({
       ? supabase
           .from("conversations")
           .select(
-            "id, org_id, channel, status, bot_state, assigned_user_id, summary, referral, created_at, last_inbound_at, free_entry_window_expires_at, guest_id, guests(id, display_name, phone_e164, email, city, lifetime_value_cents, stays_count), opportunities(id, stage, lost_reason, check_in, check_out, adults, children, created_at)",
+            "id, org_id, channel, status, bot_state, bot_mode_override, assigned_user_id, summary, referral, created_at, last_inbound_at, free_entry_window_expires_at, guest_id, guests(id, display_name, phone_e164, email, city, lifetime_value_cents, stays_count), opportunities(id, stage, lost_reason, check_in, check_out, adults, children, created_at)",
           )
           .eq("id", selectedId)
           .eq("property_id", property.id)
@@ -163,6 +183,14 @@ export default async function BandejaPage({
   ]);
 
   const detail = detailRes?.data ?? null;
+  const { data: propertyRow } = detail
+    ? await supabase
+        .from("properties")
+        .select("settings")
+        .eq("id", property.id)
+        .single()
+    : { data: null };
+  const propertyMode = botSettingsFrom(propertyRow?.settings).mode;
   const messages = messagesRes?.data ?? [];
   const mockChannels = (integrationsRes.data ?? [])
     .filter((i) => asRecord(i.external_ids).mode === "mock")
@@ -244,7 +272,10 @@ export default async function BandejaPage({
       />
 
       <div
-        className={cn("mt-4 flex-wrap items-center gap-2", detail ? "hidden md:flex" : "flex")}
+        className={cn(
+          "mt-4 flex-wrap items-center gap-2",
+          detail ? "hidden md:flex" : "flex",
+        )}
         data-testid="inbox-filters"
       >
         {FILTERS.map((f) => (
@@ -435,7 +466,7 @@ export default async function BandejaPage({
                     {canWrite && (
                       <form
                         action={
-                          detail.bot_state === "paused_by_human"
+                          detail.bot_state !== "active"
                             ? returnToBotAction
                             : takeControlAction
                         }
@@ -445,7 +476,7 @@ export default async function BandejaPage({
                           name="conversationId"
                           value={detail.id}
                         />
-                        {detail.bot_state === "paused_by_human" ? (
+                        {detail.bot_state !== "active" ? (
                           <Button type="submit" variant="outline" size="sm">
                             <Bot /> Devolver al bot
                           </Button>
@@ -479,83 +510,133 @@ export default async function BandejaPage({
                       </Badge>
                     )}
                   </div>
+                  {canWrite && (
+                    <form
+                      action={setConversationModeAction}
+                      className="mt-2 flex flex-wrap items-center gap-2 text-xs"
+                      data-testid="bot-mode"
+                    >
+                      <input
+                        type="hidden"
+                        name="conversationId"
+                        value={detail.id}
+                      />
+                      <label
+                        htmlFor="bot-mode"
+                        className="text-muted-foreground"
+                      >
+                        Vendedor IA en esta conversación
+                      </label>
+                      <NativeSelect
+                        id="bot-mode"
+                        name="mode"
+                        size="sm"
+                        defaultValue={detail.bot_mode_override ?? "default"}
+                      >
+                        <NativeSelectOption value="default">
+                          Como el alojamiento (
+                          {BOT_MODE[propertyMode].split(" (")[0]})
+                        </NativeSelectOption>
+                        {Object.entries(BOT_MODE).map(([k, label]) => (
+                          <NativeSelectOption key={k} value={k}>
+                            {label}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                      <Button type="submit" variant="outline" size="xs">
+                        Guardar
+                      </Button>
+                    </form>
+                  )}
                 </header>
 
                 <ol
                   className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto p-4"
                   data-testid="message-list"
                 >
-                  {messages.map((m) =>
-                    m.sender_type === "system" ? (
-                      <li
-                        key={m.id}
-                        className="self-center text-xs text-muted-foreground"
-                      >
-                        {m.body} · {formatDateTime(m.sent_at)}
-                      </li>
-                    ) : (
-                      <li
-                        key={m.id}
-                        className={cn(
-                          "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                          m.direction === "in"
-                            ? "self-start bg-muted"
-                            : "self-end bg-primary/10",
-                          m.draft_status === "proposed" &&
-                            "border border-dashed border-primary/50 bg-transparent",
-                          m.status === "failed" &&
-                            "border border-destructive/60",
-                        )}
-                      >
-                        {m.media_type === "audio" && m.media_path && (
-                          <div className="space-y-1">
-                            <audio
-                              controls
-                              preload="none"
-                              src={signed.get(m.media_path)}
-                              className="h-9 max-w-full"
-                            />
-                            <p
-                              className="whitespace-pre-wrap italic"
-                              data-testid="transcript"
-                            >
-                              {m.transcript ?? "Transcribiendo..."}
-                            </p>
-                          </div>
-                        )}
-                        {m.media_type &&
-                          m.media_type !== "audio" &&
-                          m.media_path && (
-                            <a
-                              href={signed.get(m.media_path)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="underline"
-                            >
-                              Ver{" "}
-                              {m.media_type === "image" ? "imagen" : "archivo"}
-                            </a>
+                  {messages
+                    .filter((m) => m.draft_status !== "rejected")
+                    .map((m) =>
+                      m.sender_type === "system" ? (
+                        <li
+                          key={m.id}
+                          className="self-center text-xs text-muted-foreground"
+                        >
+                          {m.body} · {formatDateTime(m.sent_at)}
+                        </li>
+                      ) : (
+                        <li
+                          key={m.id}
+                          className={cn(
+                            "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
+                            m.direction === "in"
+                              ? "self-start bg-muted"
+                              : "self-end bg-primary/10",
+                            m.draft_status === "proposed" &&
+                              "border border-dashed border-primary/50 bg-transparent",
+                            m.status === "failed" &&
+                              "border border-destructive/60",
                           )}
-                        {m.body && (
-                          <p className="whitespace-pre-wrap">{m.body}</p>
-                        )}
-                        <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
-                          {m.direction === "out" &&
-                            `${SENDER[m.sender_type]}${m.draft_status === "proposed" ? " (borrador)" : ""} · `}
-                          {formatDateTime(m.sent_at)}
-                          {m.direction === "out" && (
-                            <StatusIcon status={m.status} />
+                        >
+                          {m.media_type === "audio" && m.media_path && (
+                            <div className="space-y-1">
+                              <audio
+                                controls
+                                preload="none"
+                                src={signed.get(m.media_path)}
+                                className="h-9 max-w-full"
+                              />
+                              <p
+                                className="whitespace-pre-wrap italic"
+                                data-testid="transcript"
+                              >
+                                {m.transcript ?? "Transcribiendo..."}
+                              </p>
+                            </div>
                           )}
-                        </p>
-                        {m.status === "failed" && (
-                          <p className="text-[11px] text-destructive">
-                            No se envió:{" "}
-                            {asRecord(m.meta).error ?? "error del canal"}
+                          {m.media_type &&
+                            m.media_type !== "audio" &&
+                            m.media_path && (
+                              <a
+                                href={signed.get(m.media_path)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline"
+                              >
+                                Ver{" "}
+                                {m.media_type === "image"
+                                  ? "imagen"
+                                  : "archivo"}
+                              </a>
+                            )}
+                          {m.body && (
+                            <p className="whitespace-pre-wrap">{m.body}</p>
+                          )}
+                          <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                            {m.direction === "out" &&
+                              `${SENDER[m.sender_type]}${m.draft_status === "proposed" ? " (borrador)" : ""} · `}
+                            {formatDateTime(m.sent_at)}
+                            {m.direction === "out" && (
+                              <StatusIcon status={m.status} />
+                            )}
                           </p>
-                        )}
-                      </li>
-                    ),
-                  )}
+                          {m.draft_status === "proposed" && canWrite && (
+                            <DraftActions
+                              messageId={m.id}
+                              conversationId={detail.id}
+                              body={m.body ?? ""}
+                            />
+                          )}
+                          {m.status === "failed" &&
+                            m.draft_status !== "proposed" && (
+                              <p className="text-[11px] text-destructive">
+                                No se envió:{" "}
+                                {asRecord(m.meta).error ?? "error del canal"}
+                              </p>
+                            )}
+                        </li>
+                      ),
+                    )}
                 </ol>
                 {canWrite && (
                   <Composer

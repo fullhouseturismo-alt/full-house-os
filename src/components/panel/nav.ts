@@ -53,7 +53,6 @@ export const NAV: NavGroup[] = [
         label: "Asistente",
         href: "/asistente",
         icon: MessageSquareText,
-        day: 5,
       },
     ],
   },

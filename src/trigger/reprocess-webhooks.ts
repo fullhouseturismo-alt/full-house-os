@@ -3,7 +3,7 @@
 import { logger, schedules } from "@trigger.dev/sdk";
 import { processStoredEvent } from "@/integrations/whatsapp/process";
 import { createServiceClient } from "@/lib/supabase/service";
-import { enqueueTranscription } from "./enqueue";
+import { afterInbound } from "./enqueue";
 
 export const reprocessWebhooks = schedules.task({
   id: "reprocess-webhooks",
@@ -25,8 +25,7 @@ export const reprocessWebhooks = schedules.task({
     for (const ev of pending ?? []) {
       try {
         const result = await processStoredEvent(db, ev.id);
-        for (const id of result?.toTranscribe ?? [])
-          await enqueueTranscription(db, id);
+        if (result) await afterInbound(db, result);
         done++;
       } catch (err) {
         logger.error("No se pudo reprocesar", {

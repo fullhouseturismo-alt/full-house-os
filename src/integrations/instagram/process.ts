@@ -9,6 +9,7 @@ type Db = SupabaseClient<Database>;
 
 export async function processInstagramPayload(db: Db, body: unknown) {
   let messages = 0;
+  const toReply: { conversationId: string; messageId: string }[] = [];
   for (const m of parseInstagramWebhook(body)) {
     const { data } = await db
       .from("integrations")
@@ -29,7 +30,9 @@ export async function processInstagramPayload(db: Db, body: unknown) {
       sentAt: m.sentAt,
       text: m.text,
     });
-    if (!r.duplicate) messages++;
+    if (r.duplicate) continue;
+    messages++;
+    toReply.push({ conversationId: r.conversationId, messageId: r.messageId });
   }
-  return { messages };
+  return { messages, toReply, toTranscribe: [] as string[] };
 }

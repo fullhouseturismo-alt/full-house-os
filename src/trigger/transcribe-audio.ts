@@ -6,6 +6,7 @@ import { track } from "@/domain/events/track";
 import { transcribeAudio } from "@/integrations/elevenlabs/stt";
 import type { Database } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
+import { enqueueSellerReply, latestInbound } from "./enqueue";
 
 type Db = SupabaseClient<Database>;
 
@@ -63,6 +64,11 @@ export const transcribeAudioTask = task({
       createServiceClient(),
       payload.messageId,
     );
+    // Con el audio ya transcripto, el vendedor puede responder.
+    const db = createServiceClient();
+    const { data: msg } = await db.from("messages").select("conversation_id").eq("id", payload.messageId).maybeSingle();
+    const job = msg ? await latestInbound(db, msg.conversation_id) : null;
+    if (job) await enqueueSellerReply(db, job, "-stt");
     logger.info("Audio transcripto", {
       messageId: payload.messageId,
       chars: result?.text.length ?? 0,

@@ -11,3 +11,13 @@ export function canSell(ctx: PanelContext, orgId: string): boolean {
     ctx.roles.some((r) => r.orgId === orgId && SALES_ROLES.has(r.role))
   );
 }
+
+const MANAGE_ROLES = new Set(["owner", "manager"]);
+
+/** Puede cambiar la configuración del alojamiento (vendedor IA, políticas). */
+export function canManage(ctx: PanelContext, orgId: string): boolean {
+  return (
+    ctx.isAgencyAdmin ||
+    ctx.roles.some((r) => r.orgId === orgId && MANAGE_ROLES.has(r.role))
+  );
+}

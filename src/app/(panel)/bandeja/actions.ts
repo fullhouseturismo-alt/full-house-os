@@ -1,6 +1,7 @@
 "use server";
-// Acciones de la bandeja: responder, tomar control, devolver al bot y simular un mensaje
-// entrante (solo en números simulados).
+import { after } from "next/server";
+// Acciones de la bandeja: responder, tomar control, devolver al bot, decidir borradores del
+// vendedor, cambiar su modo y simular un mensaje entrante (solo en números simulados).
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -17,7 +18,9 @@ import type { Json } from "@/lib/supabase/database.types";
 import { canSell } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { enqueueTranscription } from "@/trigger/enqueue";
+import { afterInbound } from "@/trigger/enqueue";
+import { decideDraft } from "@/integrations/drafts";
+import { BOT_MODES } from "@/domain/sales/bot-settings";
 
 export type ActionState = { ok: boolean; message: string | null };
 
@@ -118,6 +121,78 @@ export async function takeControlAction(formData: FormData) {
   revalidatePath("/bandeja");
 }
 
+const Draft = z.object({
+  messageId: z.uuid(),
+  conversationId: z.uuid(),
+  decision: z.enum(["approve", "edit", "reject"]),
+  body: z.string().trim().max(4096).optional(),
+});
+
+/** Aprobar, editar o descartar un borrador del vendedor. */
+export async function decideDraftAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const parsed = Draft.safeParse({
+    messageId: formData.get("messageId"),
+    conversationId: formData.get("conversationId"),
+    decision: formData.get("decision"),
+    body: formData.get("body") ?? undefined,
+  });
+  if (!parsed.success) return { ok: false, message: "Revisá el borrador." };
+  const input = parsed.data;
+  const found = await conversationFor(input.conversationId);
+  if (!found)
+    return { ok: false, message: "No tenés permiso en esta conversación." };
+  if (input.decision === "edit" && !input.body)
+    return { ok: false, message: "El mensaje quedó vacío." };
+  const result = await decideDraft(createServiceClient(), {
+    orgId: found.conversation.org_id,
+    messageId: input.messageId,
+    userId: found.ctx.user.id,
+    decision:
+      input.decision === "edit"
+        ? { action: "edit", body: input.body! }
+        : { action: input.decision },
+  });
+  revalidatePath("/bandeja");
+  if (!result.ok)
+    return {
+      ok: false,
+      message:
+        result.reason === "not_found"
+          ? "Ese borrador ya se resolvió."
+          : result.reason === "empty"
+            ? "El mensaje quedó vacío."
+            : ERRORS[result.reason],
+    };
+  return { ok: true, message: null };
+}
+
+const Mode = z.object({
+  conversationId: z.uuid(),
+  mode: z.enum(["default", ...BOT_MODES]),
+});
+
+/** Modo del vendedor solo para esta conversación (o volver al del alojamiento). */
+export async function setConversationModeAction(formData: FormData) {
+  const parsed = Mode.safeParse({
+    conversationId: formData.get("conversationId"),
+    mode: formData.get("mode"),
+  });
+  if (!parsed.success) return;
+  const found = await conversationFor(parsed.data.conversationId);
+  if (!found) return;
+  await found.supabase
+    .from("conversations")
+    .update({
+      bot_mode_override:
+        parsed.data.mode === "default" ? null : parsed.data.mode,
+    })
+    .eq("id", found.conversation.id);
+  revalidatePath("/bandeja");
+}
+
 export async function returnToBotAction(formData: FormData) {
   const found = await conversationFor(String(formData.get("conversationId")));
   if (!found) return;
@@ -183,7 +258,7 @@ export async function simulateInboundAction(
   const now = Math.floor(Date.now() / 1000);
   if (input.channel === "instagram") {
     const senderId = `sim-ig-${input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-    await processInstagramPayload(db, {
+    const igResult = await processInstagramPayload(db, {
       object: "instagram",
       entry: [
         {
@@ -203,6 +278,7 @@ export async function simulateInboundAction(
         },
       ],
     });
+    after(() => afterInbound(db, igResult));
     revalidatePath("/bandeja");
     return { ok: true, message: "Mensaje de Instagram simulado." };
   }
@@ -278,8 +354,7 @@ export async function simulateInboundAction(
   const stored = await storeWebhookEvent(db, "whatsapp", wamid, payload);
   if (stored.duplicate) return { ok: true, message: null };
   const result = await processStoredEvent(db, stored.id);
-  for (const id of result?.toTranscribe ?? [])
-    await enqueueTranscription(db, id);
+  if (result) after(() => afterInbound(db, result));
   revalidatePath("/bandeja");
   return {
     ok: true,

@@ -1,6 +1,7 @@
 // Webhook de mensajes de Instagram. Misma verificación que WhatsApp (app secret de Meta).
 // Queda listo para cuando Meta apruebe el permiso de mensajes; mientras, se prueba simulado.
 import { after, NextResponse, type NextRequest } from "next/server";
+import { afterInbound } from "@/trigger/enqueue";
 import { processInstagramPayload } from "@/integrations/instagram/process";
 import { storeWebhookEvent } from "@/integrations/whatsapp/process";
 import { verifySignature } from "@/integrations/whatsapp/webhook";
@@ -44,11 +45,12 @@ export async function POST(request: NextRequest) {
   const stored = await storeWebhookEvent(db, "instagram", id, body);
   if (stored.duplicate) return NextResponse.json({ ok: true, duplicate: true });
   after(async () => {
-    await processInstagramPayload(db, body);
+    const result = await processInstagramPayload(db, body);
     await db
       .from("webhook_events")
       .update({ processed_at: new Date().toISOString() })
       .eq("id", stored.id);
+    await afterInbound(db, result);
   });
   return NextResponse.json({ ok: true });
 }

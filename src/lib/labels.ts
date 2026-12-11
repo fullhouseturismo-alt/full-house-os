@@ -137,3 +137,72 @@ export const LOST_REASONS = [
   "Cambió de planes",
   "Buscaba otra zona",
 ] as const;
+
+/** Modos del vendedor IA. */
+export const BOT_MODE: Record<
+  "off" | "shadow" | "copilot" | "autopilot",
+  string
+> = {
+  off: "Apagado",
+  shadow: "Sombra (todo queda en borrador)",
+  copilot: "Copiloto (manda lo simple)",
+  autopilot: "Piloto automático",
+};
+
+/** Políticas del alojamiento, en el orden en que se cargan. */
+export const POLICY_TOPICS = {
+  checkin: {
+    label: "Ingreso",
+    hint: "Horario de check-in y cómo se retiran las llaves",
+  },
+  checkout: { label: "Salida", hint: "Horario de check-out y salida tardía" },
+  deposit: {
+    label: "Seña",
+    hint: "Porcentaje, medios de pago y cuándo se paga el saldo",
+  },
+  cancellation: { label: "Cancelación", hint: "Plazos y qué se devuelve" },
+  children: {
+    label: "Chicos",
+    hint: "Desde qué edad pagan, cunas, camas extra",
+  },
+  pets: {
+    label: "Mascotas",
+    hint: "Si se aceptan, cuáles y con qué condiciones",
+  },
+  smoking: { label: "Fumar", hint: "Dónde se puede y dónde no" },
+  parking: {
+    label: "Estacionamiento",
+    hint: "Si hay, si es techado, si tiene costo",
+  },
+  other: {
+    label: "Otras",
+    hint: "Ruidos, visitas, eventos, lo que haga falta",
+  },
+} as const;
+
+/** Palancas de venta sin bajar el precio (regla 2 del vendedor). */
+export const LEVER_LABELS: Record<
+  "package" | "theme" | "scarcity" | "bonus" | "risk_reducer",
+  { label: string; hint: string }
+> = {
+  package: {
+    label: "Paquetes",
+    hint: "Ejemplo: 3 noches con desayuno y cabalgata",
+  },
+  theme: {
+    label: "Nombre o temática",
+    hint: "Ejemplo: Escapada romántica de invierno",
+  },
+  scarcity: {
+    label: "Escasez real",
+    hint: "Solo si es cierto. Ejemplo: en enero quedan pocas cabañas familiares",
+  },
+  bonus: {
+    label: "Bonus",
+    hint: "Algo de bajo costo y mucho valor. Ejemplo: tabla de fiambres de bienvenida",
+  },
+  risk_reducer: {
+    label: "Reductores de riesgo",
+    hint: "Ejemplo: cambio de fecha sin cargo hasta 7 días antes",
+  },
+};

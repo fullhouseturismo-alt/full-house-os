@@ -5,13 +5,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import { applyStatus } from "@/domain/messaging/status";
+import { botSettingsFrom } from "@/domain/sales/bot-settings";
+import { approveAllDrafts } from "../drafts";
 import { storeMedia, type WhatsAppIntegration } from "./client";
 import { parseWebhook } from "./webhook";
 
 type Db = SupabaseClient<Database>;
 
 type IntegrationWithProperty = WhatsAppIntegration & {
-  properties: { id: string; is_demo: boolean } | null;
+  properties: { id: string; is_demo: boolean; settings: Json } | null;
 };
 
 async function integrationFor(
@@ -21,7 +23,7 @@ async function integrationFor(
   const { data } = await db
     .from("integrations")
     .select(
-      "id, org_id, property_id, external_ids, secret_id, properties(id, is_demo)",
+      "id, org_id, property_id, external_ids, secret_id, properties(id, is_demo, settings)",
     )
     .eq("provider", "whatsapp")
     .eq("external_ids->>phone_number_id", phoneNumberId)
@@ -36,6 +38,10 @@ export type ProcessResult = {
   statuses: number;
   unknownNumbers: string[];
   toTranscribe: string[];
+  /** Mensajes nuevos que pueden necesitar respuesta del vendedor. */
+  toReply: { conversationId: string; messageId: string }[];
+  /** Respuestas "1" del encargado que aprobaron borradores. */
+  managerApprovals: number;
 };
 
 export async function processWhatsAppPayload(
@@ -49,6 +55,8 @@ export async function processWhatsAppPayload(
     statuses: 0,
     unknownNumbers: [],
     toTranscribe: [],
+    toReply: [],
+    managerApprovals: 0,
   };
   const cache = new Map<string, IntegrationWithProperty | null>();
   const integration = async (pid: string) => {
@@ -60,6 +68,11 @@ export async function processWhatsAppPayload(
     const i = await integration(m.phoneNumberId);
     if (!i?.properties) {
       result.unknownNumbers.push(m.phoneNumberId);
+      continue;
+    }
+    // El encargado responde "1" al aviso de borrador: se mandan los borradores pendientes.
+    if (m.text && (await isManagerApproval(db, i, m.waId, m.text))) {
+      result.managerApprovals++;
       continue;
     }
     const media = m.media
@@ -89,6 +102,7 @@ export async function processWhatsAppPayload(
     }
     result.messages++;
     if (r.needsTranscription) result.toTranscribe.push(r.messageId);
+    result.toReply.push({ conversationId: r.conversationId, messageId: r.messageId });
   }
 
   for (const s of statuses) {
@@ -157,4 +171,26 @@ export async function storeWebhookEvent(
   if (error?.code === "23505") return { duplicate: true };
   if (error) throw error;
   return { id: data.id, duplicate: false };
+}
+
+/**
+ * Si el mensaje es del teléfono del encargado y dice "1", aprueba los borradores pendientes de
+ * la conversación con el borrador más reciente de ese alojamiento.
+ */
+async function isManagerApproval(db: Db, i: IntegrationWithProperty, waId: string, text: string): Promise<boolean> {
+  const phone = botSettingsFrom(i.properties?.settings).manager_phone?.replace(/\D/g, "");
+  if (!phone || phone !== waId.replace(/\D/g, "")) return false;
+  if (text.trim() !== "1") return false;
+  const { data } = await db
+    .from("messages")
+    .select("conversation_id, conversations!inner(property_id)")
+    .eq("org_id", i.org_id)
+    .eq("draft_status", "proposed")
+    .eq("conversations.property_id", i.property_id ?? "")
+    .order("sent_at", { ascending: false })
+    .limit(1);
+  const conversationId = data?.[0]?.conversation_id;
+  if (!conversationId) return true;
+  await approveAllDrafts(db, i.org_id, conversationId, null);
+  return true;
 }

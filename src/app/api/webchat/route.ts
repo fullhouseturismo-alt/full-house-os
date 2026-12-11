@@ -1,12 +1,13 @@
 // Chat web del hotel (globito de /chat.js). POST: el visitante escribe y el mensaje entra a la
 // bandeja como canal "webchat", con el visitante anónimo como hilo. GET: el globito pide las
 // respuestas nuevas de su hilo. El hilo es el id anónimo del visitante (cookie de 90 días).
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { attachAnonymousEvents } from "@/domain/events/track";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import { rateLimit } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/service";
+import { afterInbound } from "@/trigger/enqueue";
 import {
   clientIp,
   corsHeaders,
@@ -85,6 +86,8 @@ export async function POST(request: NextRequest) {
     text: body.text,
   });
   if (!result.duplicate) {
+    const job = { conversationId: result.conversationId, messageId: result.messageId };
+    after(() => afterInbound(db, { toTranscribe: [], toReply: [job] }));
     await attachAnonymousEvents(db, property.org_id, body.aid, result.guestId);
     if (result.conversationCreated) {
       await db.from("consents").insert({

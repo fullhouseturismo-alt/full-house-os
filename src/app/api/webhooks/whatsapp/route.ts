@@ -11,7 +11,7 @@ import {
   webhookEventId,
 } from "@/integrations/whatsapp/webhook";
 import { createServiceClient } from "@/lib/supabase/service";
-import { enqueueTranscription } from "@/trigger/enqueue";
+import { afterInbound } from "@/trigger/enqueue";
 import type { Json } from "@/lib/supabase/database.types";
 
 export const maxDuration = 60;
@@ -58,8 +58,7 @@ export async function POST(request: NextRequest) {
 
   after(async () => {
     const result = await processStoredEvent(db, stored.id);
-    for (const messageId of result?.toTranscribe ?? [])
-      await enqueueTranscription(db, messageId);
+    if (result) await afterInbound(db, result);
   });
   return NextResponse.json({ ok: true });
 }
