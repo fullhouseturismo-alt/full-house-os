@@ -93,6 +93,14 @@ Agregado el día 2 (migraciones `20261211170000` a `20261211171000`):
 - Las vistas `analytics.*` usan `security_invoker`: cada usuario ve lo que le permiten las tablas. El esquema todavía no está expuesto en la API (se expone cuando un panel lo use) y el rol `copilot_ro` llega el día 17.
 - Migraciones a fhos-dev: `npm run db:push` las aplica por la API de Supabase con `SUPABASE_ACCESS_TOKEN` (no usa la contraseña de la base).
 
+Agregado el día 3 (migración `20261211180000_identidad_y_rastreo`):
+
+- `tracking_refs`: un código `ref:XXXX` por visitante web (único por cliente). Guarda el visitante anónimo, UTM e IDs de clic. Se crea cuando alguien toca un botón de WhatsApp y se "reclama" (`guest_id`, `claimed_at`) cuando el primer mensaje trae el código. Solo lectura para el área business; se escribe con la clave secreta.
+- `merge_guests(p_primary, p_secondary)`: une dos fichas del mismo cliente. Pasa todas las filas que apuntan a la secundaria (busca las claves foráneas en `pg_constraint`), completa datos faltantes, recalcula valor de vida y estadías, marca `merged_into` y escribe `guest.merge` en `audit_log`. Pueden usarla owner, manager, recepción, ventas y agency_admin.
+- Índices `events (org_id, anonymous_id)` y `tracking_refs (org_id, anonymous_id)`.
+- Identidad (`src/domain/identity/`): teléfonos argentinos siempre en formato celular de WhatsApp (`+549` + característica + número); el hash es SHA-256 del teléfono sin "+" o del email en minúsculas. Orden de peso: teléfono, wa_id, email, Instagram, IDs de clic, cookies, visitante anónimo. `resolveGuest` nunca une dos fichas existentes sola: devuelve `possibleDuplicates`.
+- Configuración por alojamiento: `properties.settings.tracking_domains` (lista de dominios desde los que `/api/track` acepta eventos, con subdominios). El dominio propio de la app siempre está permitido.
+
 ## Enums
 
 ```

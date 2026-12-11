@@ -21,6 +21,7 @@ export const ORG_TABLES = [
   "guests",
   "guest_identities",
   "events",
+  "tracking_refs",
   "conversations",
   "messages",
   "message_templates",
@@ -197,6 +198,11 @@ export async function buildFixture(
     guest_id: guest,
     name: "page_view",
     dedup_key: `pv-${tag}`,
+  });
+  await add("tracking_refs", {
+    ...P,
+    code: `QA${tag.slice(0, 6).toUpperCase()}`,
+    anonymous_id: `anon-${tag}`,
   });
   const conv = await add("conversations", {
     ...P,

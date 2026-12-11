@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 2 terminado
+- **Día en curso:** 3 terminado
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 3: núcleo de datos, identidad y ficha 360)
+- **Próximo comando:** `/siguiente` (día 4: bandeja unificada, pipeline, WhatsApp Cloud API y chat web)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real en los días 4 y 5; mientras tanto, modo simulado)
 - **Última actualización:** 11/12/2026
@@ -14,7 +14,7 @@
 - [x] Día 0: cuentas, aprobaciones, proyecto iniciado, conexiones MCP (Vercel pasa al día 1)
 - [x] Día 1: fundaciones (app, login, multi-cliente, RLS, diseño, deploy, Sentry)
 - [x] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
-- [ ] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
+- [x] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
 - [ ] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web
 - [ ] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
 - [ ] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
@@ -101,6 +101,16 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 3
+
+1. En el celular, abrí https://full-house-os.vercel.app/demo-web?utm_source=meta&fbclid=PRUEBA1 (simula que llegaste desde un anuncio de Meta).
+2. Completá el formulario con tu nombre y tu número, por ejemplo `0351 15 ...`, y tocá **Pedir cotización**. Tiene que decir "¡Gracias!".
+3. En la computadora entrá al panel, elegí **Complejo Sierras Demo** y andá a **Huéspedes**. Buscá tu nombre y tocalo.
+4. En la ficha fijate el recuadro **De dónde vino**: tiene que decir Meta con la etiqueta VERIFICADO. En **Datos de contacto** tiene que aparecer el clic en anuncio de Meta `PRUEBA1`. En la línea de tiempo, "Visitó la web" y "Completó un formulario".
+5. Volvé a la web de prueba desde otro navegador (o en modo incógnito) y mandá el formulario con tu mismo número escrito distinto, por ejemplo `+54 9 351 ...`. En Huéspedes tiene que seguir habiendo una sola ficha tuya, con dos formularios en la línea de tiempo.
+6. Probá los filtros de la lista (Con estadías, Sin reservas, Aceptan email, Vinieron por la web) y abrí la ficha de algún huésped de la demo: pestañas Reservas, Conversaciones y Opiniones.
+7. Si querés probar la unión: en tu ficha, abajo, buscá otra ficha y tocá **Unir con esta**. Ojo: desde la pantalla no se deshace.
+
 ### Día 2
 
 1. Entrá a https://full-house-os.vercel.app y arriba, en **Alojamiento**, elegí **Complejo Sierras Demo**. Tiene que aparecer la franja amarilla "Estás viendo datos de demostración".
@@ -136,6 +146,10 @@ Vacías (el sistema usa modo simulado mientras tanto):
 | Vercel | **Falla** | El inicio de sesión con `/mcp` da "No se pudo iniciar sesión" después de autorizar (tres intentos). Se resuelve el día 1 conectando Vercel al repositorio de GitHub desde vercel.com |
 
 ## Decisiones pendientes
+
+- **Teléfonos:** todo número argentino se guarda como celular de WhatsApp (+549...), porque es por donde escribe el huésped. Un fijo cargado a mano también queda así; no afecta la ficha, pero avisame si algún hotel trabaja mucho por teléfono fijo.
+- **Script en la web de cada hotel:** para usarlo en una web real hay que cargar su dominio en el alojamiento (por ahora lo hago yo; en el día 19 queda en el alta guiada). Necesito saber qué hoteles tienen web propia y quién la administra.
+- **Unir fichas:** hoy pueden unir dueño, gerente, recepción y ventas. Si preferís que solo el dueño y Full House, se cambia.
 
 - **Contraseña de la base de fhos-dev:** la de `.env.local` no funciona y en la sesión del 11/12 se vio un pedazo. Ya no frena nada (desde el día 2 las migraciones van por la API con el token), pero conviene resetearla por seguridad: Supabase, fhos-dev, Project Settings, Database, Reset database password, y pegar la nueva en `.env.local`.
 - **Números de la demo:** el plan decía unas 180 reservas y 400 huéspedes, pero con 14 cabañas eso daba una ocupación del 15%, irreal. Quedaron 429 reservas en 9 meses (ocupación de 25 a 38% en temporada baja, 55% de enero ya vendido) y 800 huéspedes. Tarifas por noche desde $ 72.000 (Arroyo, 2 personas), $ 98.000 (Familiar, 4) y $ 135.000 (Grande, 6) en junio, con 2% de aumento por mes y recargos por temporada. Vacaciones de invierno de Córdoba puestas del 6 al 19 de julio. Si algo no te cierra, se cambia y se recarga en un minuto.

@@ -176,3 +176,11 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 | @sentry/nextjs | 11.27 | `withSentryConfig` se importa de `@sentry/nextjs/config`; `dataCollection` reemplaza a `sendDefaultPii` |
 | Trigger.dev (SDK y CLI) | 4.9.7 | El binario se llama `trigger`; `trigger dev` pregunta por el MCP la primera vez |
 | Zod | 4 | `z.email()` y `z.url()` |
+| libphonenumber-js | 1.13 | Día 3. Se importa de `libphonenumber-js/max`. No saca el "15" en algunas características de 4 cifras: hay una regla de respaldo en `normalize.ts` |
+
+## Script de rastreo /t.js (día 3)
+
+- Se pega en la web del hotel: `<script src="https://APP/t.js" data-property="slug" async></script>`. Pesa menos de 5 KB y no tiene dependencias.
+- Cookies propias del dominio del hotel por 90 días: `fhos_aid` (visitante anónimo), `fhos_attr` (UTM e IDs de clic, último toque) y `fhos_rc` (código ref). Si llega un `fbclid` arma `fbc` como `fb.1.<milisegundos>.<fbclid>`; el client id de GA sale de `_ga`.
+- Suma `ref:XXXX` al texto de todo link a wa.me o api.whatsapp.com y manda `whatsapp_click`. Expone `window.FHOS.track()` e `identify()`.
+- `/api/track` acepta solo los eventos web permitidos, hasta 16 KB, con límite de 120 pedidos por minuto por IP. El límite vive en memoria de cada instancia de Vercel: frena abusos simples, no es global.

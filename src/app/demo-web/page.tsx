@@ -31,6 +31,8 @@ export default async function DemoWebPage({
           href={`https://wa.me/5493515550000?text=${waText}`}
           className="rounded-full bg-[#25d366] px-4 py-2 text-sm font-medium text-white"
           data-testid="whatsapp-button"
+          // t.js le suma el código ref: antes de que React cargue; es esperado.
+          suppressHydrationWarning
         >
           Escribinos por WhatsApp
         </a>

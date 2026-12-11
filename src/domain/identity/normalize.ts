@@ -25,6 +25,7 @@ export function normalizePhone(
     let national = parsed.nationalNumber.toString();
     if (national.length === 11 && national.startsWith("9"))
       national = national.slice(1);
+    if (national.length === 12) national = dropMobile15(national) ?? national;
     // "15 1234 5678" sin característica: no se puede saber de qué ciudad es.
     if (
       national.length !== 10 ||
@@ -35,6 +36,19 @@ export function normalizePhone(
     return `+549${national}`;
   }
   return parsed.isPossible() ? parsed.number : null;
+}
+
+/**
+ * Respaldo para celulares escritos con "15" que la librería no reconoce (algunas
+ * características de 4 cifras): característica + 15 + número = 12 dígitos.
+ */
+function dropMobile15(national: string): string | null {
+  for (const areaLength of national.startsWith("11") ? [2] : [3, 4]) {
+    if (national.slice(areaLength, areaLength + 2) === "15") {
+      return national.slice(0, areaLength) + national.slice(areaLength + 2);
+    }
+  }
+  return null;
 }
 
 /** Email en minúsculas y sin espacios, o null si no es un email. */

@@ -311,6 +311,50 @@ describe("datos protegidos", () => {
   });
 });
 
+describe("unir fichas de huéspedes", () => {
+  async function twoGuests(org: string) {
+    const { data, error } = await admin
+      .from("guests")
+      .insert([
+        { org_id: org, first_name: "Duplicada", email: `dup-1-${id}@example.test` },
+        { org_id: org, first_name: "Duplicada", phone_e164: "+5493510000000" },
+      ])
+      .select("id");
+    if (error) throw error;
+    return data.map((g) => g.id) as [string, string];
+  }
+
+  it("otro hotel y limpieza no pueden unir fichas", async () => {
+    const [a, b] = await twoGuests(orgA);
+    for (const u of [users.ownerB, users.housekeeping]) {
+      const { error } = await u.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+      expect(error).not.toBeNull();
+    }
+    const { data } = await admin.from("guests").select("merged_into").eq("id", b).single();
+    expect(data?.merged_into).toBeNull();
+  });
+
+  it("el dueño une, pasa el historial y queda registrado", async () => {
+    const [a, b] = await twoGuests(orgA);
+    await admin.from("events").insert({ org_id: orgA, guest_id: b, name: "page_view", dedup_key: `merge-${id}` });
+    const { error } = await users.ownerA.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+    expect(error).toBeNull();
+    const { data: primary } = await admin.from("guests").select("phone_e164").eq("id", a).single();
+    expect(primary?.phone_e164).toBe("+5493510000000");
+    const { data: ev } = await admin.from("events").select("guest_id").eq("dedup_key", `merge-${id}`).single();
+    expect(ev?.guest_id).toBe(a);
+    const { data: audit } = await admin.from("audit_log").select("action").eq("entity_id", a).eq("action", "guest.merge");
+    expect(audit).toHaveLength(1);
+  });
+
+  it("no se unen fichas de hoteles distintos", async () => {
+    const [a] = await twoGuests(orgA);
+    const [, b] = await twoGuests(orgB);
+    const { error } = await users.full.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+    expect(error).not.toBeNull();
+  });
+});
+
 describe("disponibilidad", () => {
   it("descuenta la reserva y el bloqueo, y marca la fuente interna como verificada", async () => {
     const today = new Date().toISOString().slice(0, 10);
