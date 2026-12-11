@@ -127,3 +127,13 @@ export const IDENTITY_KIND: Record<string, string> = {
   ga_client_id: "Google Analytics",
   anonymous_id: "Visita a la web",
 };
+
+/** Motivos de pérdida sugeridos en el pipeline (se puede escribir otro). */
+export const LOST_REASONS = [
+  "No respondió después de la cotización",
+  "Le pareció caro para su presupuesto",
+  "Sin lugar en sus fechas",
+  "Eligió otro alojamiento",
+  "Cambió de planes",
+  "Buscaba otra zona",
+] as const;

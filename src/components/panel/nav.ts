@@ -47,7 +47,7 @@ export const NAV: NavGroup[] = [
     label: "Ventas",
     items: [
       { label: "Bandeja", href: "/bandeja", icon: Inbox },
-      { label: "Pipeline", href: "/pipeline", icon: KanbanSquare, day: 4 },
+      { label: "Pipeline", href: "/pipeline", icon: KanbanSquare },
       { label: "Huéspedes", href: "/huespedes", icon: Users },
       {
         label: "Asistente",
