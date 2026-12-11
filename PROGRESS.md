@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 4 terminado (WhatsApp real pendiente de la app de Meta)
+- **Día en curso:** 5 a medio hacer (commit 7121a48, sin publicar). Falta: prueba punta a punta del Asistente y de los borradores en escritorio y celular, `docs/APP-REVIEW.md`, docs y `.env.example` (FX_USD_ARS, MP_MODE, SELLER_MODE, SELLER_DEBOUNCE_SECONDS, WHATSAPP_MANAGER_TEMPLATE), bitácora, push y verificación en Vercel. Frenado porque la compu se quedó sin memoria y el servidor de desarrollo no arranca.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 5: vendedor IA v1)
+- **Próximo comando:** `/siguiente` (retoma el día 5 desde la prueba punta a punta)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 11/12/2026
