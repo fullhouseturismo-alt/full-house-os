@@ -3,6 +3,8 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Sin cacheComponents: el panel entero depende de la sesión del usuario y se arma en cada pedido.
 const nextConfig: NextConfig = {
+  // Audios simulados desde la bandeja. Vercel corta los pedidos en 4,5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   turbopack: {
     rules: {
       "*.css": {
