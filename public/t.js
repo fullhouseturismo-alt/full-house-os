@@ -1,5 +1,6 @@
 /* Full House OS: rastreo para la web del hotel. Sin dependencias.
    Uso: <script src="https://APP/t.js" data-property="slug-del-alojamiento" async></script>
+   Con data-chat="1" suma el chat web (/chat.js).
    Expone window.FHOS.track(nombre, datos) y window.FHOS.identify({name, phone, email, marketing_email}). */
 (function () {
   var s = document.currentScript;
@@ -158,6 +159,13 @@
     },
   };
 
+  if (s.getAttribute("data-chat")) {
+    var c = document.createElement("script");
+    c.src = new URL(s.src).origin + "/chat.js";
+    c.async = true;
+    c.setAttribute("data-property", P);
+    document.head.appendChild(c);
+  }
   send([ev("page_view")]);
   decorate();
   if (window.MutationObserver)

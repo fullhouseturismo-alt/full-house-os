@@ -20,7 +20,7 @@ export default async function DemoWebPage({
 
   return (
     <div className="min-h-dvh bg-[#f6f1e9] text-[#2b2520]">
-      <script src="/t.js" data-property={slug} async />
+      <script src="/t.js" data-property={slug} data-chat="1" async />
       <p className="bg-[#2b2520] px-4 py-2 text-center text-xs text-white">
         Web de prueba de Full House OS. Simula la web de un hotel para probar el
         rastreo.

@@ -14,6 +14,7 @@ import {
 import { normalizeEmail, normalizePhone } from "@/domain/identity/normalize";
 import { resolveGuest } from "@/domain/identity/resolve";
 import { rateLimit } from "@/lib/rate-limit";
+import { corsHeaders, originAllowed, trackingDomains } from "@/lib/web-origin";
 import { createServiceClient } from "@/lib/supabase/service";
 
 const str = (max: number) => z.string().trim().max(max).optional();
@@ -74,34 +75,6 @@ const Body = z.object({
     .optional(),
 });
 
-function corsHeaders(origin: string | null): Record<string, string> {
-  return origin
-    ? {
-        "Access-Control-Allow-Origin": origin,
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
-        Vary: "Origin",
-      }
-    : {};
-}
-
-/** El propio dominio de la app (para /demo-web) y los dominios cargados en el alojamiento. */
-function originAllowed(
-  origin: string | null,
-  request: NextRequest,
-  domains: string[],
-): boolean {
-  if (!origin) return true; // sendBeacon desde la misma página puede no mandar Origin
-  let host: string;
-  try {
-    host = new URL(origin).hostname;
-  } catch {
-    return false;
-  }
-  if (host === request.nextUrl.hostname) return true;
-  return domains.some((d) => host === d || host.endsWith(`.${d}`));
-}
-
 export function OPTIONS(request: NextRequest) {
   return new NextResponse(null, {
     status: 204,
@@ -139,12 +112,7 @@ export async function POST(request: NextRequest) {
     .eq("slug", body.p)
     .maybeSingle();
   if (!property) return fail(404, "Alojamiento desconocido");
-  const settings = (property.settings ?? {}) as { tracking_domains?: unknown };
-  const domains = Array.isArray(settings.tracking_domains)
-    ? settings.tracking_domains.filter(
-        (d): d is string => typeof d === "string",
-      )
-    : [];
+  const domains = trackingDomains(property.settings);
   if (!originAllowed(origin, request, domains))
     return fail(403, "Dominio no habilitado para este alojamiento");
 
