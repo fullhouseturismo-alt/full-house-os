@@ -164,7 +164,7 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 11/12/2026: día 2 cerrado. 70 tablas con RLS por área, disponibilidad, secretos en Vault, 13 vistas de métricas, demo Complejo Sierras (9 meses, idempotente) y pantallas de huéspedes, reservas y bandeja. 393 tests de unidad y RLS y 20 punta a punta en verde. Commit COMMIT_DIA2.
+- 11/12/2026: día 2 cerrado. 70 tablas con RLS por área, disponibilidad, secretos en Vault, 13 vistas de métricas, demo Complejo Sierras (9 meses, idempotente) y pantallas de huéspedes, reservas y bandeja. 393 tests de unidad y RLS y 20 punta a punta en verde. Commit `19955c7`.
 
 - 11/12/2026: día 1 cerrado. App en Vercel, login por link, multi-cliente con RLS, panel, alojamientos, consola, Sentry y Trigger.dev probados; 32 tests de unidad y RLS y 18 punta a punta en verde (también contra Vercel). Commit `36588eb`.
 
