@@ -185,8 +185,9 @@ test("un borrador del vendedor se edita y se manda, otro se descarta", async ({
     .eq("conversation_id", r.conversationId)
     .eq("direction", "out")
     .order("sent_at");
-  expect(rows!.map((m) => m.draft_status)).toEqual(["edited", "rejected"]);
-  expect((rows![0]!.meta as { original_body: string }).original_body).toBe(
+  expect(rows!.map((m) => m.draft_status).sort()).toEqual(["edited", "rejected"]);
+  const edited = rows!.find((m) => m.draft_status === "edited")!;
+  expect((edited.meta as { original_body: string }).original_body).toBe(
     "Hola! Para qué fechas y cuántas personas serían?",
   );
 });

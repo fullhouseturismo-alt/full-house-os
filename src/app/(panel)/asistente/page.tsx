@@ -297,7 +297,7 @@ export default async function AsistentePage() {
                   <textarea
                     id={`policy_${topic}`}
                     name={`policy_${topic}`}
-                    rows={2}
+                    rows={4}
                     maxLength={1500}
                     defaultValue={policyText.get(topic) ?? ""}
                     placeholder={t.hint}

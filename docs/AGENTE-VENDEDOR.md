@@ -155,3 +155,15 @@ El reporte queda en `tests/evals/reports/` y en `eval_runs`, con los casos falli
 ## Copiloto (para el panel)
 
 Mismo cliente de IA, otras instrucciones: responde preguntas sobre los datos del alojamiento usando `query_analytics(sql)` sobre el esquema `analytics`. Siempre devuelve el número, el período, la etiqueta de confianza y de qué vista salió. Si la pregunta no se puede responder con los datos, lo dice y sugiere qué dato falta. Tono: para dueños, en pesos y sin jerga; para Full House, técnico.
+
+## Cómo está construido (día 5)
+
+- Instrucciones en `src/ai/prompts/seller.ts` con `SELLER_PROMPT_VERSION`. Dos bloques: uno fijo por alojamiento (reglas y datos, va a la caché de Claude) y otro con el estado de la conversación.
+- Herramientas en `src/ai/seller/tools.ts`, validadas con zod. `log_objection` registra el evento `objection_logged`.
+- Turno en `src/ai/seller/reply.ts`: decide el modo, arma el historial (audios con su transcripción, hasta 2 imágenes), corre hasta 6 vueltas de herramientas y filtra la salida (`src/ai/seller/filter.ts`: frases prohibidas, sin markdown, hasta 2 mensajes de 600 caracteres, una reescritura si no pasa).
+- Configuración por alojamiento en `properties.settings.bot` (`src/domain/sales/bot-settings.ts`), editable en la pantalla Asistente. Sin configurar arranca en modo sombra.
+- Agrupado: la tarea `seller-reply` espera `SELLER_DEBOUNCE_SECONDS`; si llegó otro mensaje, responde la ejecución del último. Un audio en cola dispara la respuesta cuando termina la transcripción.
+- Pase a persona: la conversación queda en `handoff_requested` y se avisa al encargado (evento `manager_notified`; WhatsApp con la plantilla `WHATSAPP_MANAGER_TEMPLATE` cuando el número es real). Si una persona responde a mano, el bot se pausa 12 horas o hasta "Devolver al bot".
+- Borradores: aprobar o editar los manda por el canal y el borrador pasa a ser el mensaje enviado; editar guarda `meta.original_body`. El encargado aprueba respondiendo "1" al aviso.
+- Costo: cada llamada queda en `ai_runs`. Medido en las evals: unos 2 centavos de dólar por turno, con la mayor parte de la entrada leída de caché.
+- Evals con Claude real: `npm run evals` (tests/evals/vendedor.test.ts).

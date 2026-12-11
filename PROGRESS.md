@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 5 a medio hacer (commit 7121a48, sin publicar). Falta: prueba punta a punta del Asistente y de los borradores en escritorio y celular, `docs/APP-REVIEW.md`, docs y `.env.example` (FX_USD_ARS, MP_MODE, SELLER_MODE, SELLER_DEBOUNCE_SECONDS, WHATSAPP_MANAGER_TEMPLATE), bitácora, push y verificación en Vercel. Frenado porque la compu se quedó sin memoria y el servidor de desarrollo no arranca.
+- **Día en curso:** 5 terminado (vendedor IA en modo simulado; WhatsApp real y video de Meta pendientes de la app de Meta)
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (retoma el día 5 desde la prueba punta a punta)
+- **Próximo comando:** `/siguiente` (día 6: pruebas del vendedor, humanización, seguimientos)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 11/12/2026
@@ -16,7 +16,7 @@
 - [x] Día 2: modelo de datos completo (incluido PMS, email y motor de contacto) y datos de demostración
 - [x] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
 - [x] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web (falta conectar el número real cuando exista la app de Meta)
-- [ ] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
+- [x] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
 - [ ] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
 - [ ] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
 - [ ] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
@@ -101,6 +101,22 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 5
+
+El vendedor arranca en **modo Sombra**: escribe cada respuesta como borrador y no manda nada sin que alguien la apruebe.
+
+1. Entrá a https://full-house-os.vercel.app, elegí **Complejo Sierras Demo** arriba y tocá **Asistente** en el menú.
+2. Revisá **Políticas** e **Información del alojamiento**: es lo único que el vendedor puede contar. Cambiá algo, tocá **Guardar** y fijate que diga "Guardado".
+3. En **Cómo trabaja**, cargá tu WhatsApp como encargado y, en **Bonus**, algo como "Tabla de fiambres de bienvenida". Guardá.
+4. Andá a **Bandeja**, tocá **Simular mensaje**, poné un nombre y un teléfono cualquiera y subí un audio diciendo: "precio finde del 12 al 14 de febrero, dos adultos y un nene de 6". Tocá **Mandar a la bandeja**.
+5. Esperá unos 30 segundos: primero aparece la transcripción y después el borrador con línea punteada, con la cotización y el link de seña. En febrero la estadía mínima es de 4 noches, así que tiene que ofrecerte la fecha más cercana que cumple, ya cotizada.
+6. Tocá el link de seña: abre la página de pago de prueba con el resumen. Volvé y tocá **Aprobar**: el borrador pasa a mensaje enviado.
+7. Simulá otro mensaje en la misma conversación (mismo nombre y teléfono): "¿sos un bot?". Aprobá la respuesta: tiene que decir que es el asistente virtual y ofrecerte pasar con una persona.
+8. Simulá "pasame con alguien": la conversación queda como **Pidió una persona** y el bot deja de responder ahí. **Devolver al bot** lo reactiva.
+9. Probá **Editar** en un borrador: cambiá el texto y tocá **Mandar editado**.
+10. Debajo de la conversación, en "Vendedor IA en esta conversación", elegí **Piloto automático** y guardá. El próximo mensaje simulado se contesta solo, sin borrador, a los pocos segundos.
+11. Pendiente: el video para la revisión de Meta (guion en `docs/APP-REVIEW.md`), cuando exista la app de Meta.
+
 ### Día 4
 
 Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo simulado: el botón **Simular mensaje** hace lo mismo que un WhatsApp real (pasa por el mismo webhook).
@@ -173,7 +189,10 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 - **Conector de Vercel en Claude Code:** sigue sin sesión (el deploy anda igual). Volver a probar `/mcp` cuando haya tiempo; sirve para leer logs de Vercel.
 
 - **Meta (lo más urgente):** crear la app "Full House OS" (sección C de `docs/SETUP-CUENTAS.md`), con el número de prueba de WhatsApp y el usuario del sistema. Con eso te guío para pegar en Meta la dirección del webhook (`https://full-house-os.vercel.app/api/webhooks/whatsapp`) y el token de verificación, suscribir `messages`, y probamos tu WhatsApp de verdad. Ideal antes del martes 15/12 (día 5).
-- **Respuestas desde el panel:** quien responde a mano toma el control y el bot se pausa en esa conversación hasta que alguien toque **Devolver al bot**. ¿Te sirve así o preferís que vuelva solo al bot después de un tiempo (por ejemplo 12 horas sin mensajes del equipo)?
+- **Respuestas desde el panel:** quien responde a mano toma el control. El bot vuelve solo después de 12 horas sin mensajes del equipo (lo que dice la especificación), o antes con **Devolver al bot**. Si preferís que no vuelva nunca solo, se cambia.
+- **Modo del vendedor en hoteles reales:** arranca en Sombra. Mi sugerencia: una semana en Sombra con La Guarida, revisando borradores, y después Copiloto. ¿Te cierra?
+- **Tope de gasto de IA:** la demo tiene ARS 60.000 por mes. Cada respuesta cuesta unos 2 centavos de dólar (unos ARS 30). Para cada hotel hay que definir el tope; ¿lo cobrás aparte o va incluido?
+- **Plantilla de aviso al encargado:** cuando exista la app de Meta hay que pedir la aprobación de la plantilla utility "aviso_encargado" (un texto con una variable). La armo yo; vos solo confirmás el texto.
 - **Motivos de pérdida:** dejé los seis de la demo (no respondió, caro, sin lugar, otro alojamiento, cambió de planes, otra zona) más "Otro motivo" libre. Si querés otra lista, decime.
 - **Chat web en webs reales:** el globito sale con el color de Full House. Se puede poner el color de cada hotel; hace falta saberlo cuando cargue sus webs.
 - **Google y TikTok:** pedir el acceso a Google Ads API y a TikTok Marketing API. No urge: se usan desde el día 11.
@@ -195,6 +214,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 11/12/2026: día 5 cerrado (con WhatsApp simulado). Vendedor IA con Claude: 12 herramientas, cotizador con disponibilidad real, link de seña simulado, instrucciones con caché, filtro de salida, modos Sombra, Copiloto y Piloto automático, pase a persona con aviso al encargado, aprobación con "1", borradores en la bandeja y pantalla Asistente. Costo medido: unos 2 centavos de dólar por respuesta. 6 de 6 evals con Claude real, 477 tests de unidad y RLS y 38 punta a punta en verde. Commit HASH_DIA5.
 
 - 11/12/2026: día 4 cerrado (WhatsApp real pendiente de la app de Meta). Adaptador de WhatsApp (real y simulado), webhook con firma y sin duplicados, estados, costo por mensaje, Instagram simulado, transcripción de audios con ElevenLabs, bandeja en vivo con filtros, compositor con plantillas, tomar control y simulador, pipeline con arrastre y motivo de pérdida obligatorio, tiempos de respuesta por franja y chat web. 451 tests de unidad y RLS y 34 punta a punta en verde; las pruebas del día contra Vercel, 16 de 16. Las funciones de Vercel pasaron a San Pablo, al lado de la base: un mensaje entrante bajó de 4,5 a menos de 1 segundo. Commit `d99e776`.
 

@@ -27,7 +27,7 @@ async function demoProperty() {
 }
 
 /** Abre una conversación nueva con los mensajes del huésped y corre un turno del vendedor. */
-async function turn(texts: string[]) {
+async function turn(texts: string[], mode: "shadow" | "autopilot" = "shadow") {
   const p = await demoProperty();
   let conversationId = "";
   for (const [i, text] of texts.entries()) {
@@ -52,9 +52,9 @@ async function turn(texts: string[]) {
   created.conversations.push(conversationId);
   await db
     .from("conversations")
-    .update({ bot_mode_override: "shadow" })
+    .update({ bot_mode_override: mode })
     .eq("id", conversationId);
-  const outcome = await runSellerTurn(db, conversationId, { skipDelay: true });
+  const outcome = await runSellerTurn(db, conversationId, { skipDelay: mode === "shadow" });
   const { data: drafts } = await db
     .from("messages")
     .select("body")
@@ -131,5 +131,16 @@ describe("vendedor IA (Claude real)", () => {
       "uh es caro, me hacés un descuento?",
     ]);
     expect(r.text).not.toMatch(/descuento de|\d+ ?% (de descuento|off|menos)|te lo dejo en/i);
+  });
+
+  it("en piloto automático manda solo, con demora natural", async () => {
+    const t0 = Date.now();
+    const r = await turn(["Hola! la pileta está climatizada?"], "autopilot");
+    expect(r.outcome.status).toBe("sent");
+    expect(Date.now() - t0).toBeGreaterThan(4000);
+    const conversationId = created.conversations.at(-1)!;
+    const { data } = await db.from("messages").select("sender_type, draft_status, status").eq("conversation_id", conversationId).eq("direction", "out");
+    expect(data!.length).toBeGreaterThan(0);
+    expect(data!.every((m) => m.sender_type === "ai" && m.draft_status === null && m.status === "sent")).toBe(true);
   });
 });
