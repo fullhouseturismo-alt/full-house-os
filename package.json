@@ -18,7 +18,7 @@
     "db:push": "dotenv -e .env.local -- node scripts/supabase.mjs push",
     "db:types": "dotenv -e .env.local -- node scripts/supabase.mjs types",
     "db:seed": "dotenv -e .env.local -- tsx supabase/seed/run.ts",
-    "trigger:dev": "dotenv -e .env.local -- trigger.dev dev",
+    "trigger:dev": "dotenv -e .env.local -- trigger dev",
     "evals": "dotenv -e .env.local -- vitest run --project evals"
   },
   "dependencies": {
