@@ -154,7 +154,7 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 11/12/2026: día 1 cerrado. App en Vercel, login por link, multi-cliente con RLS, panel, alojamientos, consola, Sentry y Trigger.dev probados; 32 tests de unidad y RLS y 18 punta a punta en verde (también contra Vercel). Commit `HASH`.
+- 11/12/2026: día 1 cerrado. App en Vercel, login por link, multi-cliente con RLS, panel, alojamientos, consola, Sentry y Trigger.dev probados; 32 tests de unidad y RLS y 18 punta a punta en verde (también contra Vercel). Commit `36588eb`.
 
 - 7/12/2026: día 0 cerrado. Supabase y Sentry conectados y probados; Vercel falla al iniciar sesión y pasa al día 1. Agenda confirmada.
 - 7/12/2026: día 0 (primera parte). Programas revisados, `scripts/check-env.mjs`, Project ID en `.mcp.json`, Context7 y Playwright probados, repositorio subido a GitHub, aprobaciones y material de La Guarida anotados. Commit `9a96f85`.
