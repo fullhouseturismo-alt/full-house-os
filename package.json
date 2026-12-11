@@ -11,7 +11,7 @@
     "format": "prettier --write .",
     "test": "dotenv -e .env.local -- vitest run --project unit --project rls",
     "test:concurrency": "dotenv -e .env.local -- vitest run --project concurrency",
-    "e2e": "playwright test",
+    "e2e": "dotenv -e .env.local -- playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:new": "supabase migration new",
     "db:link": "dotenv -e .env.local -- node scripts/supabase.mjs link",

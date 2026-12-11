@@ -2,10 +2,21 @@
 import { MenuIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { SidebarBrand, SidebarNav } from "./sidebar";
 
-export function MobileNav({ isAgency, footer }: { isAgency: boolean; footer: ReactNode }) {
+export function MobileNav({
+  isAgency,
+  footer,
+}: {
+  isAgency: boolean;
+  footer: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>

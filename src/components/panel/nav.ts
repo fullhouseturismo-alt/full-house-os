@@ -49,7 +49,12 @@ export const NAV: NavGroup[] = [
       { label: "Bandeja", href: "/bandeja", icon: Inbox, day: 4 },
       { label: "Pipeline", href: "/pipeline", icon: KanbanSquare, day: 4 },
       { label: "Huéspedes", href: "/huespedes", icon: Users, day: 3 },
-      { label: "Asistente", href: "/asistente", icon: MessageSquareText, day: 5 },
+      {
+        label: "Asistente",
+        href: "/asistente",
+        icon: MessageSquareText,
+        day: 5,
+      },
     ],
   },
   {
@@ -60,7 +65,12 @@ export const NAV: NavGroup[] = [
       { label: "Canales", href: "/canales", icon: Route, day: 8 },
       { label: "Recepción", href: "/recepcion", icon: ConciergeBell, day: 9 },
       { label: "Caja y facturación", href: "/caja", icon: Receipt, day: 9 },
-      { label: "Limpieza y mantenimiento", href: "/operaciones", icon: Wrench, day: 9 },
+      {
+        label: "Limpieza y mantenimiento",
+        href: "/operaciones",
+        icon: Wrench,
+        day: 9,
+      },
       { label: "Reservas web", href: "/motor-reservas", icon: Globe, day: 10 },
     ],
   },
@@ -71,14 +81,24 @@ export const NAV: NavGroup[] = [
       { label: "Conversiones", href: "/conversiones", icon: Send, day: 11 },
       { label: "Email", href: "/email", icon: Mail, day: 13 },
       { label: "Contacto y viaje", href: "/contacto", icon: Bell, day: 14 },
-      { label: "Conserje y ofertas", href: "/conserje", icon: Sparkles, day: 15 },
+      {
+        label: "Conserje y ofertas",
+        href: "/conserje",
+        icon: Sparkles,
+        day: 15,
+      },
       { label: "Satisfacción", href: "/satisfaccion", icon: Star, day: 16 },
     ],
   },
   {
     label: "Números",
     items: [
-      { label: "Revenue y finanzas", href: "/revenue", icon: CircleDollarSign, day: 17 },
+      {
+        label: "Revenue y finanzas",
+        href: "/revenue",
+        icon: CircleDollarSign,
+        day: 17,
+      },
       { label: "Informes", href: "/informes", icon: BarChart3, day: 17 },
     ],
   },
@@ -93,7 +113,12 @@ export const NAV: NavGroup[] = [
   {
     label: "Full House",
     items: [
-      { label: "Consola", href: "/consola", icon: ShieldCheck, agencyOnly: true },
+      {
+        label: "Consola",
+        href: "/consola",
+        icon: ShieldCheck,
+        agencyOnly: true,
+      },
     ],
   },
 ];

@@ -5,7 +5,10 @@ import type { Database } from "@/lib/supabase/database.types";
 
 export type Confidence = Database["public"]["Enums"]["confidence"];
 
-const config: Record<Confidence, { label: string; className: string; title: string }> = {
+const config: Record<
+  Confidence,
+  { label: string; className: string; title: string }
+> = {
   verified: {
     label: "VERIFICADO",
     className: "border-foreground bg-foreground text-background",

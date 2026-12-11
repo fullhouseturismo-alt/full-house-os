@@ -22,10 +22,14 @@ export function EmptyState({
         className,
       )}
     >
-      {icon && <div className="mb-3 text-muted-foreground [&_svg]:size-8">{icon}</div>}
+      {icon && (
+        <div className="mb-3 text-muted-foreground [&_svg]:size-8">{icon}</div>
+      )}
       <p className="font-heading text-lg font-semibold">{title}</p>
       {description && (
-        <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>
+        <p className="mt-1 max-w-md text-sm text-muted-foreground">
+          {description}
+        </p>
       )}
       {action && <div className="mt-5">{action}</div>}
     </div>

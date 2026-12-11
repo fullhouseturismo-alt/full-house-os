@@ -3,7 +3,13 @@ import { signOut } from "@/app/auth/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
-export function UserFooter({ email, roleLabel }: { email: string; roleLabel: string }) {
+export function UserFooter({
+  email,
+  roleLabel,
+}: {
+  email: string;
+  roleLabel: string;
+}) {
   return (
     <div className="space-y-2 px-1 text-sidebar-foreground">
       <div className="px-2">

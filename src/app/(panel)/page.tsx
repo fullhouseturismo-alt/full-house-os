@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { ButtonLink } from "@/components/button-link";
 import { EmptyState } from "@/components/empty-state";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { getPanelContext } from "@/lib/auth";
 import { formatLongDate } from "@/lib/dates";
 
@@ -14,7 +19,9 @@ export default async function InicioPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <p className="text-sm text-muted-foreground first-letter:uppercase">{hoy}</p>
+      <p className="text-sm text-muted-foreground first-letter:uppercase">
+        {hoy}
+      </p>
       <h1 className="mt-1 text-3xl font-semibold">
         {ctx.current ? ctx.current.name : "Bienvenido a Full House OS"}
       </h1>
@@ -29,8 +36,11 @@ export default async function InicioPage() {
               : "Pedile a Full House o al dueño del hotel que te sume a un alojamiento."
           }
           action={
-            (ctx.isAgencyAdmin || ctx.roles.some((r) => r.role === "owner")) && (
-              <Button render={<Link href="/alojamientos/nuevo" />}>Crear alojamiento</Button>
+            (ctx.isAgencyAdmin ||
+              ctx.roles.some((r) => r.role === "owner")) && (
+              <ButtonLink href="/alojamientos/nuevo">
+                Crear alojamiento
+              </ButtonLink>
             )
           }
         />
@@ -39,20 +49,22 @@ export default async function InicioPage() {
           <Card>
             <CardHeader>
               <CardTitle>Lo que ya anda</CardTitle>
-              <CardDescription>Entrada con link, alojamientos y separación entre hoteles.</CardDescription>
+              <CardDescription>
+                Entrada con link, alojamientos y separación entre hoteles.
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button variant="outline" render={<Link href="/alojamientos" />}>
+              <ButtonLink variant="outline" href="/alojamientos">
                 Ver alojamientos
-              </Button>
+              </ButtonLink>
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle>Lo que viene</CardTitle>
               <CardDescription>
-                Bandeja de WhatsApp, asistente de ventas, calendario y reservas. Los módulos se
-                habilitan en la barra a medida que se construyen.
+                Bandeja de WhatsApp, asistente de ventas, calendario y reservas.
+                Los módulos se habilitan en la barra a medida que se construyen.
               </CardDescription>
             </CardHeader>
           </Card>

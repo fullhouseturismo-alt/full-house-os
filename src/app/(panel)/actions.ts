@@ -24,7 +24,14 @@ export async function selectProperty(propertyId: string) {
 const propertySchema = z.object({
   clientName: z.string().trim().max(120).optional(),
   name: z.string().trim().min(2, "Poné el nombre del alojamiento").max(120),
-  type: z.enum(["hotel", "cabins", "apart_hotel", "boutique", "hostel", "other"]),
+  type: z.enum([
+    "hotel",
+    "cabins",
+    "apart_hotel",
+    "boutique",
+    "hostel",
+    "other",
+  ]),
   city: z.string().trim().max(80).optional(),
   province: z.string().trim().max(80).optional(),
   accessLevel: z.enum(["full", "commercial"]).default("full"),
@@ -81,10 +88,16 @@ export async function createProperty(
         newId = id;
         break;
       }
-      if (error.code !== "23505") return { error: "No se pudo crear el alojamiento. Probá de nuevo." };
+      if (error.code !== "23505")
+        return { error: "No se pudo crear el alojamiento. Probá de nuevo." };
     } else {
-      const owner = ctx.roles.find((r) => r.orgKind === "client" && r.role === "owner");
-      if (!owner) return { error: "Solo el dueño o Full House pueden crear alojamientos." };
+      const owner = ctx.roles.find(
+        (r) => r.orgKind === "client" && r.role === "owner",
+      );
+      if (!owner)
+        return {
+          error: "Solo el dueño o Full House pueden crear alojamientos.",
+        };
       const { data: row, error } = await supabase
         .from("properties")
         .insert({
@@ -101,13 +114,21 @@ export async function createProperty(
         newId = row.id;
         break;
       }
-      if (error?.code !== "23505") return { error: "No se pudo crear el alojamiento. Probá de nuevo." };
+      if (error?.code !== "23505")
+        return { error: "No se pudo crear el alojamiento. Probá de nuevo." };
     }
   }
 
-  if (!newId) return { error: "Ya existe un alojamiento con ese nombre. Probá con otro." };
+  if (!newId)
+    return {
+      error: "Ya existe un alojamiento con ese nombre. Probá con otro.",
+    };
 
-  (await cookies()).set(PROPERTY_COOKIE, newId, { path: "/", httpOnly: true, sameSite: "lax" });
+  (await cookies()).set(PROPERTY_COOKIE, newId, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+  });
   revalidatePath("/", "layout");
   redirect("/alojamientos?creado=1");
 }

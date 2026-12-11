@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { createOtpClient } from "@/lib/supabase/client";
 
 const emailSchema = z.email();
 
@@ -33,7 +33,7 @@ export function LoginForm() {
       return;
     }
     setEstado({ tipo: "enviando" });
-    const supabase = createClient();
+    const supabase = createOtpClient();
     const { error } = await supabase.auth.signInWithOtp({
       email: parsed.data,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },

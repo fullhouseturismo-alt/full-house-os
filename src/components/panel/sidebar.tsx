@@ -27,7 +27,9 @@ export function SidebarNav({
               {items.map((item) => {
                 const Icon = item.icon;
                 const active =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
                 if (item.day) {
                   return (
                     <li key={item.href}>
@@ -58,7 +60,12 @@ export function SidebarNav({
                           : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
                       )}
                     >
-                      <Icon className={cn("size-4 shrink-0", active && "text-brand")} />
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          active && "text-brand",
+                        )}
+                      />
                       <span className="truncate">{item.label}</span>
                     </Link>
                   </li>

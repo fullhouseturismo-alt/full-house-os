@@ -8,7 +8,8 @@ import { ROLE_LABELS } from "@/lib/roles";
 
 export default async function PanelLayout({ children }: LayoutProps<"/">) {
   const ctx = await getPanelContext();
-  const mainRole = ctx.roles.find((r) => r.orgKind === "agency") ?? ctx.roles[0];
+  const mainRole =
+    ctx.roles.find((r) => r.orgKind === "agency") ?? ctx.roles[0];
   const roleLabel = mainRole ? ROLE_LABELS[mainRole.role] : "Sin rol asignado";
   const footer = <UserFooter email={ctx.user.email} roleLabel={roleLabel} />;
   const switcher = (
@@ -25,7 +26,9 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
         <div className="mt-6 flex-1 px-2">
           <SidebarNav isAgency={ctx.isAgency} />
         </div>
-        <div className="mt-6 border-t border-sidebar-border px-2 pt-4">{footer}</div>
+        <div className="mt-6 border-t border-sidebar-border px-2 pt-4">
+          {footer}
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -33,7 +36,9 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
           <div className="lg:hidden">
             <MobileNav isAgency={ctx.isAgency} footer={footer} />
           </div>
-          <span className="hidden text-sm text-muted-foreground sm:inline">Alojamiento</span>
+          <span className="hidden text-sm text-muted-foreground sm:inline">
+            Alojamiento
+          </span>
           {switcher}
         </header>
         {ctx.current?.isDemo && <DemoBanner />}

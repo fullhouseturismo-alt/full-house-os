@@ -1,6 +1,9 @@
 "use client";
 import { useTransition } from "react";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { selectProperty } from "@/app/(panel)/actions";
 
 export function PropertySwitcher({
@@ -12,7 +15,9 @@ export function PropertySwitcher({
 }) {
   const [pending, startTransition] = useTransition();
   if (properties.length === 0) {
-    return <span className="text-sm text-muted-foreground">Sin alojamientos</span>;
+    return (
+      <span className="text-sm text-muted-foreground">Sin alojamientos</span>
+    );
   }
   return (
     <NativeSelect
