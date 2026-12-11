@@ -18,6 +18,16 @@ type Fhos = {
 const CONSENT =
   "Acepto que Complejo Sierras use mis datos para responder esta consulta.";
 
+/** El script /t.js carga aparte: si todavía no llegó, se espera hasta 5 segundos. */
+async function waitForFhos(): Promise<Fhos | null> {
+  for (let i = 0; i < 50; i++) {
+    const fhos = (window as unknown as { FHOS?: Fhos }).FHOS;
+    if (fhos) return fhos;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+
 export function ContactForm() {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">(
     "idle",
@@ -25,13 +35,13 @@ export function ContactForm() {
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fhos = (window as unknown as { FHOS?: Fhos }).FHOS;
+    const data = new FormData(e.currentTarget);
+    setState("sending");
+    const fhos = await waitForFhos();
     if (!fhos) {
       setState("error");
       return;
     }
-    const data = new FormData(e.currentTarget);
-    setState("sending");
     const res = await fhos.identify(
       {
         name: String(data.get("name") ?? ""),
