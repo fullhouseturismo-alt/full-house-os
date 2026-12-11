@@ -1,6 +1,7 @@
 // Encolar tareas desde la app. Si Trigger.dev no está disponible (sin clave, caído, o en Vercel
 // con la clave de desarrollo, que solo atiende quien corre "trigger dev"), la transcripción se
 // hace en el momento para que el audio no quede sin texto.
+import * as Sentry from "@sentry/nextjs";
 import { tasks } from "@trigger.dev/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
@@ -61,7 +62,9 @@ export async function enqueueSellerReply(
   const { runSellerTurn } = await import("@/ai/seller/reply");
   const wait = Math.min(Number(process.env.SELLER_INLINE_DEBOUNCE_SECONDS ?? 6), 10);
   await new Promise((r) => setTimeout(r, Math.max(0, wait) * 1000));
-  await runSellerTurn(db, job.conversationId, { triggerMessageId: job.messageId, maxDelaySeconds: 5 });
+  const outcome = await runSellerTurn(db, job.conversationId, { triggerMessageId: job.messageId, maxDelaySeconds: 5 });
+  console.log("seller-reply en el momento", job.conversationId, JSON.stringify(outcome).slice(0, 300));
+  if (outcome.status === "failed") Sentry.captureMessage(`seller-reply: ${outcome.reason}`, { tags: { area: "seller-reply" } });
   return "inline";
 }
 
@@ -98,6 +101,12 @@ export async function afterInbound(
   await Promise.all(
     [...last.values()]
       .filter((job) => !conversationsWaiting.has(job.conversationId))
-      .map((job) => enqueueSellerReply(db, job).catch(() => "off")),
+      .map((job) =>
+        enqueueSellerReply(db, job).catch((err: unknown) => {
+          console.error("seller-reply falló", job, err);
+          Sentry.captureException(err, { tags: { area: "seller-reply" }, extra: job });
+          return "off" as const;
+        }),
+      ),
   );
 }
