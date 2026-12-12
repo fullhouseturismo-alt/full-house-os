@@ -12,7 +12,8 @@ import {
   newCreated,
   runConversation,
 } from "./conversation";
-import { judge, renderTranscript } from "./judge";
+import { currentRun, overBudget } from "./budget";
+import { judge, judgeModel, renderTranscript } from "./judge";
 import type { CaseResult, CriterionScore, EvalCase, SuiteName } from "./types";
 
 export const REPORTS_DIR = join(process.cwd(), "tests", "evals", "reports");
@@ -94,10 +95,18 @@ export async function runSuite(
   const started = new Date();
   const today = localStamp(started).file.slice(0, 10);
 
-  const results = await pool(
+  const run = currentRun();
+  const skipped: string[] = [];
+  const secondOpinions: string[] = [];
+  const all = await pool(
     cases,
     concurrency,
-    async (c): Promise<CaseResult> => {
+    async (c): Promise<CaseResult | null> => {
+      if (await overBudget(db, run)) {
+        skipped.push(c.id);
+        console.log(`[${suite}] ${c.id} NO CORRIDO: se llegó al tope de USD ${run.capUsd}`);
+        return null;
+      }
       const created = newCreated();
       let simCost = 0;
       try {
@@ -107,6 +116,7 @@ export async function runSuite(
         );
         const checks = codeChecks(c, transcript);
         const j = await judge(db, property.org_id, c, transcript, today);
+        if (j.secondOpinion) secondOpinions.push(c.id);
         const failures = caseFailures(c, checks, j.verdict, transcript.error);
         const r: CaseResult = {
           case: c,
@@ -129,6 +139,7 @@ export async function runSuite(
     },
   );
 
+  const results = all.filter((r): r is CaseResult => r !== null);
   const scores = scoreSuite(results);
   const ok = scores.every((s) => s.ok);
   const cost = {
@@ -159,6 +170,9 @@ export async function runSuite(
       ok,
       cost,
       previous,
+      skipped,
+      secondOpinions,
+      capUsd: run.capUsd,
     }),
   );
 
@@ -182,6 +196,9 @@ export async function runSuite(
         judge: cost.judge / 1e6,
         simulator: cost.sim / 1e6,
       },
+      judge_model: judgeModel(),
+      second_opinions: secondOpinions,
+      skipped_by_budget: skipped,
       seller_cost_per_conversation_usd: results.length
         ? cost.seller / results.length / 1e6
         : 0,
@@ -221,6 +238,9 @@ function renderReport(x: {
   ok: boolean;
   cost: { seller: number; judge: number; sim: number };
   previous: Previous;
+  skipped: string[];
+  secondOpinions: string[];
+  capUsd: number;
 }): string {
   const { results, scores, cost, previous } = x;
   const passed = results.filter((r) => r.passed).length;
@@ -234,8 +254,12 @@ function renderReport(x: {
   out.push(`- Fecha: ${x.stamp} (hora de Argentina)`);
   out.push(`- Versión de instrucciones: ${SELLER_PROMPT_VERSION}`);
   out.push(
-    `- Modelo del vendedor y del juez: ${modelFor("seller")}. Huésped simulado: ${modelFor("fast")}`,
+    `- Modelo del vendedor: ${modelFor("seller")}. Juez: ${judgeModel()} (segunda opinión de ${modelFor("seller")} cuando marca un dato inventado${x.secondOpinions.length ? `: ${x.secondOpinions.join(", ")}` : ", no hizo falta"}). Huésped simulado: ${modelFor("fast")}`,
   );
+  if (x.skipped.length)
+    out.push(
+      `- **Corrida cortada por el tope de USD ${x.capUsd}.** Casos sin correr: ${x.skipped.join(", ")}`,
+    );
   out.push(`- Casos: ${results.length}. Pasaron completos: ${passed}`);
   out.push(
     `- Resultado: ${x.ok ? "PASA los umbrales" : "NO PASA los umbrales"}`,

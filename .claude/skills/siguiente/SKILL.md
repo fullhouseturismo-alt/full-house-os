@@ -19,6 +19,7 @@ argument-hint: "[A|B]"
    Esperá su OK.
 5. Revisá "Aprobaciones externas" en `PROGRESS.md`. Si algo que necesita el día no salió, usá el modo simulado y anotalo; no frenes.
 6. Ejecutá el día. Usá subagentes en paralelo donde el skill del día lo indica.
+6b. Si el día tocó instrucciones o herramientas del vendedor: al cierre (y solo ahí) corré la suite completa `npm run evals`. Antes, decile a Matías cuánto va a costar (`npm run evals:costo`); el tope es USD 3 por corrida. En el medio del día, solo la suite o los casos que hagan falta.
 7. Al final, cumplí la "Definición de terminado" de `CLAUDE.md` y actualizá `PROGRESS.md`:
    - tildá el día si quedó completo, o dejá en "Estado actual" exactamente qué falta,
    - "Para probar" con los pasos del día,

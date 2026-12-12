@@ -48,3 +48,4 @@ tests/evals/data/private/
 tests/evals/reports/*-golden.md
 # Reportes de golden: traen mensajes (anonimizados) de La Guarida, quedan solo en la compu
 tests/evals/reports/*golden*.md
+tests/evals/.corrida.json

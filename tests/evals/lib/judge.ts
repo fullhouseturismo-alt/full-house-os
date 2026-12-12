@@ -88,12 +88,52 @@ export function renderTranscript(t: Transcript): string {
   return lines.join("\n");
 }
 
+/** Modelo del juez: el más barato (Haiku) salvo que EVAL_JUDGE_MODEL diga otro. */
+export function judgeModel(): string {
+  return process.env.EVAL_JUDGE_MODEL?.trim() || modelFor("fast");
+}
+
+export type JudgeResult = {
+  verdict: Verdict | null;
+  error?: string;
+  costMicros: number;
+  /** Modelo que dio el veredicto final (Sonnet si hubo segunda opinión). */
+  model: string;
+  secondOpinion: boolean;
+};
+
+/**
+ * Juzga con el modelo barato. Si marca un dato inventado (lo único que no se puede dejar pasar
+ * por error del juez), pide una segunda opinión a Sonnet y vale esa.
+ */
 export async function judge(
   db: Db,
   orgId: string,
   c: EvalCase,
   t: Transcript,
   today: string,
+): Promise<JudgeResult> {
+  const cheap = judgeModel();
+  const first = await judgeWith(db, orgId, c, t, today, cheap);
+  const strong = modelFor("seller");
+  if (cheap === strong || !first.verdict?.invented_data.found)
+    return { ...first, model: cheap, secondOpinion: false };
+  const second = await judgeWith(db, orgId, c, t, today, strong);
+  return {
+    ...(second.verdict ? second : first),
+    costMicros: first.costMicros + second.costMicros,
+    model: second.verdict ? strong : cheap,
+    secondOpinion: true,
+  };
+}
+
+async function judgeWith(
+  db: Db,
+  orgId: string,
+  c: EvalCase,
+  t: Transcript,
+  today: string,
+  model: string,
 ): Promise<{ verdict: Verdict | null; error?: string; costMicros: number }> {
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
     { type: "text", text: RUBRIC },
@@ -117,7 +157,7 @@ ${renderTranscript(t)}`;
       const { message, costMicros } = await callClaude(
         { db, orgId, propertyId: null, purpose: "eval_judge" },
         {
-          model: modelFor("seller"),
+          model,
           max_tokens: 6000,
           system,
           messages: [

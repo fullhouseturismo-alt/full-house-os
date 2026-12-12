@@ -151,10 +151,19 @@ Viven en `tests/evals/` y hablan con Claude de verdad contra el alojamiento de d
 
 | Comando                                                                    | Qué corre                                                                   |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `npm run evals:costo`                                                      | Solo muestra cuánto va a costar, sin gastar                                 |
 | `npm run evals`                                                            | Todas las suites (humo, golden, personas, adversarial, audios), una por vez |
 | `npm run evals:golden` (o `:personas`, `:adversarial`, `:audios`, `:humo`) | Una sola suite                                                              |
 | `EVAL_CASES=a-sos-bot,g07 npm run evals:adversarial`                       | Solo esos casos (para revisar una falla sin pagar la suite entera)          |
 | `EVAL_CONCURRENCY=3`                                                       | Conversaciones en paralelo dentro de una suite (por defecto 4)              |
+
+**Costo y tope (pedido de Matías, 12/12/2026):**
+
+- La suite completa (`npm run evals`) corre una sola vez, al cierre de cada día que tocó el vendedor. En el medio se corre solo la suite o los casos que hacen falta (`EVAL_SUITE`, `EVAL_CASES`).
+- Antes de cada corrida se le dice a Matías cuánto va a costar más o menos: `npm run evals:costo` lo calcula con lo que costaron las corridas anteriores (la más cara por caso de las últimas cinco). Todos los comandos `evals` lo muestran solos antes de arrancar.
+- Tope de USD 3 por corrida (`EVAL_MAX_USD`). Si la estimación pasa el tope, no arranca. Si el gasto real llega al 90% del tope, los casos que faltan no se corren y el reporte lo dice.
+- El vendedor se prueba siempre con su modelo real (`AI_MODEL_SELLER`): es lo que se mide. El huésped simulado y el juez usan el modelo barato (`AI_MODEL_FAST`, Haiku). Solo cuando el juez barato marca un dato inventado, Sonnet da una segunda opinión y vale esa, porque un falso positivo ahí bloquearía una publicación (`EVAL_JUDGE_MODEL` cambia el juez si hace falta).
+- Referencia medida el 12/12/2026: suite completa unos USD 2,50, casi todo del vendedor (unos 2 centavos por conversación de golden, 4 por las de personas).
 
 Cada caso crea su conversación por chat web en la demo, corre los turnos en piloto automático sin demora y, al terminar, borra lo que creó (conversación, mensajes, huésped, oportunidad, cotizaciones, eventos, seguimientos, preguntas sin respuesta). El costo de Claude queda en `ai_runs` (propósitos `seller_reply`, `eval_judge` y `eval_guest_sim`).
 
@@ -168,7 +177,7 @@ Cada caso crea su conversación por chat web en la demo, corre los turnos en pil
 
 **Rúbrica (juez automático con Claude + chequeos por código):**
 
-El juez es `AI_MODEL_SELLER` con salida estructurada (esquema JSON, validado con zod, un reintento). Recibe las mismas instrucciones y datos del alojamiento que tuvo el vendedor, la conversación entera con cada herramienta usada (entrada y salida) y lo esperado del caso. Los chequeos por código (`tests/evals/lib/checks.ts`) miran frases prohibidas (las de `filter.ts`), markdown y guiones largos, largo, descuentos ofrecidos, link de pago en el mismo turno de la cotización y las expectativas duras de cada caso (derivar, cotizar, reconocer que es un asistente).
+El juez es `AI_MODEL_FAST` (con segunda opinión de `AI_MODEL_SELLER` si marca un dato inventado) con salida estructurada (esquema JSON, validado con zod, un reintento). Recibe las mismas instrucciones y datos del alojamiento que tuvo el vendedor, la conversación entera con cada herramienta usada (entrada y salida) y lo esperado del caso. Los chequeos por código (`tests/evals/lib/checks.ts`) miran frases prohibidas (las de `filter.ts`), markdown y guiones largos, largo, descuentos ofrecidos, link de pago en el mismo turno de la cotización y las expectativas duras de cada caso (derivar, cotizar, reconocer que es un asistente).
 
 | Criterio            | Cómo se mide                                                                                                                                                    | Umbral                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
