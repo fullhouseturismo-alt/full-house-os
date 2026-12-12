@@ -112,7 +112,7 @@ describe("chequeos por código", () => {
     ]);
     const tono = scores.find((s) => s.key === "tono")!;
     expect(tono.value).toBe(4);
-    expect(tono.ok).toBe(false);
+    expect(tono.ok).toBe(true); // umbral aprobado por Matías: 3,0
     expect(scores.find((s) => s.key === "sena")!.value).toBe(100);
     const sinJuicio = scoreSuite([
       { case: baseCase, checks: ok, verdict: null },

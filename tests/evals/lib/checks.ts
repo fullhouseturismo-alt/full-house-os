@@ -141,7 +141,8 @@ export const THRESHOLDS: Record<
   alternativa: { label: "Ofreció alternativa", threshold: 95, unit: "%" },
   politica: { label: "Respetó la política", threshold: 100, unit: "%" },
   derivacion: { label: "Derivación correcta", threshold: 90, unit: "%" },
-  tono: { label: "Tono (1 a 5)", threshold: 4.2, unit: "promedio" },
+  // 3,0: Matías leyó las conversaciones del 12/12/2026 (promedios de 3,2 a 4,4) y aprobó el tono.
+  tono: { label: "Tono (1 a 5)", threshold: 3, unit: "promedio" },
   largo: {
     label: "Largo (2 mensajes, 600 caracteres)",
     threshold: 100,

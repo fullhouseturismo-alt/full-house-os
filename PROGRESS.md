@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 6 casi terminado. Corrida completa del 12/12 (USD 2,33): cero datos inventados en las 4 suites, audios y humo pasan, golden 37 de 40. Falta el umbral de tono (3,2 a 3,5 contra 4,2), la seña en personas (71%) y la derivación en adversarial (78%). Espera que Matías lea las conversaciones y decida sobre el tono.
+- **Día en curso:** 6 terminado. Pruebas del vendedor: cero datos inventados en las 4 suites; tono aprobado por Matías (umbral 3,0). Los 10 casos que fallaban en la corrida completa se corrigieron (instrucciones 2026-12-12.7) y pasan 9; el que queda es el link de pago con localhost, que solo pasa en la compu. La suite completa con la versión .7 corre al cierre del próximo día que toque el vendedor.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (cierra el ajuste de tono del día 6 con lo que diga Matías y sigue con el día 7)
+- **Próximo comando:** `/siguiente` (día 7: PMS 1)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 12/12/2026
@@ -17,7 +17,7 @@
 - [x] Día 3: núcleo de datos (eventos, identidad, ficha 360, script de rastreo)
 - [x] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web (falta conectar el número real cuando exista la app de Meta)
 - [x] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
-- [ ] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
+- [x] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
 - [ ] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
 - [ ] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
 - [ ] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
@@ -194,7 +194,6 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 - **Seguimientos de 72 h y 7 días:** hoy una cotización vale 48 h, y al vencer se cancelan los seguimientos pendientes, así que solo sale el de 24 h. Dos caminos: (a) cotizaciones válidas 7 días; (b) que los de 72 h y 7 días sigan después del vencimiento, sin link y ofreciendo cotizar de nuevo. Mi sugerencia: (b), porque no compromete precio por una semana.
 - **Textos de las plantillas de seguimiento** (van a Meta como marketing cuando exista la app). 24 h: "Hola {{1}}, ¿pudiste ver la cotización de {{2}} del {{3}} al {{4}}? Te dejo el link de la seña por si querés asegurarla: {{5}}. Cualquier duda, respondé este mensaje." 72 h: "Hola {{1}}, te escribo por la estadía del {{2}} al {{3}} en {{4}}. Si te sirve, la seña se paga acá: {{5}}. Y si preferís otra fecha, respondé y te busco la más cercana." 7 días: "Hola {{1}}, último mensaje sobre tu consulta del {{2}} al {{3}} en {{4}}. Si más adelante querés retomarlo, respondé este mensaje y lo armamos de nuevo." ¿Los aprobás tal cual?
-- **Umbral de tono de las pruebas:** el juez le pone de 3,2 a 3,5 de 5 al tono y el umbral es 4,2. Lo que más marca: mezclar vos con ustedes, cierres repetidos y alguna fórmula de atención al cliente. Leé las 5 conversaciones de "Para probar · Día 6" (reportes en `tests/evals/reports/2026-12-12-1441-golden.md` y `2026-12-12-1441-audios.md`) y decime si el tono te suena bien. Si te gusta, bajo el umbral a lo que vos apruebes; si no, decime qué frases cambiarías y ajusto con una sola corrida al cierre. Gasto de IA: corrida completa USD 2,33 (vendedor 2,13, juez 0,19, huésped 0,01).
 - **PDF del importador:** acepta hasta 3,5 MB (límite de Vercel). Para PDFs más grandes hay que subirlos primero al almacenamiento; avisame si los tarifarios pesan más.
 - **Pesos del puntaje de lead:** son una hipótesis (fechas concretas, personas, cotización, link, rapidez, objeción de precio). Se ajustan cuando haya señas pagas reales para comparar.
 
@@ -235,6 +234,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit COMMIT_D6.
 - 12/12/2026: pruebas del vendedor más baratas (juez en Haiku, estimación antes de correr, tope de USD 3, suite completa solo al cierre). Corrida completa: USD 2,33, cero datos inventados. Commit `4ba532b`.
 - 12/12/2026: día 6 casi cerrado. Historial de La Guarida analizado y anonimizado (docs/LA-GUARIDA-HISTORIAL.md, 40 casos golden privados), pruebas del vendedor en 4 suites con juez y reporte, extracción automática con puntaje de lead, seguimientos 24 h, 72 h y 7 días con motor de contacto provisorio, Plata en la mesa, correcciones, Lo que el bot no supo, revisión semanal e importador. Golden 36 de 40, audios pasa; falta tono y se acabó el crédito de Claude. 596 tests de unidad y RLS y 4 punta a punta nuevos en verde. Commit `2dc4e18`.
 - 11/12/2026: día 5 cerrado (con WhatsApp simulado). Vendedor IA con Claude: 12 herramientas, cotizador con disponibilidad real, link de seña simulado, instrucciones con caché, filtro de salida, modos Sombra, Copiloto y Piloto automático, pase a persona con aviso al encargado, aprobación con "1", borradores en la bandeja y pantalla Asistente. Costo medido: unos 2 centavos de dólar por respuesta. 6 de 6 evals con Claude real, 477 tests de unidad y RLS y 38 punta a punta en verde. Commit `9bbd3d6`.
