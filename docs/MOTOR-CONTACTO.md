@@ -93,6 +93,8 @@ requestContact({
 
 Cada llamada queda en `contact_log` con decisión, canal, costo estimado, valor esperado, motivo y resultado posterior (entregado, abierto, respondido, reserva).
 
+**Versión provisoria (día 6, `src/domain/contact/`):** misma firma, más `propertyId` y `conversationId` opcional. Ya cumple bajas, consentimiento por canal, horario (reprograma), topes de 1 por semana, 3 por mes y 1 WhatsApp de marketing por mes contados en `contact_log`, silencio de alojado y la escalera conversación abierta, email, plantilla de marketing. Todavía no calcula valor esperado (`expectedValue` va en null), ni presión de contacto, invitación a escribir o retargeting: eso llega el día 14. Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es una respuesta en esa conversación (escalón 1): no cuesta plantilla y no suma a los topes de marketing, pero respeta bajas, horario y silencios.
+
 ## Tablas
 
 - `contact_policies`: topes, horario, silencios, umbral, precios por canal, modo (aprobación o automático) por fuente.

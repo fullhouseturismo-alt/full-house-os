@@ -154,8 +154,13 @@ inventory_blocks    id, org_id, property_id, unit_type_id, unit_id null, starts_
 ical_feeds          id, org_id, property_id, unit_id null, unit_type_id, direction (import | export), url, export_token,
                     last_synced_at, last_error
 knowledge_items     id, org_id, property_id, topic, title, content, updated_at   (base de conocimiento del vendedor)
-ai_corrections      id, org_id, property_id, conversation_id, message_id, draft text, final text, corrected_by, reason, at
-knowledge_gaps      id, org_id, property_id, conversation_id, question, times_asked, status (open | answered | dismissed), knowledge_item_id null
+ai_corrections      id, org_id, property_id, conversation_id, message_id, draft_text, final_text, kind (edited | rejected),
+                    corrected_by, reason, prompt_version, reviewed_at   (borrador del bot contra la versión final de la persona)
+bot_unknown_questions id, org_id, property_id, conversation_id, message_id, question, topic, status (open | answered | dismissed),
+                    times_asked, knowledge_item_id null, answered_by, answered_at, last_asked_at   ("Lo que el bot no supo")
+bot_suggestions     id, org_id, property_id, source (import_web | import_pdf | import_text | weekly_review), source_ref,
+                    kind (knowledge | policy | instruction), topic, title, content, rationale, status (proposed | approved | rejected),
+                    applied_ref, decided_by, decided_at   (borradores para aprobar punto por punto; nada se aplica solo)
 ```
 
 Disponibilidad (función `availability(property_id, check_in, check_out, channel)`): por tipo de unidad y noche, unidades activas menos noches ocupadas en `reservation_units` menos reservas por tipo sin unidad asignada menos bloqueos (incluido el colchón del canal pedido). Devuelve también `verified` según `source_of_truth` y la antigüedad de la última sincronización (con Channex: verificada si el último envío fue correcto; con iCal: más de 30 minutos sin sincronizar = no verificada).
@@ -191,6 +196,7 @@ Nombres estándar (no inventar otros sin agregarlos acá):
 | --- | --- |
 | Web | `page_view`, `booking_engine_view`, `booking_started`, `booking_abandoned`, `whatsapp_click`, `form_submit` |
 | Conversación | `conversation_started`, `message_received`, `message_sent`, `audio_transcribed`, `handoff_requested`, `manager_notified`, `objection_logged`, `bot_unanswered` |
+| Seguimiento de cotizaciones | `quote_followup_sent`, `quote_followup_cancelled`, `quote_expired` |
 | Venta | `lead_qualified`, `quote_sent`, `payment_link_sent`, `deposit_paid`, `reservation_confirmed`, `reservation_modified`, `reservation_cancelled`, `ota_reservation_received`, `opportunity_lost` |
 | Estadía | `pre_arrival_sent`, `checkin_online_completed`, `checked_in`, `request_created`, `task_completed`, `offer_shown`, `offer_accepted`, `order_placed`, `pulse_answered`, `folio_charge`, `invoice_issued`, `checked_out` |
 | Post | `nps_answered`, `review_requested`, `review_posted`, `rebooked` |
@@ -214,7 +220,8 @@ Orden de prioridad: `ctwa` con ctwa_clid (verified) > clic pago con ID de clic u
 conversations  id, org_id, property_id, guest_id, channel, external_thread_id, status (open | snoozed | closed),
                assigned_user_id, bot_state (active | paused_by_human | handoff_requested), bot_mode_override,
                last_message_at, last_inbound_at, service_window_expires_at, free_entry_window_expires_at,
-               referral jsonb (source_id, source_type, headline, ctwa_clid), summary, intent, sentiment, lead_score
+               referral jsonb (source_id, source_type, headline, ctwa_clid), summary, intent, sentiment, lead_score,
+               extracted_at, extracted_message_id
 messages       id, org_id, conversation_id, direction (in | out), sender_type, sender_user_id,
                body, media_type, media_path, transcript, external_id unique,
                status (queued | sent | delivered | read | failed), draft_status (proposed | approved | edited | rejected) null,
@@ -228,10 +235,14 @@ message_templates id, org_id, property_id, name, language, category (marketing |
 ```
 opportunities  id, org_id, property_id, guest_id, conversation_id, stage, check_in, check_out, adults, children, children_ages int[],
                unit_type_id, occasion, estimated_value_cents, lead_score, lost_reason, owner_type (ai | human), owner_user_id,
-               qualified_at, quoted_at, won_at, lost_at
+               qualified_at, quoted_at, won_at, lost_at, objections text[], score_reasons jsonb, extracted_at
 quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, subtotal_cents, total_cents, deposit_cents, currency,
                valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
-               created_by_type (ai | human), mp_order_id, payment_link
+               created_by_type (ai | human), mp_order_id, payment_link, paid_at, expired_at
+quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d), due_at,
+               status (scheduled | sent | cancelled | skipped | failed), channel contact_channel, cancel_reason
+               (guest_replied | paid | opted_out | quote_expired | lost | human_took_over | manual), skip_reason, body,
+               message_id, contact_log_id, sent_at, is_demo; unique (quote_id, step)
 ```
 
 ## Reservas, cuenta, caja y facturación

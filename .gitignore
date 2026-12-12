@@ -37,3 +37,14 @@ next-env.d.ts
 # supabase
 supabase/.temp/
 supabase/.branches/
+
+# Exportaciones con datos personales de huéspedes (nunca a GitHub)
+/Imports/
+/imports/
+
+# Casos de prueba con datos de historiales reales (anonimizados, igual no van a GitHub)
+tests/evals/data/private/
+# Reportes de la suite golden: traen mensajes de huéspedes reales anonimizados
+tests/evals/reports/*-golden.md
+# Reportes de golden: traen mensajes (anonimizados) de La Guarida, quedan solo en la compu
+tests/evals/reports/*golden*.md

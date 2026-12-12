@@ -1,7 +1,9 @@
 // Borradores del vendedor IA (modo sombra y copiloto): aprobar (se envía tal cual), editar (se
-// envía con los cambios y se guarda el texto original para aprender) o descartar.
+// envía con los cambios y se guarda el texto original para aprender) o descartar. Editar y
+// descartar dejan una fila en ai_corrections (versión del bot contra la final de la persona).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { SELLER_PROMPT_VERSION } from "@/ai/prompts/seller";
 import { sendToConversation } from "./channels";
 
 type Db = SupabaseClient<Database>;
@@ -55,7 +57,7 @@ export async function decideDraft(
 ): Promise<DraftResult> {
   const { data: draft } = await db
     .from("messages")
-    .select("id, conversation_id, body, meta, draft_status")
+    .select("id, conversation_id, body, meta, draft_status, conversations(property_id)")
     .eq("id", input.messageId)
     .eq("org_id", input.orgId)
     .maybeSingle();
@@ -70,6 +72,11 @@ export async function decideDraft(
         sender_user_id: input.userId ?? null,
       })
       .eq("id", draft.id);
+    await recordCorrection(db, input.orgId, draft, {
+      kind: "rejected",
+      finalText: null,
+      userId: input.userId ?? null,
+    });
     return { ok: true, sent: 0 };
   }
 
@@ -99,7 +106,47 @@ export async function decideDraft(
     },
   });
   if (!r.ok) return { ok: false, reason: r.reason };
+  if (edited)
+    await recordCorrection(db, input.orgId, draft, {
+      kind: "edited",
+      finalText: body,
+      userId: input.userId ?? null,
+    });
   return { ok: true, sent: 1 };
+}
+
+/** Guarda la corrección para la revisión semanal. Si falla, no frena el envío. */
+async function recordCorrection(
+  db: Db,
+  orgId: string,
+  draft: {
+    id: string;
+    conversation_id: string;
+    body: string | null;
+    meta: Json;
+    conversations: { property_id: string } | null;
+  },
+  c: { kind: "edited" | "rejected"; finalText: string | null; userId: string | null },
+): Promise<void> {
+  if (!draft.conversations) return;
+  const meta =
+    draft.meta && typeof draft.meta === "object" && !Array.isArray(draft.meta)
+      ? draft.meta
+      : {};
+  const version =
+    typeof meta.prompt_version === "string" ? meta.prompt_version : SELLER_PROMPT_VERSION;
+  const { error } = await db.from("ai_corrections").insert({
+    org_id: orgId,
+    property_id: draft.conversations.property_id,
+    conversation_id: draft.conversation_id,
+    message_id: draft.id,
+    draft_text: draft.body ?? "",
+    final_text: c.finalText,
+    kind: c.kind,
+    corrected_by: c.userId,
+    prompt_version: version,
+  });
+  if (error) console.error("No se guardó la corrección", draft.id, error.message);
 }
 
 /** Aprueba todos los borradores pendientes de la conversación (el "1" del encargado). */

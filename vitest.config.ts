@@ -33,7 +33,15 @@ export default defineConfig({
       },
       {
         resolve: { alias },
-        test: { name: "evals", include: ["tests/evals/**/*.test.ts"], environment: "node", testTimeout: 300_000 },
+        test: {
+          name: "evals",
+          include: ["tests/evals/**/*.test.ts"],
+          environment: "node",
+          testTimeout: 300_000,
+          hookTimeout: 300_000,
+          // Una suite por vez: adentro ya corren 4 conversaciones en paralelo.
+          fileParallelism: false,
+        },
       },
     ],
   },

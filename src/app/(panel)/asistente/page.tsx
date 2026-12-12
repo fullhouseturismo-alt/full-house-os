@@ -1,5 +1,7 @@
 // Pantalla Asistente: cómo trabaja el vendedor IA de este alojamiento (modo, nombre, encargado,
 // transferencia, palancas de venta, tono), sus políticas y la información que puede contar.
+// Abajo, el aprendizaje controlado: lo que el bot no supo, el importador de información y las
+// sugerencias para aprobar punto por punto.
 import type { Metadata } from "next";
 import { MessageSquareText } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -29,9 +31,24 @@ import {
   saveKnowledgeAction,
   savePoliciesAction,
 } from "./actions";
+import { ImportForm, SuggestionItem, type SuggestionView } from "./learning";
+import {
+  answerUnknownQuestionAction,
+  dismissUnknownQuestionAction,
+} from "./learning-actions";
 import { SaveForm } from "./save-form";
 
 export const metadata: Metadata = { title: "Asistente" };
+// El importador lee una web o un PDF con Claude: puede tardar más de un minuto.
+export const maxDuration = 120;
+
+const dateTime = new Intl.DateTimeFormat("es-AR", {
+  timeZone: "America/Argentina/Buenos_Aires",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const textarea =
   "w-full rounded-lg border border-input bg-background p-2 text-sm disabled:opacity-60";
@@ -62,24 +79,50 @@ export default async function AsistentePage() {
   const manage = canManage(ctx, property.orgId);
   const editKnowledge = manage || canSell(ctx, property.orgId);
   const supabase = await createClient();
-  const [{ data: row }, { data: policies }, { data: knowledge }] =
-    await Promise.all([
-      supabase
-        .from("properties")
-        .select("settings")
-        .eq("id", property.id)
-        .single(),
-      supabase
-        .from("policies")
-        .select("topic, text")
-        .eq("property_id", property.id),
-      supabase
-        .from("knowledge_items")
-        .select("id, topic, title, content")
-        .eq("property_id", property.id)
-        .order("topic")
-        .order("title"),
-    ]);
+  const [
+    { data: row },
+    { data: policies },
+    { data: knowledge },
+    { data: unknown },
+    { data: suggestions },
+  ] = await Promise.all([
+    supabase
+      .from("properties")
+      .select("settings")
+      .eq("id", property.id)
+      .single(),
+    supabase
+      .from("policies")
+      .select("topic, text")
+      .eq("property_id", property.id),
+    supabase
+      .from("knowledge_items")
+      .select("id, topic, title, content")
+      .eq("property_id", property.id)
+      .order("topic")
+      .order("title"),
+    supabase
+      .from("bot_unknown_questions")
+      .select(
+        "id, question, topic, times_asked, last_asked_at, conversation_id",
+      )
+      .eq("property_id", property.id)
+      .eq("status", "open")
+      .order("times_asked", { ascending: false })
+      .order("last_asked_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("bot_suggestions")
+      .select("id, kind, source, topic, title, content, rationale")
+      .eq("property_id", property.id)
+      .eq("status", "proposed")
+      .order("created_at", { ascending: false })
+      .limit(100),
+  ]);
+  const policyTopics = Object.entries(POLICY_TOPICS).map(([value, t]) => ({
+    value,
+    label: t.label,
+  }));
   const s = botSettingsFrom(row?.settings);
   const policyText = new Map((policies ?? []).map((p) => [p.topic, p.text]));
   const levers = (kind: string) =>
@@ -398,6 +441,143 @@ export default async function AsistentePage() {
           )}
         </CardContent>
       </Card>
+
+      <Card data-testid="unknown-questions">
+        <CardHeader>
+          <CardTitle>Lo que el bot no supo</CardTitle>
+          <CardDescription>
+            Preguntas que el asistente no pudo responder con lo que tiene
+            cargado. Cuando cargás la respuesta, desde ese momento la sabe.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!unknown?.length && (
+            <p className="text-sm text-muted-foreground">
+              Por ahora no hay preguntas pendientes.
+            </p>
+          )}
+          {(unknown ?? []).map((q) => (
+            <div
+              key={q.id}
+              className="rounded-lg border border-border p-3"
+              data-testid={`unknown-question-${q.id}`}
+            >
+              <p className="text-sm font-medium">{q.question}</p>
+              <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                <span>
+                  {q.times_asked === 1
+                    ? "Preguntada 1 vez"
+                    : `Preguntada ${q.times_asked} veces`}
+                </span>
+                <span>
+                  Última: {dateTime.format(new Date(q.last_asked_at))}
+                </span>
+                {q.conversation_id && (
+                  <a
+                    href={`/bandeja?c=${q.conversation_id}`}
+                    className="underline underline-offset-2"
+                    data-testid={`unknown-question-link-${q.id}`}
+                  >
+                    Ver conversación
+                  </a>
+                )}
+              </p>
+              {manage && (
+                <>
+                  <SaveForm
+                    action={answerUnknownQuestionAction}
+                    testId={`unknown-answer-${q.id}`}
+                    submitLabel="Guardar respuesta"
+                    className="mt-3"
+                  >
+                    <input type="hidden" name="question_id" value={q.id} />
+                    <input
+                      type="hidden"
+                      name="topic"
+                      value={q.topic ?? "general"}
+                    />
+                    <div className="space-y-2">
+                      <Label htmlFor={`uq-title-${q.id}`}>
+                        Título del dato
+                      </Label>
+                      <Input
+                        id={`uq-title-${q.id}`}
+                        name="title"
+                        defaultValue={q.question.slice(0, 120)}
+                        maxLength={120}
+                        required
+                      />
+                      <Label htmlFor={`uq-content-${q.id}`}>Respuesta</Label>
+                      <textarea
+                        id={`uq-content-${q.id}`}
+                        name="content"
+                        rows={3}
+                        maxLength={2000}
+                        required
+                        placeholder="Lo que el asistente tiene que responder, con tus palabras."
+                        className={textarea}
+                      />
+                    </div>
+                  </SaveForm>
+                  <SaveForm
+                    action={dismissUnknownQuestionAction}
+                    testId={`unknown-dismiss-${q.id}`}
+                    submitLabel="Descartar"
+                    variant="ghost"
+                    className="-mt-1 flex justify-end"
+                  >
+                    <input type="hidden" name="question_id" value={q.id} />
+                  </SaveForm>
+                </>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      {manage && (
+        <Card data-testid="knowledge-import">
+          <CardHeader>
+            <CardTitle>Importar información</CardTitle>
+            <CardDescription>
+              Pegá un texto, la dirección de la web del hotel o subí un PDF. El
+              asistente arma un borrador de datos y políticas y vos aprobás
+              punto por punto. Precios y disponibilidad no se importan: salen
+              siempre del calendario.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ImportForm />
+          </CardContent>
+        </Card>
+      )}
+
+      {manage && (
+        <Card data-testid="suggestions">
+          <CardHeader>
+            <CardTitle>Para revisar</CardTitle>
+            <CardDescription>
+              Sugerencias del importador y de la revisión de cada lunes. Nada se
+              aplica hasta que lo aprobás.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {!suggestions?.length && (
+              <p className="text-sm text-muted-foreground">
+                No hay sugerencias pendientes.
+              </p>
+            )}
+            {(suggestions ?? []).map((sg) => (
+              <SuggestionItem
+                key={sg.id}
+                s={sg as SuggestionView}
+                policyTopics={policyTopics}
+                canDecide={manage}
+              />
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

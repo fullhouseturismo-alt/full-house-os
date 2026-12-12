@@ -1,5 +1,6 @@
 // Filtro final de lo que escribe el vendedor antes de mandarlo: frases prohibidas, nada de
-// markdown ni guiones largos, máximo 2 mensajes de 600 caracteres cada uno.
+// markdown ni guiones largos, máximo 2 mensajes de 600 caracteres cada uno, y si hubo link de
+// pago en el turno, que el texto lo traiga.
 
 export const MAX_MESSAGES = 2;
 export const MAX_CHARS = 600;
@@ -12,6 +13,8 @@ const BANNED: { re: RegExp; label: string }[] = [
     label: "No dudes en consultar",
   },
   { re: /quedo atent[oa]/i, label: "Quedo atento" },
+  { re: /quedo a (tu |su |vuestra )?(entera )?disposici[oó]n/i, label: "Quedo a disposición" },
+  { re: /(^|[.!?¡¿]\s*)(entiendo que|te entiendo|lo entiendo)\b/i, label: "Entiendo que" },
   { re: /como asistente virtual/i, label: "Como asistente virtual" },
   { re: /en qu[eé] puedo ayudarte hoy/i, label: "¿En qué puedo ayudarte hoy?" },
   { re: /\bengagement\b/i, label: "engagement" },
@@ -22,6 +25,10 @@ const BANNED: { re: RegExp; label: string }[] = [
   {
     re: /\bno es (solo |solamente )?[^,.]{1,40}, sino\b/i,
     label: "no es X sino Y",
+  },
+  {
+    re: /\b(la única|lo único|la última) (opción|cabaña|unidad|disponible|que (hay|queda|tenemos))/i,
+    label: "la única opción (escasez no verificada)",
   },
 ];
 
@@ -45,9 +52,15 @@ export function cleanText(text: string): string {
     .trim();
 }
 
-export function filterReply(raw: string): FilterResult {
+export function filterReply(
+  raw: string,
+  opts: { requiredLinks?: string[] } = {},
+): FilterResult {
   const text = cleanText(raw);
   const problems: string[] = [];
+  const links = opts.requiredLinks ?? [];
+  if (text && links.length && !links.some((l) => text.includes(l)))
+    problems.push(`falta el link de pago de la cotización: ${links.at(-1)}`);
   if (!text) problems.push("respuesta vacía");
   for (const b of BANNED)
     if (b.re.test(text)) problems.push(`frase prohibida: ${b.label}`);

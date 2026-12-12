@@ -13,13 +13,27 @@ import {
   nightsBetween,
   type StayRequest,
 } from "@/domain/booking/stay";
+import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
 import { track } from "@/domain/events/track";
+import { scheduleQuoteFollowups } from "@/domain/sales/followups";
 import { stageChange } from "@/domain/sales/stage";
 import type { BotSettings } from "@/domain/sales/bot-settings";
 import { createDepositLink } from "@/integrations/mercadopago/checkout";
 import { notifyManager } from "@/integrations/notify-manager";
 import { LOST_REASONS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
+
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "domingo 21/02/2027": el día de la semana sale del calendario, no del modelo. */
+export function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${WEEKDAYS[wd]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+}
+
+const stayLabel = (checkIn: string, checkOut: string) =>
+  `del ${dayLabel(checkIn)} al ${dayLabel(checkOut)}`;
 import type { Database, Json } from "@/lib/supabase/database.types";
 
 type Db = SupabaseClient<Database>;
@@ -301,6 +315,27 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "log_unknown_question",
+    description:
+      "Anota una pregunta sobre el alojamiento o la zona que no podés responder con tus herramientas ni con DATOS DEL ALOJAMIENTO, para que el equipo cargue la respuesta.",
+    input_schema: {
+      type: "object",
+      properties: {
+        question: {
+          type: "string",
+          description: "La pregunta, corta y sin datos personales",
+        },
+        topic: {
+          type: "string",
+          description:
+            "Tema en una palabra: servicios, llegada, zona, comida, mascotas, chicos, pagos, otro",
+        },
+      },
+      required: ["question"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 type ToolResult = Record<string, Json | undefined>;
@@ -322,8 +357,13 @@ const handlers: Record<string, Handler> = {
     const options = evaluateStay(data, stayRequest(s));
     if (options.some((o) => o.ok && !o.verified))
       ctx.effects.needsConfirmation = true;
+    const free = options.filter((o) => o.ok).map((o) => o.name);
     return {
+      stay: stayLabel(s.check_in, s.check_out),
       nights: nightsBetween(s.check_in, s.check_out),
+      available_now: free.length
+        ? `Con lugar en estas fechas: ${free.join(", ")}`
+        : "Ninguna unidad con lugar en estas fechas",
       options: options.map((o) => ({
         unit_type_id: o.unitTypeId,
         name: o.name,
@@ -356,6 +396,7 @@ const handlers: Record<string, Handler> = {
       alternatives: alts.map((a) => ({
         check_in: a.checkIn,
         check_out: a.checkOut,
+        stay: stayLabel(a.checkIn, a.checkOut),
         unit_types: a.options.map((o) => ({
           unit_type_id: o.unitTypeId,
           name: o.name,
@@ -423,11 +464,14 @@ const handlers: Record<string, Handler> = {
       currency: ctx.currency,
       properties: { quote_id: q.quoteId, by: "ai" },
     });
+    // Seguimientos a 24 h, 72 h y 7 días si queda sin seña (docs/AGENTE-VENDEDOR.md).
+    await scheduleQuoteFollowups(ctx.db, q.quoteId).catch(() => null);
     return {
       quote_id: q.quoteId,
       unit_type: q.unitType,
       rate_plan: q.ratePlan,
       includes: q.includes,
+      stay: stayLabel(s.check_in, s.check_out),
       nights: q.nights,
       total: money(ctx, q.totalCents),
       deposit: money(ctx, q.depositCents),
@@ -635,16 +679,14 @@ const handlers: Record<string, Handler> = {
     if (!ctx.guestId) return { ok: false };
     const kind =
       c.channel === "email" ? "marketing_email" : "marketing_whatsapp";
-    await ctx.db
-      .from("consents")
-      .insert({
-        org_id: ctx.orgId,
-        guest_id: ctx.guestId,
-        kind,
-        granted: true,
-        source: `conversacion_${ctx.channel}`,
-        text_shown: c.text,
-      });
+    await ctx.db.from("consents").insert({
+      org_id: ctx.orgId,
+      guest_id: ctx.guestId,
+      kind,
+      granted: true,
+      source: `conversacion_${ctx.channel}`,
+      text_shown: c.text,
+    });
     await track(ctx.db, {
       orgId: ctx.orgId,
       propertyId: ctx.propertyId,
@@ -685,6 +727,37 @@ const handlers: Record<string, Handler> = {
         Number(r.total_cents) - Number(r.paid_cents),
         r.currency === "USD" ? "USD" : "ARS",
       ),
+    };
+  },
+
+  async log_unknown_question(ctx, input) {
+    const q = z
+      .object({
+        question: z.string().trim().min(3).max(300),
+        topic: z.string().trim().min(1).max(40).optional(),
+      })
+      .parse(input);
+    const { data: lastIn } = await ctx.db
+      .from("messages")
+      .select("id")
+      .eq("conversation_id", ctx.conversationId)
+      .eq("direction", "in")
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    await recordUnknownQuestion(ctx.db, {
+      orgId: ctx.orgId,
+      propertyId: ctx.propertyId,
+      conversationId: ctx.conversationId,
+      messageId: lastIn?.id ?? null,
+      guestId: ctx.guestId,
+      channel: ctx.channel,
+      question: q.question,
+      topic: q.topic ?? null,
+    });
+    return {
+      ok: true,
+      note: 'Decile a la persona "dejame confirmarlo y te escribo". No inventes el dato.',
     };
   },
 };

@@ -50,9 +50,19 @@ Regla de combinación: una métrica calculada con varias entradas toma la etique
 | Tasa de seña | oportunidades con seña pagada / cotizadas |
 | Primera respuesta | mediana del tiempo entre el primer mensaje entrante y la primera respuesta (bot o persona), por franja horaria |
 | Seguimiento | cotizaciones sin seña con al menos un seguimiento / cotizaciones sin seña |
-| Recuperados | señas pagadas después de un seguimiento automático |
-| Plata en la mesa | suma de cotizaciones vencidas sin seña |
+| Recuperado por seguimiento | señas pagadas en el período después de al menos un seguimiento enviado de esa misma cotización (cantidad y monto total cotizado) |
+| Plata en la mesa | suma de cotizaciones vencidas sin seña en el período, una por oportunidad |
 | Derivaciones | conversaciones con `handoff_requested` / conversaciones |
+
+**Plata en la mesa** (pantalla del mismo nombre, `src/domain/metrics/money-on-table.ts`):
+
+- *Vencida sin seña:* cotización no pagada cuya validez pasó: `status = expired`, o `status = sent` con `valid_until` vencido aunque la tarea todavía no la haya marcado. Se ubica en el período por `expired_at` (o `valid_until` si falta).
+- *Una por oportunidad:* si una oportunidad tuvo varias cotizaciones vencidas, cuenta la última. Si alguna cotización de esa oportunidad se pagó, la oportunidad no deja plata en la mesa.
+- *Monto:* `total_cents` de la cotización, sumado por moneda (ARS y USD nunca se mezclan). Es lo que se cotizó y no se cobró, no una pérdida segura.
+- *Motivo:* `lost_reason` de la oportunidad; si no hay, la última objeción anotada (`opportunities.objections`); si no, "Sin respuesta" cuando el huésped no escribió después de la cotización, o "Sin motivo registrado".
+- *Etiquetas:* monto y cantidad VERIFICADO (cotización guardada y ausencia de pago registrada). Motivo PROXY (lo anota el bot o una persona leyendo la charla). Cobertura de seguimiento (vencidas con al menos un seguimiento enviado) VERIFICADO.
+
+**Recuperado por seguimiento:** cotización con `paid_at` dentro del período y al menos un `quote_followups` enviado (`sent_at` anterior a `paid_at`). Monto: `total_cents` de esa cotización. PROXY: muestra que el pago vino después del seguimiento, no prueba que vino por el seguimiento (el link de seña es el mismo de la cotización). Mientras Mercado Pago esté simulado, el pago es de prueba y la métrica baja a HIPÓTESIS.
 
 ## Pauta
 

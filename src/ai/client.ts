@@ -24,6 +24,8 @@ export type ClaudeRequest = {
   messages: Anthropic.Beta.BetaMessageParam[];
   tools?: Anthropic.Beta.BetaToolUnion[];
   effort?: "low" | "medium" | "high";
+  /** Salida estructurada: la respuesta viene como JSON que cumple este esquema. */
+  outputFormat?: Anthropic.Beta.BetaJSONOutputFormat;
 };
 
 /** Hace la llamada real. Las pruebas pasan otro con la misma forma. */
@@ -42,7 +44,10 @@ export const anthropicTransport: Transport = async (req) => {
     system: req.system,
     messages: req.messages,
     tools: req.tools,
-    output_config: { effort: req.effort ?? "low" },
+    output_config: {
+      effort: req.effort ?? "low",
+      ...(req.outputFormat ? { format: req.outputFormat } : {}),
+    },
     // Si un clasificador de seguridad corta la respuesta, la API la rehace con otro modelo.
     // Haiku no tiene respaldo del lado del servidor.
     ...(isHaiku

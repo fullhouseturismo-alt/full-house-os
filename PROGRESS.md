@@ -2,12 +2,12 @@
 
 ## Estado actual
 
-- **Día en curso:** 5 terminado (vendedor IA en modo simulado; WhatsApp real y video de Meta pendientes de la app de Meta)
+- **Día en curso:** 6 casi terminado. Falta que las pruebas del vendedor pasen el umbral de tono y de cero datos inventados (golden 36 de 40; personas y adversarial quedaron a medias porque se acabó el crédito de Claude). Ver Decisiones pendientes.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 6: pruebas del vendedor, humanización, seguimientos)
+- **Próximo comando:** recargar crédito de Claude y `/siguiente` (cierra el ajuste de tono del día 6 y sigue con el día 7)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
-- **Bloqueos:** falta cargar `ANTHROPIC_API_KEY` en Vercel (sin eso el vendedor no contesta en la app publicada; en la compu anda). la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
-- **Última actualización:** 11/12/2026
+- **Bloqueos:** **sin crédito en la cuenta de Claude (Anthropic)**: el vendedor no contesta, ni en la compu ni en la app publicada, hasta recargar. La app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
+- **Última actualización:** 12/12/2026
 
 ## Plan de 19 días
 
@@ -101,6 +101,18 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 6
+
+Todo en el alojamiento de demostración (elegilo arriba en "Alojamiento").
+
+1. **Leer 5 conversaciones simuladas.** Abrí `tests/evals/reports/2026-12-12-1336-golden.md` y buscá los casos g06, g11 y g12. Después abrí `tests/evals/reports/2026-12-12-0311-audios.md` y buscá au-carnaval y au-aniversario-semana. Marcá cualquier frase que no diría un vendedor tuyo. Tu ojo vale más que la nota del juez automático.
+2. **Plata en la mesa.** Menú Ventas > Plata en la mesa. Tienen que verse 4 tarjetas con su etiqueta, los motivos y la lista. Tocá "90 días": los números suben. Tocá "Ver conversación" en una fila: abre la bandeja en esa charla. Probalo también en el celular.
+3. **Ficha y puntaje automáticos** (necesita crédito de Claude). Bandeja > simulador de chat web. Escribí "Hola, queremos ir del 20 al 23 de marzo, somos 2 adultos y un nene de 5, es por el cumple". Esperá un minuto. En Pipeline, la oportunidad tiene que tener fechas, personas, puntaje y etapa Calificada. En la ficha del huésped, que viaja con un chico de 5.
+4. **Seguimientos que se cancelan al pagar.** En el mismo chat pedí la cotización hasta que el bot mande el link de seña (con el vendedor en Copiloto o Piloto automático). Abrí el link y tocá "Simular pago de la seña": tiene que decir "Seña registrada (pago de prueba)". En la ficha del huésped aparecen "Pagó la seña" y "Se canceló un seguimiento de la cotización".
+5. **Baja.** Pedí otra cotización desde otro chat y después escribí "no me escriban más". En la ficha tienen que aparecer la baja y los seguimientos cancelados.
+6. **Lo que el bot no supo.** Como huésped preguntá "¿tienen cochera techada?". En Asistente > "Lo que el bot no supo" aparece la pregunta. Escribí la respuesta y tocá "Guardar respuesta". Preguntá lo mismo desde otro chat: ahora responde bien.
+7. **Importador.** Asistente > Importar información > Pegar texto. Pegá horarios y servicios del hotel y tocá "Armar borrador". En "Para revisar" aprobá uno, editá otro y descartá un tercero. Lo aprobado aparece en Políticas o en Información del alojamiento. Repetí con la dirección de una web y con un PDF de menos de 3,5 MB.
+
 ### Día 5
 
 El vendedor arranca en **modo Sombra**: escribe cada respuesta como borrador y no manda nada sin que alguien la apruebe.
@@ -180,6 +192,13 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Recargar crédito de Claude (urgente):** console.anthropic.com > Plans & Billing > comprar crédito. Sugerencia: 50 dólares y activar la recarga automática para que nunca se corte el vendedor. Hoy se gastaron unos 21 dólares, casi todo en las pruebas del vendedor (cada corrida completa sale unos 3).
+- **Seguimientos de 72 h y 7 días:** hoy una cotización vale 48 h, y al vencer se cancelan los seguimientos pendientes, así que solo sale el de 24 h. Dos caminos: (a) cotizaciones válidas 7 días; (b) que los de 72 h y 7 días sigan después del vencimiento, sin link y ofreciendo cotizar de nuevo. Mi sugerencia: (b), porque no compromete precio por una semana.
+- **Textos de las plantillas de seguimiento** (van a Meta como marketing cuando exista la app). 24 h: "Hola {{1}}, ¿pudiste ver la cotización de {{2}} del {{3}} al {{4}}? Te dejo el link de la seña por si querés asegurarla: {{5}}. Cualquier duda, respondé este mensaje." 72 h: "Hola {{1}}, te escribo por la estadía del {{2}} al {{3}} en {{4}}. Si te sirve, la seña se paga acá: {{5}}. Y si preferís otra fecha, respondé y te busco la más cercana." 7 días: "Hola {{1}}, último mensaje sobre tu consulta del {{2}} al {{3}} en {{4}}. Si más adelante querés retomarlo, respondé este mensaje y lo armamos de nuevo." ¿Los aprobás tal cual?
+- **Umbral de tono de las pruebas:** el juez automático le pone 3,5 de 5 al tono y el umbral es 4,2. Datos, seña, alternativa, política, largo y descuentos ya pasan. Antes de seguir gastando en ajustes, leé las 5 conversaciones de "Para probar · Día 6" y decime si el tono te parece bien o qué cambiarías: con eso calibro al juez o las instrucciones.
+- **PDF del importador:** acepta hasta 3,5 MB (límite de Vercel). Para PDFs más grandes hay que subirlos primero al almacenamiento; avisame si los tarifarios pesan más.
+- **Pesos del puntaje de lead:** son una hipótesis (fechas concretas, personas, cotización, link, rapidez, objeción de precio). Se ajustan cuando haya señas pagas reales para comparar.
+
 - **Teléfonos:** todo número argentino se guarda como celular de WhatsApp (+549...), porque es por donde escribe el huésped. Un fijo cargado a mano también queda así; no afecta la ficha, pero avisame si algún hotel trabaja mucho por teléfono fijo.
 - **Script en la web de cada hotel:** para usarlo en una web real hay que cargar su dominio en el alojamiento (por ahora lo hago yo; en el día 19 queda en el alta guiada). Necesito saber qué hoteles tienen web propia y quién la administra.
 - **Unir fichas:** hoy pueden unir dueño, gerente, recepción y ventas. Si preferís que solo el dueño y Full House, se cambia.
@@ -217,6 +236,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 12/12/2026: día 6 casi cerrado. Historial de La Guarida analizado y anonimizado (docs/LA-GUARIDA-HISTORIAL.md, 40 casos golden privados), pruebas del vendedor en 4 suites con juez y reporte, extracción automática con puntaje de lead, seguimientos 24 h, 72 h y 7 días con motor de contacto provisorio, Plata en la mesa, correcciones, Lo que el bot no supo, revisión semanal e importador. Golden 36 de 40, audios pasa; falta tono y se acabó el crédito de Claude. 596 tests de unidad y RLS y 4 punta a punta nuevos en verde. Commit COMMIT_DIA6.
 - 11/12/2026: día 5 cerrado (con WhatsApp simulado). Vendedor IA con Claude: 12 herramientas, cotizador con disponibilidad real, link de seña simulado, instrucciones con caché, filtro de salida, modos Sombra, Copiloto y Piloto automático, pase a persona con aviso al encargado, aprobación con "1", borradores en la bandeja y pantalla Asistente. Costo medido: unos 2 centavos de dólar por respuesta. 6 de 6 evals con Claude real, 477 tests de unidad y RLS y 38 punta a punta en verde. Commit `9bbd3d6`.
 
 - 11/12/2026: día 4 cerrado (WhatsApp real pendiente de la app de Meta). Adaptador de WhatsApp (real y simulado), webhook con firma y sin duplicados, estados, costo por mensaje, Instagram simulado, transcripción de audios con ElevenLabs, bandeja en vivo con filtros, compositor con plantillas, tomar control y simulador, pipeline con arrastre y motivo de pérdida obligatorio, tiempos de respuesta por franja y chat web. 451 tests de unidad y RLS y 34 punta a punta en verde; las pruebas del día contra Vercel, 16 de 16. Las funciones de Vercel pasaron a San Pablo, al lado de la base: un mensaje entrante bajó de 4,5 a menos de 1 segundo. Commit `d99e776`.

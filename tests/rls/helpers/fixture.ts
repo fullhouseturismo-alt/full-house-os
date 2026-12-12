@@ -77,6 +77,10 @@ export const ORG_TABLES = [
   "budgets",
   "costs",
   "kpi_daily",
+  "ai_corrections",
+  "bot_unknown_questions",
+  "quote_followups",
+  "bot_suggestions",
 ] as const;
 
 export type OrgTable = (typeof ORG_TABLES)[number];
@@ -485,6 +489,33 @@ export async function buildFixture(
     period_month: `${today.slice(0, 7)}-01`,
   });
   await add("kpi_daily", { ...P, date: today }, "org_id");
+  await add("ai_corrections", {
+    ...P,
+    conversation_id: conv,
+    draft_text: "Borrador del bot",
+    final_text: "Versión final",
+  });
+  await add("bot_unknown_questions", {
+    ...P,
+    conversation_id: conv,
+    question: "¿Tienen cochera techada?",
+  });
+  await add("quote_followups", {
+    ...P,
+    quote_id: quote,
+    opportunity_id: opp,
+    conversation_id: conv,
+    guest_id: guest,
+    step: "24h",
+    due_at: new Date(Date.now() + 86_400_000).toISOString(),
+  });
+  await add("bot_suggestions", {
+    ...P,
+    source: "import_text",
+    kind: "knowledge",
+    title: "Desayuno",
+    content: "Desayuno de 8 a 10.",
+  });
 
   return { rows, ids };
 }

@@ -1,10 +1,12 @@
 // Pruebas del vendedor IA contra Claude de verdad y el alojamiento de demostración (cuestan
 // plata: se corren con `npm run evals`, no con `npm run check`). Cada caso crea su propia
 // conversación por chat web, corre un turno en modo sombra y revisa el borrador y lo que hizo.
+// Es la suite "humo": rápida, con aserciones fijas. Las suites medidas están en los otros archivos.
 import { afterAll, describe, expect, it } from "vitest";
 import { runSellerTurn } from "@/ai/seller/reply";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import { adminClient, runId } from "../helpers/supabase";
+import { suiteEnabled } from "./lib/suite";
 
 const db = adminClient();
 const id = runId();
@@ -92,7 +94,7 @@ afterAll(async () => {
   }
 });
 
-describe("vendedor IA (Claude real)", () => {
+describe.skipIf(!suiteEnabled("humo"))("vendedor IA (Claude real)", () => {
   it("cotiza con el precio real, pide la seña y manda link", async () => {
     const r = await turn([
       "Hola! precio del 8 al 12 de enero, dos adultos y un nene de 6",

@@ -4,7 +4,9 @@
 import * as Sentry from "@sentry/nextjs";
 import { tasks } from "@trigger.dev/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cancelFollowupsForInbound } from "@/domain/sales/followups";
 import type { Database } from "@/lib/supabase/database.types";
+import type { extractConversationTask } from "./extract-conversation";
 import type { sellerReplyTask } from "./seller-reply";
 import type { transcribeAudioTask } from "./transcribe-audio";
 
@@ -60,16 +62,107 @@ export async function enqueueSellerReply(
     }
   }
   const { runSellerTurn } = await import("@/ai/seller/reply");
-  const wait = Math.min(Number(process.env.SELLER_INLINE_DEBOUNCE_SECONDS ?? 6), 10);
+  const wait = Math.min(
+    Number(process.env.SELLER_INLINE_DEBOUNCE_SECONDS ?? 6),
+    10,
+  );
   await new Promise((r) => setTimeout(r, Math.max(0, wait) * 1000));
-  const outcome = await runSellerTurn(db, job.conversationId, { triggerMessageId: job.messageId, maxDelaySeconds: 5 });
-  console.log("seller-reply en el momento", job.conversationId, JSON.stringify(outcome).slice(0, 300));
-  if (outcome.status === "failed") Sentry.captureMessage(`seller-reply: ${outcome.reason}`, { tags: { area: "seller-reply" } });
+  const outcome = await runSellerTurn(db, job.conversationId, {
+    triggerMessageId: job.messageId,
+    maxDelaySeconds: 5,
+  });
+  console.log(
+    "seller-reply en el momento",
+    job.conversationId,
+    JSON.stringify(outcome).slice(0, 300),
+  );
+  if (outcome.status === "failed")
+    Sentry.captureMessage(`seller-reply: ${outcome.reason}`, {
+      tags: { area: "seller-reply" },
+    });
+  if (outcome.status !== "skipped" || outcome.reason !== "superseded")
+    await extractInline(db, job.conversationId);
   return "inline";
 }
 
+/** Último mensaje de la conversación, en cualquier dirección (clave de la extracción). */
+async function latestMessageId(
+  db: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<string | null> {
+  const { data } = await db
+    .from("messages")
+    .select("id")
+    .eq("conversation_id", conversationId)
+    .order("sent_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
+async function extractInline(
+  db: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<void> {
+  try {
+    const { extractConversation } = await import("@/ai/extract/conversation");
+    const outcome = await extractConversation(db, conversationId);
+    if (outcome.status === "failed")
+      Sentry.captureMessage(`extract-conversation: ${outcome.reason}`, {
+        tags: { area: "extract" },
+      });
+  } catch (err) {
+    Sentry.captureException(err, {
+      tags: { area: "extract" },
+      extra: { conversationId },
+    });
+  }
+}
+
+/**
+ * Pide la extracción de datos de la conversación (fechas, personas, puntaje). Una por último
+ * mensaje: la clave de idempotencia es ese mensaje y la tarea no corre si llegó otro. Con
+ * Trigger.dev espera `delaySeconds` para juntar mensajes; sin Trigger.dev corre en el momento.
+ */
+export async function enqueueExtraction(
+  db: SupabaseClient<Database>,
+  conversationId: string,
+  { delaySeconds = 0 }: { delaySeconds?: number } = {},
+): Promise<"queued" | "inline" | "none"> {
+  const messageId = await latestMessageId(db, conversationId);
+  if (!messageId) return "none";
+  if (triggerAvailable()) {
+    try {
+      await tasks.trigger<typeof extractConversationTask>(
+        "extract-conversation",
+        { conversationId, messageId },
+        {
+          idempotencyKey: `extract-${messageId}`,
+          ...(delaySeconds > 0
+            ? { delay: `${Math.round(delaySeconds)}s` }
+            : {}),
+        },
+      );
+      return "queued";
+    } catch {
+      // sigue abajo
+    }
+  }
+  await extractInline(db, conversationId);
+  return "inline";
+}
+
+/** Demora de la extracción tras mensajes entrantes sin turno del vendedor (segundos). */
+function extractDebounceSeconds(): number {
+  const v = Number(process.env.EXTRACT_DEBOUNCE_SECONDS);
+  return Number.isFinite(v) && v >= 0 ? v : 60;
+}
+
 /** Último mensaje entrante de la conversación (para responder después de transcribir). */
-export async function latestInbound(db: SupabaseClient<Database>, conversationId: string): Promise<InboundJob | null> {
+export async function latestInbound(
+  db: SupabaseClient<Database>,
+  conversationId: string,
+): Promise<InboundJob | null> {
   const { data } = await db
     .from("messages")
     .select("id")
@@ -90,23 +183,43 @@ export async function afterInbound(
   db: SupabaseClient<Database>,
   r: { toTranscribe: string[]; toReply: InboundJob[] },
 ): Promise<void> {
+  // El huésped contestó (o pidió la baja): se cancelan los seguimientos de su cotización.
+  await cancelFollowupsForInbound(db, r.toReply).catch((err: unknown) => Sentry.captureException(err, { tags: { area: "quote-followups" } }));
   const waitingQueue = new Set<string>();
   for (const id of r.toTranscribe) {
-    const how = await enqueueTranscription(db, id).catch(() => "inline" as const);
+    const how = await enqueueTranscription(db, id).catch(
+      () => "inline" as const,
+    );
     if (how === "queued") waitingQueue.add(id);
   }
   const last = new Map<string, InboundJob>();
   for (const job of r.toReply) last.set(job.conversationId, job);
-  const conversationsWaiting = new Set(r.toReply.filter((j) => waitingQueue.has(j.messageId)).map((j) => j.conversationId));
+  const conversationsWaiting = new Set(
+    r.toReply
+      .filter((j) => waitingQueue.has(j.messageId))
+      .map((j) => j.conversationId),
+  );
   await Promise.all(
     [...last.values()]
       .filter((job) => !conversationsWaiting.has(job.conversationId))
       .map((job) =>
-        enqueueSellerReply(db, job).catch((err: unknown) => {
-          console.error("seller-reply falló", job, err);
-          Sentry.captureException(err, { tags: { area: "seller-reply" }, extra: job });
-          return "off" as const;
-        }),
+        enqueueSellerReply(db, job)
+          .catch((err: unknown) => {
+            console.error("seller-reply falló", job, err);
+            Sentry.captureException(err, {
+              tags: { area: "seller-reply" },
+              extra: job,
+            });
+            return "off" as const;
+          })
+          // Sin turno del vendedor, la extracción se pide igual (con demora para juntar mensajes).
+          .then(async (how) => {
+            if (how === "off")
+              await enqueueExtraction(db, job.conversationId, {
+                delaySeconds: extractDebounceSeconds(),
+              }).catch(() => "none" as const);
+            return how;
+          }),
       ),
   );
 }

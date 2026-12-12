@@ -8,6 +8,7 @@ import {
   ConciergeBell,
   Building2,
   Globe,
+  HandCoins,
   Home,
   Inbox,
   KanbanSquare,
@@ -48,6 +49,11 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Bandeja", href: "/bandeja", icon: Inbox },
       { label: "Pipeline", href: "/pipeline", icon: KanbanSquare },
+      {
+        label: "Plata en la mesa",
+        href: "/plata-en-la-mesa",
+        icon: HandCoins,
+      },
       { label: "Huéspedes", href: "/huespedes", icon: Users },
       {
         label: "Asistente",

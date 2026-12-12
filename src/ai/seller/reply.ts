@@ -18,6 +18,7 @@ import {
   type Transport,
 } from "@/ai/client";
 import {
+  SELLER_PROMPT_VERSION,
   sellerStatePrompt,
   sellerStaticPrompt,
   type PropertyFacts,
@@ -111,7 +112,7 @@ function localNow(now: Date, tz: string): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function loadFacts(
+export async function loadFacts(
   db: Db,
   property: {
     id: string;
@@ -494,7 +495,19 @@ export async function runSellerTurn(
   let final: Anthropic.Beta.BetaMessage | null = null;
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const { message, runId } = await call(messages);
+      // En la última vuelta se le pide que conteste ya, para no perder una cotización hecha.
+      const { message, runId } = await call(
+        round === MAX_TOOL_ROUNDS - 1
+          ? [
+              ...messages,
+              {
+                role: "system",
+                content:
+                  "Es tu última vuelta: respondé ahora a la persona con lo que ya tenés (cotización y link incluidos), sin usar más herramientas.",
+              },
+            ]
+          : messages,
+      );
       lastRunId = runId;
       if (message.stop_reason === "refusal") {
         ctx.effects.handoff = {
@@ -537,21 +550,28 @@ export async function runSellerTurn(
 
   // Texto final, con una sola regeneración si no pasa el filtro.
   let text = final ? textOf(final) : "";
+  // Si en el turno se generó un link de seña, la respuesta tiene que traerlo.
+  const requiredLinks = ctx.effects.paymentLinks;
   let filtered = filterReply(
     text || "Dejame confirmarlo con el equipo y te escribo en un rato.",
+    { requiredLinks: text ? requiredLinks : [] },
   );
   if (!filtered.ok && final) {
     const retry = await call([
       ...messages,
       {
+        role: "assistant",
+        content: final.content as Anthropic.Beta.BetaContentBlockParam[],
+      },
+      {
         role: "system",
-        content: `Tu respuesta no se puede mandar así (${filtered.problems.join("; ")}). Reescribila cumpliendo CÓMO ESCRIBÍS: máximo 2 mensajes de 600 caracteres, sin markdown ni frases prohibidas.`,
+        content: `Tu respuesta no se puede mandar así (${filtered.problems.join("; ")}). Reescribila cumpliendo CÓMO ESCRIBÍS: máximo 2 mensajes de 600 caracteres, sin markdown ni frases prohibidas, y si cotizaste, con la cotización y su link de pago.`,
       },
     ]).catch(() => null);
     if (retry) {
       lastRunId = retry.runId;
       text = textOf(retry.message);
-      filtered = filterReply(text);
+      filtered = filterReply(text, { requiredLinks });
     }
   }
   const replies = filtered.messages.length
@@ -590,6 +610,7 @@ export async function runSellerTurn(
       quote_ids: ctx.effects.quoteIds,
       filter_problems: filtered.ok ? [] : filtered.problems,
       mode,
+      prompt_version: SELLER_PROMPT_VERSION,
     };
     await db.from("messages").insert(
       replies.map((body, i) => ({

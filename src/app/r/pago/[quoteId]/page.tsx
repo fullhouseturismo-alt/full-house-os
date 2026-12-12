@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatMoney } from "@/lib/money";
 import { createServiceClient } from "@/lib/supabase/service";
+import { simulateDepositAction } from "./actions";
 
 export const metadata: Metadata = { title: "Seña de tu reserva", robots: { index: false } };
 
@@ -15,7 +16,7 @@ export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[q
   const db = createServiceClient();
   const { data: q } = await db
     .from("quotes")
-    .select("total_cents, deposit_cents, currency, items, valid_until, properties(name)")
+    .select("total_cents, deposit_cents, currency, items, valid_until, status, properties(name)")
     .eq("id", quoteId)
     .maybeSingle();
   if (!q) notFound();
@@ -32,6 +33,24 @@ export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[q
         <Row label="Seña" value={formatMoney(q.deposit_cents, currency)} />
         {q.valid_until && <Row label="Válida hasta" value={new Date(q.valid_until).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })} />}
       </dl>
+      {q.status === "paid" ? (
+        <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm" data-testid="deposit-paid">
+          Seña registrada (pago de prueba).
+        </p>
+      ) : q.status === "sent" ? (
+        <form action={simulateDepositAction}>
+          <input type="hidden" name="quoteId" value={quoteId} />
+          <button
+            type="submit"
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+            data-testid="simulate-deposit"
+          >
+            Simular pago de la seña
+          </button>
+        </form>
+      ) : (
+        <p className="text-sm text-muted-foreground">Esta cotización ya no está vigente.</p>
+      )}
     </main>
   );
 }

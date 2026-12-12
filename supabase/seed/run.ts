@@ -3,6 +3,7 @@
 // Es idempotente: borra la demo anterior (en cascada) y la vuelve a crear con los mismos ids.
 // Uso: npm run db:seed
 import { createServiceClient } from "../../src/lib/supabase/service";
+import { cargarSeguimientosDemo } from "./seguimientos";
 import {
   crearAzar,
   diaSemana,
@@ -2791,6 +2792,8 @@ async function main() {
   if (errKpi) throw new Error(`refresh_kpi_daily: ${errKpi.message}`);
   conteo.kpi_daily = filasKpi ?? 0;
 
+  // Día 6: seguimientos de cotizaciones y datos para "Plata en la mesa".
+  console.log("Seguimientos demo:", await cargarSeguimientosDemo(db, PROP));
   await resumen();
 }
 

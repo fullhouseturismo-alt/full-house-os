@@ -9,6 +9,16 @@ import {
 } from "@/domain/sales/bot-settings";
 
 describe("filtro de salida", () => {
+  it("si hubo link de pago en el turno, la respuesta lo tiene que traer", () => {
+    const link = "https://x.test/r/pago/1";
+    expect(filterReply("En un rato te escribe alguien.", { requiredLinks: [link] }).ok).toBe(false);
+    expect(filterReply(`Sale $100.000. Seña: ${link}`, { requiredLinks: [link] }).ok).toBe(true);
+  });
+
+  it("no deja pasar escasez inventada", () => {
+    expect(filterReply("La única opción con lugar es la Grande.").ok).toBe(false);
+  });
+
   it("saca markdown, viñetas y guiones largos", () => {
     expect(cleanText("**Total:** $100 — seña 30%\n- desayuno\n# Hola")).toBe(
       "Total: $100, seña 30%\ndesayuno\nHola",
@@ -122,5 +132,20 @@ describe("costo de Claude", () => {
         cache_creation_input_tokens: 0,
       }),
     ).toBe(2000 + 1000 + 5000);
+  });
+});
+
+describe("ajustes del día 6", () => {
+  it("el día de la semana sale del calendario", async () => {
+    const { dayLabel } = await import("@/ai/seller/tools");
+    expect(dayLabel("2027-02-21")).toBe("domingo 21/02/2027");
+    expect(dayLabel("2026-12-12")).toBe("sábado 12/12/2026");
+  });
+
+  it("frena fórmulas de atención al cliente", () => {
+    expect(filterReply("Quedo a tu disposición para lo que necesites.").ok).toBe(false);
+    expect(filterReply("Entiendo que el precio es alto.").ok).toBe(false);
+    expect(filterReply("Te entiendo, pasa seguido.").ok).toBe(false);
+    expect(filterReply("No se entiende que la cabaña es para 4.").ok).toBe(true);
   });
 });

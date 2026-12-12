@@ -18,7 +18,12 @@
     "db:types": "dotenv -e .env.local -- node scripts/supabase.mjs types",
     "db:seed": "dotenv -e .env.local -- tsx supabase/seed/run.ts",
     "trigger:dev": "dotenv -e .env.local -- trigger dev",
-    "evals": "dotenv -e .env.local -- vitest run --project evals"
+    "evals": "dotenv -e .env.local -- vitest run --project evals",
+    "evals:golden": "dotenv -e .env.local -v EVAL_SUITE=golden -- vitest run --project evals",
+    "evals:personas": "dotenv -e .env.local -v EVAL_SUITE=personas -- vitest run --project evals",
+    "evals:adversarial": "dotenv -e .env.local -v EVAL_SUITE=adversarial -- vitest run --project evals",
+    "evals:audios": "dotenv -e .env.local -v EVAL_SUITE=audios -- vitest run --project evals",
+    "evals:humo": "dotenv -e .env.local -v EVAL_SUITE=humo -- vitest run --project evals"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

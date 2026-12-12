@@ -372,6 +372,87 @@ export type Database = {
           },
         ]
       }
+      ai_corrections: {
+        Row: {
+          conversation_id: string | null
+          corrected_by: string | null
+          created_at: string
+          draft_text: string
+          final_text: string | null
+          id: string
+          kind: string
+          message_id: string | null
+          org_id: string
+          prompt_version: string | null
+          property_id: string
+          reason: string | null
+          reviewed_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id?: string | null
+          corrected_by?: string | null
+          created_at?: string
+          draft_text: string
+          final_text?: string | null
+          id?: string
+          kind?: string
+          message_id?: string | null
+          org_id: string
+          prompt_version?: string | null
+          property_id: string
+          reason?: string | null
+          reviewed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          conversation_id?: string | null
+          corrected_by?: string | null
+          created_at?: string
+          draft_text?: string
+          final_text?: string | null
+          id?: string
+          kind?: string
+          message_id?: string | null
+          org_id?: string
+          prompt_version?: string | null
+          property_id?: string
+          reason?: string | null
+          reviewed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_corrections_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_corrections_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_corrections_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_corrections_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_runs: {
         Row: {
           cache_read_tokens: number
@@ -712,6 +793,170 @@ export type Database = {
           },
           {
             foreignKeyName: "automation_rules_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bot_suggestions: {
+        Row: {
+          applied_ref: string | null
+          content: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          kind: string
+          org_id: string
+          property_id: string
+          rationale: string | null
+          source: string
+          source_ref: string | null
+          status: string
+          title: string | null
+          topic: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_ref?: string | null
+          content: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          kind: string
+          org_id: string
+          property_id: string
+          rationale?: string | null
+          source: string
+          source_ref?: string | null
+          status?: string
+          title?: string | null
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          applied_ref?: string | null
+          content?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          kind?: string
+          org_id?: string
+          property_id?: string
+          rationale?: string | null
+          source?: string
+          source_ref?: string | null
+          status?: string
+          title?: string | null
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_suggestions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_suggestions_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bot_unknown_questions: {
+        Row: {
+          answered_at: string | null
+          answered_by: string | null
+          conversation_id: string | null
+          created_at: string
+          id: string
+          knowledge_item_id: string | null
+          last_asked_at: string
+          message_id: string | null
+          org_id: string
+          property_id: string
+          question: string
+          status: string
+          times_asked: number
+          topic: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string | null
+          answered_by?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          knowledge_item_id?: string | null
+          last_asked_at?: string
+          message_id?: string | null
+          org_id: string
+          property_id: string
+          question: string
+          status?: string
+          times_asked?: number
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answered_at?: string | null
+          answered_by?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          knowledge_item_id?: string | null
+          last_asked_at?: string
+          message_id?: string | null
+          org_id?: string
+          property_id?: string
+          question?: string
+          status?: string
+          times_asked?: number
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bot_unknown_questions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_unknown_questions_knowledge_item_id_fkey"
+            columns: ["knowledge_item_id"]
+            isOneToOne: false
+            referencedRelation: "knowledge_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_unknown_questions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_unknown_questions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bot_unknown_questions_property_id_fkey"
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
@@ -1357,6 +1602,8 @@ export type Database = {
           channel: Database["public"]["Enums"]["channel"]
           created_at: string
           external_thread_id: string | null
+          extracted_at: string | null
+          extracted_message_id: string | null
           free_entry_window_expires_at: string | null
           guest_id: string | null
           id: string
@@ -1384,6 +1631,8 @@ export type Database = {
           channel: Database["public"]["Enums"]["channel"]
           created_at?: string
           external_thread_id?: string | null
+          extracted_at?: string | null
+          extracted_message_id?: string | null
           free_entry_window_expires_at?: string | null
           guest_id?: string | null
           id?: string
@@ -1410,6 +1659,8 @@ export type Database = {
           channel?: Database["public"]["Enums"]["channel"]
           created_at?: string
           external_thread_id?: string | null
+          extracted_at?: string | null
+          extracted_message_id?: string | null
           free_entry_window_expires_at?: string | null
           guest_id?: string | null
           id?: string
@@ -3557,12 +3808,14 @@ export type Database = {
           conversation_id: string | null
           created_at: string
           estimated_value_cents: number | null
+          extracted_at: string | null
           guest_id: string | null
           id: string
           is_demo: boolean
           lead_score: number | null
           lost_at: string | null
           lost_reason: string | null
+          objections: string[]
           occasion: string | null
           org_id: string
           owner_type: string
@@ -3570,6 +3823,7 @@ export type Database = {
           property_id: string
           qualified_at: string | null
           quoted_at: string | null
+          score_reasons: NonNullable<Json>
           stage: Database["public"]["Enums"]["opportunity_stage"]
           unit_type_id: string | null
           updated_at: string
@@ -3585,12 +3839,14 @@ export type Database = {
           conversation_id?: string | null
           created_at?: string
           estimated_value_cents?: number | null
+          extracted_at?: string | null
           guest_id?: string | null
           id?: string
           is_demo?: boolean
           lead_score?: number | null
           lost_at?: string | null
           lost_reason?: string | null
+          objections?: string[]
           occasion?: string | null
           org_id: string
           owner_type?: string
@@ -3598,6 +3854,7 @@ export type Database = {
           property_id: string
           qualified_at?: string | null
           quoted_at?: string | null
+          score_reasons?: NonNullable<Json>
           stage?: Database["public"]["Enums"]["opportunity_stage"]
           unit_type_id?: string | null
           updated_at?: string
@@ -3612,12 +3869,14 @@ export type Database = {
           conversation_id?: string | null
           created_at?: string
           estimated_value_cents?: number | null
+          extracted_at?: string | null
           guest_id?: string | null
           id?: string
           is_demo?: boolean
           lead_score?: number | null
           lost_at?: string | null
           lost_reason?: string | null
+          objections?: string[]
           occasion?: string | null
           org_id?: string
           owner_type?: string
@@ -3625,6 +3884,7 @@ export type Database = {
           property_id?: string
           qualified_at?: string | null
           quoted_at?: string | null
+          score_reasons?: NonNullable<Json>
           stage?: Database["public"]["Enums"]["opportunity_stage"]
           unit_type_id?: string | null
           updated_at?: string
@@ -4276,6 +4536,133 @@ export type Database = {
           },
         ]
       }
+      quote_followups: {
+        Row: {
+          body: string | null
+          cancel_reason: string | null
+          channel: Database["public"]["Enums"]["contact_channel"] | null
+          contact_log_id: string | null
+          conversation_id: string | null
+          created_at: string
+          due_at: string
+          guest_id: string | null
+          id: string
+          is_demo: boolean
+          message_id: string | null
+          opportunity_id: string | null
+          org_id: string
+          property_id: string
+          quote_id: string
+          sent_at: string | null
+          skip_reason: string | null
+          status: string
+          step: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          cancel_reason?: string | null
+          channel?: Database["public"]["Enums"]["contact_channel"] | null
+          contact_log_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          due_at: string
+          guest_id?: string | null
+          id?: string
+          is_demo?: boolean
+          message_id?: string | null
+          opportunity_id?: string | null
+          org_id: string
+          property_id: string
+          quote_id: string
+          sent_at?: string | null
+          skip_reason?: string | null
+          status?: string
+          step: string
+          updated_at?: string
+        }
+        Update: {
+          body?: string | null
+          cancel_reason?: string | null
+          channel?: Database["public"]["Enums"]["contact_channel"] | null
+          contact_log_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          due_at?: string
+          guest_id?: string | null
+          id?: string
+          is_demo?: boolean
+          message_id?: string | null
+          opportunity_id?: string | null
+          org_id?: string
+          property_id?: string
+          quote_id?: string
+          sent_at?: string | null
+          skip_reason?: string | null
+          status?: string
+          step?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quote_followups_contact_log_id_fkey"
+            columns: ["contact_log_id"]
+            isOneToOne: false
+            referencedRelation: "contact_log"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_followups_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quotes: {
         Row: {
           availability_verified: boolean
@@ -4283,12 +4670,14 @@ export type Database = {
           created_by_type: string
           currency: string
           deposit_cents: number
+          expired_at: string | null
           guest_id: string | null
           id: string
           items: NonNullable<Json>
           mp_order_id: string | null
           opportunity_id: string | null
           org_id: string
+          paid_at: string | null
           payment_link: string | null
           payment_options: NonNullable<Json>
           property_id: string
@@ -4305,12 +4694,14 @@ export type Database = {
           created_by_type?: string
           currency?: string
           deposit_cents?: number
+          expired_at?: string | null
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
           mp_order_id?: string | null
           opportunity_id?: string | null
           org_id: string
+          paid_at?: string | null
           payment_link?: string | null
           payment_options?: NonNullable<Json>
           property_id: string
@@ -4326,12 +4717,14 @@ export type Database = {
           created_by_type?: string
           currency?: string
           deposit_cents?: number
+          expired_at?: string | null
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
           mp_order_id?: string | null
           opportunity_id?: string | null
           org_id?: string
+          paid_at?: string | null
           payment_link?: string | null
           payment_options?: NonNullable<Json>
           property_id?: string
