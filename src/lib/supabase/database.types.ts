@@ -6010,6 +6010,16 @@ export type Database = {
         Returns: boolean
       }
       has_property_access: { Args: { target: string }; Returns: boolean }
+      inventory_free: {
+        Args: {
+          p_channel?: Database["public"]["Enums"]["booking_channel"]
+          p_check_in: string
+          p_check_out: string
+          p_exclude?: string
+          p_unit_type_id: string
+        }
+        Returns: number
+      }
       is_agency_member: {
         Args: { roles: Database["public"]["Enums"]["member_role"][] }
         Returns: boolean
@@ -6018,10 +6028,31 @@ export type Database = {
         Args: { p_primary: string; p_secondary: string }
         Returns: undefined
       }
+      move_reservation: {
+        Args: {
+          p_check_in: string
+          p_check_out: string
+          p_reservation_id: string
+          p_unit_id?: string
+          p_unit_type_id?: string
+        }
+        Returns: undefined
+      }
       read_secret: { Args: { p_id: string }; Returns: string }
       refresh_kpi_daily: {
         Args: { p_from: string; p_property_id: string; p_to: string }
         Returns: number
+      }
+      reserve_inventory: {
+        Args: {
+          p_check_in: string
+          p_check_out: string
+          p_property_id: string
+          p_reservation?: Json
+          p_unit_id?: string
+          p_unit_type_id: string
+        }
+        Returns: string
       }
       response_times: {
         Args: { p_from: string; p_property_id: string }
@@ -6039,6 +6070,15 @@ export type Database = {
       store_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }
         Returns: string
+      }
+      unit_is_free: {
+        Args: {
+          p_check_in: string
+          p_check_out: string
+          p_exclude?: string
+          p_unit_id: string
+        }
+        Returns: boolean
       }
       user_org_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
     }
