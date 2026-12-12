@@ -235,7 +235,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 12/12/2026: pruebas del vendedor más baratas (juez en Haiku, estimación antes de correr, tope de USD 3, suite completa solo al cierre). Corrida completa: USD 2,33, cero datos inventados. Commit COMMIT_EV.
+- 12/12/2026: pruebas del vendedor más baratas (juez en Haiku, estimación antes de correr, tope de USD 3, suite completa solo al cierre). Corrida completa: USD 2,33, cero datos inventados. Commit `4ba532b`.
 - 12/12/2026: día 6 casi cerrado. Historial de La Guarida analizado y anonimizado (docs/LA-GUARIDA-HISTORIAL.md, 40 casos golden privados), pruebas del vendedor en 4 suites con juez y reporte, extracción automática con puntaje de lead, seguimientos 24 h, 72 h y 7 días con motor de contacto provisorio, Plata en la mesa, correcciones, Lo que el bot no supo, revisión semanal e importador. Golden 36 de 40, audios pasa; falta tono y se acabó el crédito de Claude. 596 tests de unidad y RLS y 4 punta a punta nuevos en verde. Commit `2dc4e18`.
 - 11/12/2026: día 5 cerrado (con WhatsApp simulado). Vendedor IA con Claude: 12 herramientas, cotizador con disponibilidad real, link de seña simulado, instrucciones con caché, filtro de salida, modos Sombra, Copiloto y Piloto automático, pase a persona con aviso al encargado, aprobación con "1", borradores en la bandeja y pantalla Asistente. Costo medido: unos 2 centavos de dólar por respuesta. 6 de 6 evals con Claude real, 477 tests de unidad y RLS y 38 punta a punta en verde. Commit `9bbd3d6`.
 
