@@ -19,14 +19,22 @@ export type PaidResult =
 export async function markQuotePaid(
   db: Db,
   quoteId: string,
-  opts: { simulated: boolean; paidAt?: Date },
+  opts: {
+    simulated: boolean;
+    paidAt?: Date;
+    /** Estados desde los que se acepta el pago (el webhook también acepta una vencida). */
+    fromStatuses?: string[];
+    /** Pago que la respalda (payments.id) y medio, para el evento. */
+    paymentId?: string;
+    provider?: string;
+  },
 ): Promise<PaidResult> {
   const paidAt = (opts.paidAt ?? new Date()).toISOString();
   const { data: q } = await db
     .from("quotes")
     .update({ status: "paid", paid_at: paidAt })
     .eq("id", quoteId)
-    .in("status", ["sent", "accepted"])
+    .in("status", opts.fromStatuses ?? ["sent", "accepted"])
     .select(
       "id, org_id, property_id, guest_id, opportunity_id, deposit_cents, currency",
     )
@@ -62,6 +70,8 @@ export async function markQuotePaid(
       opportunity_id: q.opportunity_id ?? undefined,
       simulated: opts.simulated,
       after_followup: afterFollowup,
+      payment_id: opts.paymentId,
+      provider: opts.provider,
     },
   });
   await cancelFollowups(db, { quoteId: q.id, reason: "paid" });

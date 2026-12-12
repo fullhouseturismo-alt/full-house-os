@@ -282,11 +282,18 @@ Candado contra la doble venta (va en la primera migración del día 7):
 ```sql
 create extension if not exists btree_gist;
 alter table reservation_units
-  add constraint no_double_booking
+  add constraint reservation_units_no_overlap
   exclude using gist (unit_id with =, stay with &&) where (active);
 ```
 
-`reserve_inventory(property_id, unit_type_id, check_in, check_out, ...)` toma `pg_advisory_xact_lock` por alojamiento y tipo, verifica disponibilidad por noche (incluidas reservas sin unidad asignada) y recién ahí inserta. Es la única forma de crear o mover una reserva: la usan el panel, el vendedor, el motor de reservas, el webhook de Mercado Pago y el de Channex.
+Funciones del candado (migraciones `20261215090000_candado_doble_venta.sql` y `20261215100000_bloqueo_por_candado.sql`), todas con `pg_advisory_xact_lock` por tipo de unidad y solo para la clave secreta:
+
+- `reserve_inventory(property_id, unit_type_id, check_in, check_out, unit_id?, reservation jsonb)`: cuenta lo libre por noche (unidades activas menos reservas con y sin unidad asignada menos bloqueos) y recién ahí inserta la reserva y su unidad. Errores: `sin_lugar`, `unidad_ocupada`, `unidad_invalida`, `fechas_invalidas`, `tipo_invalido`.
+- `move_reservation(reservation_id, check_in, check_out, unit_id?, unit_type_id?)`: cambia fechas, unidad o tipo pasando por el mismo chequeo (sin contarse a sí misma).
+- `block_unit(unit_id, starts_on, ends_on, source, reason)`: bloqueo de mantenimiento, uso propio o manual con el mismo candado.
+- `inventory_free()` y `unit_is_free()`: lectura, también para la interfaz.
+
+En TypeScript se usan solo desde `src/domain/pms/inventory.ts` y `blocks.ts`, que además dejan registro en `audit_log` y encolan `channex_ari` en `outbox`.
 
 Datos fiscales del alojamiento en `properties.settings.fiscal`: CUIT, razón social, condición frente al IVA, punto de venta, ambiente. El certificado de ARCA va en Vault.
 

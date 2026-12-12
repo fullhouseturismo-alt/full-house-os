@@ -10,7 +10,7 @@ import type { extractConversationTask } from "./extract-conversation";
 import type { sellerReplyTask } from "./seller-reply";
 import type { transcribeAudioTask } from "./transcribe-audio";
 
-function triggerAvailable(): boolean {
+export function triggerAvailable(): boolean {
   const key = process.env.TRIGGER_SECRET_KEY;
   if (!key || process.env.TRANSCRIBE_INLINE === "1") return false;
   if (process.env.VERCEL === "1" && key.startsWith("tr_dev_")) return false;

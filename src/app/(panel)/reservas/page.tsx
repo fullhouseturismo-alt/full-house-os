@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BedDouble } from "lucide-react";
+import { ButtonLink } from "@/components/button-link";
+import { STATUS_BADGE } from "@/components/pms/reservation-style";
+import { ReservationFilters } from "@/components/pms/reservation-filters";
+import { isIsoDate } from "@/domain/pms/calendar";
 import { EmptyState } from "@/components/empty-state";
 import { ConfidenceBadge } from "@/components/metrics/confidence-badge";
 import { PageHeader, textParam } from "@/components/panel/page-header";
@@ -21,6 +25,15 @@ export const metadata: Metadata = { title: "Reservas" };
 
 const PAGE_SIZE = 25;
 
+const DIRECT = [
+  "direct_whatsapp",
+  "direct_web",
+  "direct_phone",
+  "direct_instagram",
+  "direct_email",
+  "walk_in",
+] as const;
+
 const TABS = [
   { key: "proximas", label: "Próximas" },
   { key: "en-curso", label: "Alojados" },
@@ -29,14 +42,6 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-const STATUS_STYLE: Record<string, string> = {
-  tentative: "border-warning/60 bg-warning/15",
-  confirmed: "border-success/50 bg-success/10",
-  checked_in: "border-primary/50 bg-primary/10",
-  checked_out: "border-border",
-  cancelled: "border-destructive/40 bg-destructive/10 text-destructive",
-  no_show: "border-destructive/40",
-};
 
 export default async function ReservasPage({
   searchParams,
@@ -48,6 +53,21 @@ export default async function ReservasPage({
     ? (tabParam as Tab)
     : "proximas";
   const page = pageFrom(sp.pagina);
+  const canal = textParam(sp.canal);
+  const desde = textParam(sp.desde);
+  const hasta = textParam(sp.hasta);
+  const filterParams = {
+    canal: canal || undefined,
+    desde: isIsoDate(desde) ? desde : undefined,
+    hasta: isIsoDate(hasta) ? hasta : undefined,
+  };
+  const hrefWith = (over: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...filterParams, ...over }))
+      if (v) p.set(k, v);
+    const q = p.toString();
+    return q ? `/reservas?${q}` : "/reservas";
+  };
 
   if (!ctx.current) {
     return (
@@ -71,7 +91,14 @@ export default async function ReservasPage({
         { count: "exact" },
       )
       .eq("property_id", current.id);
-    return q;
+    let f = q;
+    if (canal === "directos") f = f.in("channel", DIRECT);
+    else if (canal === "ota") f = f.not("channel", "in", `(${DIRECT.join(",")})`);
+    else if (canal && canal in BOOKING_CHANNEL)
+      f = f.eq("channel", canal as keyof typeof BOOKING_CHANNEL);
+    if (filterParams.desde) f = f.gte("check_in", filterParams.desde);
+    if (filterParams.hasta) f = f.lte("check_in", filterParams.hasta);
+    return f;
   };
   const filters: Record<
     Tab,
@@ -100,7 +127,27 @@ export default async function ReservasPage({
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="Reservas"
-        description="Solo lectura por ahora: pronto vas a poder crear y mover reservas desde acá y desde el calendario."
+        description="Todas las reservas del alojamiento. Tocá una para ver el detalle, moverla o cancelarla."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/reservas/importar" variant="outline" data-testid="reservations-import">
+              Importar
+            </ButtonLink>
+            <ButtonLink href="/reservas/grupo" variant="outline" data-testid="reservations-group">
+              Reserva de grupo
+            </ButtonLink>
+            <ButtonLink href="/reservas/nueva" data-testid="reservations-new">
+              Nueva reserva
+            </ButtonLink>
+          </div>
+        }
+      />
+
+      <ReservationFilters
+        tab={tab === "proximas" ? undefined : tab}
+        canal={canal}
+        desde={filterParams.desde ?? ""}
+        hasta={filterParams.hasta ?? ""}
       />
 
       <nav
@@ -110,7 +157,7 @@ export default async function ReservasPage({
         {TABS.map((t, i) => (
           <Link
             key={t.key}
-            href={t.key === "proximas" ? "/reservas" : `/reservas?ver=${t.key}`}
+            href={hrefWith({ ver: t.key === "proximas" ? undefined : t.key })}
             aria-current={t.key === tab ? "page" : undefined}
             className={cn(
               "rounded-full border border-border px-3 py-1 text-sm",
@@ -132,7 +179,7 @@ export default async function ReservasPage({
           className="mt-8"
           icon={<BedDouble />}
           title="No hay reservas acá"
-          description="Probá con otra pestaña."
+          description="Probá con otra pestaña o sacá los filtros. Para cargar una, tocá Nueva reserva."
         />
       ) : (
         <>
@@ -163,9 +210,13 @@ export default async function ReservasPage({
                       className="grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 md:table-row md:p-0"
                     >
                       <td className="col-span-2 md:px-4 md:py-3">
-                        <p className="font-medium">
+                        <Link
+                          href={`/reservas/${r.id}`}
+                          className="font-medium underline-offset-2 hover:underline"
+                          data-testid={`reservation-link-${r.id}`}
+                        >
                           {r.guests?.display_name ?? "Sin nombre"}
-                        </p>
+                        </Link>
                         <p className="text-xs text-muted-foreground">
                           {r.adults} {r.adults === 1 ? "adulto" : "adultos"}
                           {r.children > 0 &&
@@ -199,7 +250,7 @@ export default async function ReservasPage({
                       <td className="md:px-4 md:py-3">
                         <Badge
                           variant="outline"
-                          className={STATUS_STYLE[r.status]}
+                          className={STATUS_BADGE[r.status]}
                         >
                           {RESERVATION_STATUS[r.status]}
                         </Badge>
@@ -234,7 +285,7 @@ export default async function ReservasPage({
             pageSize={PAGE_SIZE}
             total={count ?? 0}
             basePath="/reservas"
-            params={{ ver: tab === "proximas" ? undefined : tab }}
+            params={{ ver: tab === "proximas" ? undefined : tab, ...filterParams }}
           />
         </>
       )}

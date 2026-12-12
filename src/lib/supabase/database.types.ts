@@ -5976,6 +5976,16 @@ export type Database = {
           verified: boolean
         }[]
       }
+      block_unit: {
+        Args: {
+          p_ends_on: string
+          p_reason?: string
+          p_source?: string
+          p_starts_on: string
+          p_unit_id: string
+        }
+        Returns: string
+      }
       can_read: { Args: { area: string; target: string }; Returns: boolean }
       can_see_property: {
         Args: { p_org: string; p_property: string }

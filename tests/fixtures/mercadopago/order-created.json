@@ -1,0 +1,20 @@
+{
+  "id": "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+  "type": "online",
+  "processing_mode": "manual",
+  "external_reference": "00000000-0000-4000-8000-000000000000",
+  "description": "Seña de la reserva en Hotel 2027-03-10 al 2027-03-12",
+  "total_amount": "45000.00",
+  "total_paid_amount": "0.00",
+  "country_code": "ARG",
+  "user_id": "1858095454",
+  "status": "created",
+  "status_detail": "created",
+  "currency": "ARS",
+  "created_date": "2026-12-12T13:10:56.845Z",
+  "last_updated_date": "2026-12-12T13:10:56.845Z",
+  "integration_data": { "application_id": "8772548647196351" },
+  "expiration_time": "PT48H",
+  "checkout_url": "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=1858095454-ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+  "items": [{ "title": "Seña Hotel 2027-03-10 al 2027-03-12", "unit_price": "45000.00", "quantity": 1 }]
+}

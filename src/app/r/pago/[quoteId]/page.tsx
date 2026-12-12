@@ -1,7 +1,10 @@
-// Página pública del link de seña mientras Mercado Pago está en modo simulado (hasta el día 7).
+// Página pública de la seña. Con Mercado Pago simulado muestra el botón de pago de prueba (corre el
+// mismo flujo que el webhook real). Con Mercado Pago real es la página de vuelta del checkout:
+// muestra el estado y, si todavía no pagó, el botón para ir a pagar.
 // El id de la cotización es un uuid imposible de adivinar; no muestra datos del huésped.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
 import { formatMoney } from "@/lib/money";
 import { createServiceClient } from "@/lib/supabase/service";
 import { simulateDepositAction } from "./actions";
@@ -10,13 +13,15 @@ export const metadata: Metadata = { title: "Seña de tu reserva", robots: { inde
 
 const UUID = /^[0-9a-f-]{36}$/;
 
-export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[quoteId]">) {
+export default async function PagoPage({ params, searchParams }: PageProps<"/r/pago/[quoteId]">) {
   const { quoteId } = await params;
+  const estado = (await searchParams).estado;
+  const simulated = isMercadoPagoMock();
   if (!UUID.test(quoteId)) notFound();
   const db = createServiceClient();
   const { data: q } = await db
     .from("quotes")
-    .select("total_cents, deposit_cents, currency, items, valid_until, status, properties(name)")
+    .select("total_cents, deposit_cents, currency, items, valid_until, status, payment_link, properties(name)")
     .eq("id", quoteId)
     .maybeSingle();
   if (!q) notFound();
@@ -24,7 +29,9 @@ export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[q
   const currency = q.currency === "USD" ? "USD" : "ARS";
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <p className="rounded-lg bg-warning/25 px-3 py-2 text-sm">Pago de prueba: Mercado Pago se conecta más adelante. No se cobra nada.</p>
+      {simulated && (
+        <p className="rounded-lg bg-warning/25 px-3 py-2 text-sm">Pago de prueba: Mercado Pago está simulado. No se cobra nada.</p>
+      )}
       <h1 className="font-heading text-2xl font-semibold">{q.properties?.name}</h1>
       <dl className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm" data-testid="quote-summary">
         <Row label="Unidad" value={String(items.unit_type ?? "")} />
@@ -35,9 +42,9 @@ export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[q
       </dl>
       {q.status === "paid" ? (
         <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm" data-testid="deposit-paid">
-          Seña registrada (pago de prueba).
+          {simulated ? "Seña registrada (pago de prueba)." : "Recibimos tu seña. Te escribimos por el mismo chat con la confirmación."}
         </p>
-      ) : q.status === "sent" ? (
+      ) : q.status === "sent" && simulated ? (
         <form action={simulateDepositAction}>
           <input type="hidden" name="quoteId" value={quoteId} />
           <button
@@ -48,6 +55,25 @@ export default async function PagoSimuladoPage({ params }: PageProps<"/r/pago/[q
             Simular pago de la seña
           </button>
         </form>
+      ) : q.status === "sent" && (estado === "aprobado" || estado === "pendiente") ? (
+        <p className="rounded-lg border border-border bg-card px-3 py-2 text-sm" data-testid="deposit-processing">
+          {estado === "aprobado"
+            ? "Mercado Pago aprobó tu pago. Lo estamos registrando: en un momento te llega la confirmación."
+            : "Tu pago quedó pendiente en Mercado Pago. Cuando se acredite te llega la confirmación."}
+        </p>
+      ) : q.status === "sent" && q.payment_link ? (
+        <>
+          {estado === "rechazado" && (
+            <p className="text-sm text-destructive">El pago no se completó. Podés probar de nuevo.</p>
+          )}
+          <a
+            href={q.payment_link}
+            className="w-full rounded-lg bg-primary px-4 py-2.5 text-center text-sm font-medium text-primary-foreground"
+            data-testid="pay-deposit"
+          >
+            Pagar la seña con Mercado Pago
+          </a>
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">Esta cotización ya no está vigente.</p>
       )}

@@ -1,0 +1,20 @@
+{
+  "id": "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+  "type": "online",
+  "external_reference": "00000000-0000-4000-8000-000000000000",
+  "total_amount": "45000.00",
+  "total_paid_amount": "0.00",
+  "status": "action_required",
+  "status_detail": "waiting_payment",
+  "currency": "ARS",
+  "transactions": {
+    "payments": [
+      {
+        "id": "PAYTST01KS5AJ6HTK2HRQ3XJ3C2JCKQ2",
+        "amount": "45000.00",
+        "status": "action_required",
+        "status_detail": "waiting_payment"
+      }
+    ]
+  }
+}

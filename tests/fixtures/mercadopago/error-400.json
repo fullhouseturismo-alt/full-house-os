@@ -1,0 +1,9 @@
+{
+  "errors": [
+    {
+      "code": "invalid_total_amount",
+      "message": "total_amount must be equal to the sum of items",
+      "details": []
+    }
+  ]
+}

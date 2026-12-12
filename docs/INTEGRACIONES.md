@@ -90,9 +90,24 @@ Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto exist
 
 - Checkout Pro con el SDK oficial `mercadopago`. La aplicación se creó con la **API de Orders** (la nueva de Mercado Pago, elegida el 6/12/2026). Leé la documentación vigente de "Checkout Pro con Orders" antes de programar. Orden con ítem "Seña <hotel> <fechas>", `external_reference` = id de cotización, URL de notificación, URLs de retorno y vencimiento igual a la validez de la cotización. Si algo que hace falta no existe en Orders, se puede usar la API de Preferences con las mismas credenciales; documentá la decisión.
 - Las credenciales de prueba de Checkout Pro empiezan con `APP_USR`: pertenecen a una cuenta de prueba vendedora creada automáticamente con la aplicación (VERIFICADO). Las credenciales de producción de la cuenta dueña de la aplicación no se usan nunca.
-- Webhook: validar el encabezado `x-signature` (HMAC SHA-256 con el secreto del webhook sobre el manifiesto con `data.id`, `x-request-id` y `ts`) y después consultar `GET /v1/payments/{id}`. Nunca confiar en el cuerpo del webhook.
+- Webhook: validar el encabezado `x-signature` (HMAC SHA-256 con el secreto del webhook sobre el manifiesto con `data.id`, `x-request-id` y `ts`) y después consultar la orden con `GET /v1/orders/{id}` (con Orders el aviso es del tópico Order, no de payments). Nunca confiar en el cuerpo del webhook.
 - Credenciales: cada hotel carga su access token (guardado en Vault). OAuth para cuentas vinculadas en la fase 2.
-- Para Claude Code: existe el servidor MCP oficial de Mercado Pago (VERIFICADO); agregarlo siguiendo la guía oficial al empezar el día 7.
+- Para Claude Code: servidor MCP oficial en `.mcp.json` (`https://mcp.mercadopago.com/mcp`, transporte HTTP, sin token en el archivo). Se autoriza con `/mcp` → mercadopago → Authenticate: abre Mercado Pago, se elige Argentina y se aceptan los permisos (OAuth). Plan B de la guía oficial: encabezado `Authorization: Bearer <access token de prueba>`, que no usamos para no dejar el token en un archivo.
+
+### Cómo quedó (día 7, verificado el 12/12/2026)
+
+- **API:** Orders de Checkout Pro, REST v1, sin SDK (fetch directo, inyectable para tests). Se usa Orders y no Preferences porque Orders tiene todo lo que hace falta: `external_reference`, vencimiento (`expiration_time`, duración ISO 8601), URLs de vuelta y link de pago (`checkout_url`).
+- **Endpoints:**
+  - `POST https://api.mercadopago.com/v1/orders` con `type: online`, `processing_mode: manual`, `total_amount` (texto con dos decimales), un ítem "Seña <hotel> <fechas>", `external_reference` = id de la cotización, `expiration_time` hasta la validez de la cotización, `config.online` con `success_url`, `failure_url`, `pending_url` (todas a `/r/pago/<cotización>?estado=...`) y `auto_return: approved`. Encabezado `X-Idempotency-Key` estable por cotización y monto: reintentar no crea otra orden.
+  - `GET https://api.mercadopago.com/v1/orders/{id}` para saber si se pagó. Pagada = orden `processed` con un pago `processed`/`accredited`. El id de ese pago (`PAY...`) es la clave única en `payments.provider_payment_id`.
+- **URL de notificación:** en Orders NO se manda por orden; se configura una sola vez en el panel: Tus integraciones → la aplicación → Webhooks → Configurar notificaciones → pestaña **Modo de prueba** → URL `https://full-house-os.vercel.app/api/webhooks/mercadopago` → evento **Order (Mercado Pago)** → Guardar. Ahí se ve la **firma secreta**, que va en `MP_WEBHOOK_SECRET` (Vercel y `.env.local`). Producción: lo mismo en la pestaña de producción con su propia firma.
+- **Webhook:** `POST /api/webhooks/mercadopago`. Valida `x-signature` (HMAC SHA-256 en hex sobre `id:<data.id en minúsculas>;request-id:<x-request-id>;ts:<ts>;`, comparación en tiempo constante). Sin secreto: en mock y test acepta con advertencia en el log; en live rechaza con 401 y avisa a Sentry. Guarda en `webhook_events` (id = id de la notificación), responde 200 y encola `process-mercadopago-event` en Trigger.dev (sin Trigger.dev, procesa en el momento). `reprocess-webhooks` retoma los que quedaron sin procesar.
+- **Nunca se confía en el cuerpo:** el `data.id` solo sirve para buscar la cotización por `quotes.mp_order_id`; la orden se consulta con el token de ESE alojamiento y su `external_reference` tiene que ser esa cotización. Si no coincide, se ignora.
+- **Modos (`MP_MODE`):** `mock` (o vacío) link propio `/r/pago/<cotización>` con botón de pago de prueba que corre el mismo flujo; `test` órdenes reales de prueba con `MP_ACCESS_TOKEN_TEST` (o el token del alojamiento si lo cargó); `live` solo con el token del alojamiento en Vault (`integrations` con `provider = mercadopago` y `secret_id`). Una integración con `external_ids.mode = "mock"` fuerza simulado para ese alojamiento.
+- **Moneda:** las órdenes de una cuenta argentina cobran en pesos. Una seña en dólares no genera link: el vendedor ofrece transferencia.
+- **Límites y errores:** reintento con espera exponencial ante 429 y 5xx (respeta `Retry-After`), sin reintentar 4xx. Los errores no llevan el token.
+- **Variables:** `MP_MODE`, `MP_ACCESS_TOKEN_TEST`, `MP_WEBHOOK_SECRET`, `APP_URL` (base de los links de vuelta y del link del huésped).
+- **Prueba real hecha (12/12/2026):** se creó y consultó una orden de prueba con el token de prueba (`ORDTST...`, estado `created`, `checkout_url` de mercadopago.com.ar). No se pagó.
 
 ## Pxsol
 
@@ -158,7 +173,7 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 | Meta Graph API | v25.0 (`META_GRAPH_VERSION`) | 11/12/2026 | WhatsApp Cloud API: mensajes, marca de leído con indicador de escritura, media, plantillas |
 | Google Ads API | | | |
 | TikTok Business API | | | |
-| Mercado Pago SDK | | | |
+| Mercado Pago (API de Orders, Checkout Pro) | REST v1 (`/v1/orders`), sin SDK | 12/12/2026 | Webhook tópico Order con `x-signature`; consulta `GET /v1/orders/{id}`; MCP oficial `https://mcp.mercadopago.com/mcp` |
 | Pxsol API | | | |
 | Channex API | | | |
 | Afip SDK | | | |

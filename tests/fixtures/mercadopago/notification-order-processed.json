@@ -1,0 +1,19 @@
+{
+  "action": "order.processed",
+  "api_version": "v1",
+  "application_id": "8772548647196351",
+  "data": {
+    "external_reference": "00000000-0000-4000-8000-000000000000",
+    "id": "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+    "status": "processed",
+    "status_detail": "accredited",
+    "total_paid_amount": "45000.00",
+    "type": "online",
+    "version": 2
+  },
+  "date_created": "2026-12-12T13:20:11.000Z",
+  "id": "123456789",
+  "live_mode": false,
+  "type": "order",
+  "user_id": "1858095454"
+}

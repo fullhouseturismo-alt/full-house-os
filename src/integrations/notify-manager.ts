@@ -12,9 +12,10 @@ type Db = SupabaseClient<Database>;
 export type ManagerNotice = {
   orgId: string;
   propertyId: string;
-  conversationId: string;
+  /** Puede faltar si el aviso no viene de una conversación (seña por la web, transferencia). */
+  conversationId: string | null;
   guestId: string | null;
-  kind: "draft" | "handoff";
+  kind: "draft" | "handoff" | "deposit" | "overbooking";
   managerPhone: string | null | undefined;
   /** Texto corto: quién, qué pidió y qué hacer. */
   text: string;
@@ -56,7 +57,7 @@ export async function notifyManager(
     propertyId: notice.propertyId,
     guestId: notice.guestId,
     name: "manager_notified",
-    dedupKey: `manager:${notice.kind}:${notice.conversationId}:${Date.now()}`,
+    dedupKey: `manager:${notice.kind}:${notice.conversationId ?? notice.propertyId}:${Date.now()}`,
     source: "system",
     properties: {
       conversation_id: notice.conversationId,

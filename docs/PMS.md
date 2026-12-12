@@ -48,8 +48,13 @@ Opcional por hotel: **colchón por canal** en fechas pico (retener la última un
 
 ## Tarifas y restricciones
 
-- Editor por rango de fechas y días de la semana, con copia de temporada a temporada.
-- Precio base por tipo y plan; ajustes por canal; ocupación extra (persona adicional, menores por edad).
+- Precio por tipo de unidad, plan y fecha (`rates`): precio base para dos adultos, adicional por adulto (desde el tercero) y adicional por chico.
+- Restricciones por tipo, fecha y, si hace falta, plan y canal (`restrictions`): cerrado, cerrado a la llegada (CTA), cerrado a la salida (CTD), estadía mínima y máxima, anticipación mínima y máxima. Sin plan vale para todos los planes; sin canal vale para todos los canales. Si un mismo día tiene varias filas que aplican, gana la más restrictiva (cerrados se suman, la mínima toma la mayor y la máxima la menor).
+- Ajustes por canal (`channel_adjustments`, % sobre la tarifa) y diferencia por medio de pago (`payment_price_rules`).
+- **Editor por rango** (`applyRateRange` en `src/domain/pms/rates.ts`): tipos de unidad, plan, desde y hasta (incluidos), días de la semana (0 domingo a 6 sábado; vacío = todos). Escribe una fila por fecha con upsert por la clave única y **solo toca los campos que se mandan**; mandar `null` en mínima, máxima o anticipación las borra. Adicionales sin precio solo se aceptan si todas las fechas ya tienen precio. Rango máximo de dos años. Las tarifas no van por canal; las restricciones sí.
+- **Copia de temporada** (`copySeason`): copia tarifas y restricciones de un rango corriendo todas las fechas la misma cantidad de días, con ajuste opcional en % para precio y adicionales (redondeado a pesos enteros, mitades para arriba). Para mantener los días de la semana el destino tiene que estar a un múltiplo de 7 días (`sameWeekdayNextYear` propone el mismo día de la semana un año después). Pisa lo que haya en el destino con la misma clave y no borra lo demás. El ajuste puede ser para arriba o para abajo: es el tarifario del propio hotel.
+- Toda escritura encola la actualización de disponibilidad, tarifas y restricciones hacia los canales (`enqueueAriPush`).
+- Pantalla en `/tarifas` con las acciones de `src/app/(panel)/tarifas/actions.ts` (solo dueño, encargado o administrador de Full House).
 - Las sugerencias de tarifa del módulo de revenue solo proponen subir cuando la demanda lo permite. Para mover demanda floja se usan las cinco palancas (paquete, nombre o temática, escasez real, bonus, reductores de riesgo), nunca la baja de precio.
 
 ## Calendario
@@ -58,7 +63,33 @@ Vista tipo rack: unidades en filas, días en columnas, reservas como barras con 
 
 ## Cotizador
 
-Una sola función para todos (vendedor IA, panel, motor de reservas): suma noches con su tarifa, aplica restricciones, capacidad, menores, extras, diferencia por medio de pago si el hotel la usa, seña según plan y validez. Devuelve el desglose y si la disponibilidad está verificada.
+Una sola función para todos: `quoteStay` (pura, `src/domain/booking/quote.ts`). La usan el vendedor IA (`createQuote`, que además guarda en `quotes`), el panel y el motor de reservas (`previewQuote`, que no guarda). Las dos leen los datos con `loadStayData`.
+
+Qué aplica, en este orden:
+
+1. **Capacidad:** adultos hasta el máximo de adultos, chicos hasta el máximo de chicos y el total hasta la ocupación máxima. Los bebés (menores de 3 años) cuentan para la capacidad como cualquier chico.
+2. **Restricciones** del plan y, si se cotiza para un canal, también las de ese canal: noche cerrada en cualquier noche de la estadía, CTA el día de llegada, CTD el día de salida, estadía mínima y máxima según el día de llegada (como `min_stay_arrival` de Channex), anticipación mínima y máxima contando desde hoy en la hora del alojamiento.
+3. **Tarifa** cargada en todas las noches del plan. Si no se pide plan, se usa el primer plan activo (por fecha de creación) que se pueda vender.
+4. **Lugar:** la menor cantidad libre entre las noches tiene que ser 1 o más. Si se cotiza para un canal, la disponibilidad considera los bloqueos de cupo de ese canal.
+5. **Precio por noche:** base + adultos desde el tercero x adicional por adulto + chicos que pagan x adicional por chico. Pagan los chicos de 3 años o más; si no se saben todas las edades, pagan todos.
+6. **Ajuste por canal**, solo si el canal es una OTA (booking, airbnb, expedia, despegar, google, agoda, hostelworld): % sobre cada noche, redondeado al centavo en cada noche.
+7. **Seña** según el plan sobre el total: redondeada a pesos (o dólares) enteros, mitades para arriba, nunca mayor que el total.
+8. **Medio de pago:** una opción por regla de `payment_price_rules` con su total (% sobre el total, redondeado al centavo) y su seña.
+9. **Validez:** 48 h por defecto, nunca después de las 23:59:59 del día de llegada.
+
+Devuelve el desglose por noche (base, adicionales, ajuste de canal y total de la noche), subtotal, total, seña, opciones por medio de pago, validez y si la disponibilidad está verificada. Plata siempre en centavos enteros; los porcentajes se pasan a centésimos enteros y la cuenta se hace con BigInt, sin float.
+
+## Seña y confirmación
+
+Un solo camino para toda seña: `settleDeposit` en `src/domain/pms/deposit.ts`. Lo usan el webhook de Mercado Pago, la página de pago de prueba (`/r/pago/<cotización>` con Mercado Pago simulado) y el botón "Confirmar transferencia" de la bandeja.
+
+1. **Pago registrado primero.** Fila en `payments` con el id del pago del proveedor como clave única (Mercado Pago: `PAY...`; transferencia: `transfer-<cotización>`; prueba: `mock-<cotización>`). Si ya estaba y se procesó, no hace nada: un aviso repetido no duplica reserva, cuenta, eventos ni mensajes.
+2. **Cotización paga** (`paid` y `paid_at`, aunque haya vencido mientras se pagaba), seguimientos cancelados y evento `deposit_paid` (VERIFICADO con pago real o transferencia confirmada; HIPÓTESIS en el pago de prueba).
+3. **Segundo chequeo con el candado.** Si la cotización ya tenía una reserva tentativa, se confirma; si no, `createReservation` con estado `confirmed`, el tipo de unidad, fechas, personas y plan de la cotización, total, monto cobrado y canal según la conversación (WhatsApp → `direct_whatsapp`, Instagram → `direct_instagram`, chat web o sin conversación → `direct_web`). Encola `push-ari`.
+4. **Con lugar:** pago y cuenta (folio) ligados a la reserva, línea de pago en la cuenta, oportunidad a `confirmed`, evento `reservation_confirmed`, conversión de compra a `outbox` (`meta_capi_messaging` si vino por WhatsApp o Instagram, `meta_capi_web` si no; nunca en pagos de prueba), mensaje al huésped por su conversación con el link de su estadía `/g/<guest_token>` y aviso al encargado.
+5. **Sin lugar** (`sin_lugar` o `unidad_ocupada`): NO se confirma. El pago queda registrado en una cuenta suelta, se crea una tarea `overbooking` con prioridad urgente, una fila en `overbooking_alerts`, el evento `overbooking_alert`, alerta URGENTE al encargado y un mensaje cuidado al huésped ("recibimos tu seña, alguien del equipo te escribe enseguida"). Sin conversión hacia Meta.
+
+Transferencias: el vendedor da alias y titular (`bank_transfer_info`) y pide el comprobante. Una persona con rol dueño, encargado o recepción ve el botón "Confirmar transferencia" en la bandeja (oportunidad con cotización enviada sin pagar), carga el monto (por defecto la seña), marca que vio la plata en la cuenta y confirma.
 
 ## Channel manager (Channex)
 

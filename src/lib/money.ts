@@ -64,3 +64,12 @@ export function parseMoneyToCents(input: string): bigint | null {
   const cents = BigInt(intPart) * 100n + BigInt(decPart.padEnd(2, "0"));
   return negative ? -cents : cents;
 }
+
+/** Centavos como texto para un campo editable, sin símbolo: "150.000" o "150.000,50". */
+export function centsToInput(cents: number): string {
+  const hasCents = cents % 100 !== 0;
+  return new Intl.NumberFormat("es-AR", {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}

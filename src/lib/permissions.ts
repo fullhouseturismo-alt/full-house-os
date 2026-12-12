@@ -21,3 +21,28 @@ export function canManage(ctx: PanelContext, orgId: string): boolean {
     ctx.roles.some((r) => r.orgId === orgId && MANAGE_ROLES.has(r.role))
   );
 }
+
+const INVENTORY_ROLES = new Set([
+  "owner",
+  "manager",
+  "reception",
+  "maintenance",
+]);
+
+/** Puede bloquear unidades (mantenimiento, uso propio) desde el calendario. */
+export function canBlockUnits(ctx: PanelContext, orgId: string): boolean {
+  return (
+    ctx.isAgencyAdmin ||
+    ctx.roles.some((r) => r.orgId === orgId && INVENTORY_ROLES.has(r.role))
+  );
+}
+
+const PAYMENT_ROLES = new Set(["owner", "manager", "reception"]);
+
+/** Puede confirmar cobros que valida una persona (transferencias). */
+export function canConfirmPayments(ctx: PanelContext, orgId: string): boolean {
+  return (
+    ctx.isAgencyAdmin ||
+    ctx.roles.some((r) => r.orgId === orgId && PAYMENT_ROLES.has(r.role))
+  );
+}

@@ -112,6 +112,8 @@ const REASON_TEXT: Record<string, string> = {
   capacity: "no entran esa cantidad de personas",
   min_nights: "estadía mínima",
   max_nights: "supera el máximo de noches",
+  min_advance: "hay que reservar con más anticipación",
+  max_advance: "todavía no se toman reservas para esas fechas",
   closed: "cerrado esas fechas",
   closed_to_arrival: "no se puede llegar ese día",
   closed_to_departure: "no se puede salir ese día",
@@ -354,7 +356,7 @@ const handlers: Record<string, Handler> = {
       s.check_in,
       s.check_out,
     );
-    const options = evaluateStay(data, stayRequest(s));
+    const options = evaluateStay(data, stayRequest(s), { today: ctx.today });
     if (options.some((o) => o.ok && !o.verified))
       ctx.effects.needsConfirmation = true;
     const free = options.filter((o) => o.ok).map((o) => o.name);
@@ -421,6 +423,7 @@ const handlers: Record<string, Handler> = {
       guestId: ctx.guestId,
       opportunityId: ctx.opportunityId,
       createdByType: "ai",
+      today: ctx.today,
     });
     if (!q.ok)
       return {

@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 6 terminado. Pruebas del vendedor: cero datos inventados en las 4 suites; tono aprobado por Matías (umbral 3,0). Los 10 casos que fallaban en la corrida completa se corrigieron (instrucciones 2026-12-12.7) y pasan 9; el que queda es el link de pago con localhost, que solo pasa en la compu. La suite completa con la versión .7 corre al cierre del próximo día que toque el vendedor.
+- **Día en curso:** 7 terminado. Candado contra la doble venta en la base (20 pedidos simultáneos: pasa uno), tarifas y restricciones por rango, calendario con arrastre, reservas a mano y de grupo, cotizador completo, seña con Mercado Pago (API de Orders, modo test probado creando una orden real), transferencias e importador de reservas. Falta la prueba de punta a punta con plata de prueba: necesita que Matías configure el webhook en Mercado Pago y cree la cuenta compradora (ver Para probar · Día 7).
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 7: PMS 1)
+- **Próximo comando:** `/siguiente` (día 8: Channex)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 12/12/2026
@@ -18,7 +18,7 @@
 - [x] Día 4: bandeja unificada, pipeline, WhatsApp Cloud API, chat web (falta conectar el número real cuando exista la app de Meta)
 - [x] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
 - [x] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
-- [ ] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
+- [x] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
 - [ ] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
 - [ ] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
 - [ ] Día 10: motor de reservas web
@@ -80,7 +80,6 @@ Arranque del día 1: miércoles 9/12/2026, un día de trabajo por día hábil. D
 
 ## Pendientes de Matías antes de ciertos días
 
-- Antes del día 7: crear la cuenta de prueba compradora de Mercado Pago.
 - Antes del día 8: tener la cuenta de staging de Channex.
 - Opcional antes del día 9: cuenta de Afip SDK. Sin ella, la facturación de ARCA se construye en modo simulado y se conecta cuando un hotel la pida (el certificado lo genera el contador de ese hotel).
 
@@ -100,6 +99,26 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 7
+
+Todo en el alojamiento de demostración (Complejo Sierras Demo). El tarifario de La Guarida se carga cuando la dueña dé el OK.
+
+1. **Calendario:** menú Calendario. Revisá en la compu y en el celular que se lean los nombres y que las barras no se pisen.
+2. **Reserva a mano:** Reservas → Nueva reserva → Cargar nuevo → nombre y teléfono → fechas → tipo y "Cabaña 1" → fijate que aparezca el precio de la tarifa → Crear reserva. Tiene que abrir el detalle con "Reserva creada".
+3. **Moverla:** Ver en el calendario → arrastrá la barra a otra cabaña del mismo tipo. En el celular: tocá la barra → elegí la unidad → Mover reserva. Arriba tiene que decir "Listo, la reserva quedó movida."
+4. **Doble venta imposible:** cargá otra reserva en la cabaña original en las mismas fechas y arrastrá la primera encima. Tiene que volver a su lugar y decir "Esa unidad ya tiene una reserva o un bloqueo en esas fechas."
+5. **Bloqueo:** Calendario → Bloquear unidad → una cabaña libre, 2 días, motivo. Aparece rayada; tocala → Sacar bloqueo.
+6. **Cancelar:** detalle de una reserva → Cancelar: muestra la política del plan y pide motivo. Después mirá el Historial.
+7. **Tarifas:** menú Tarifas → poné precio y mínima de 2 noches solo viernes y sábado de un mes → Aplicar al rango → revisá la grilla.
+8. **Importador:** Reservas → Importar → subí un Excel o CSV con huésped, llegada, salida, cabaña, canal, total y seña. Revisá que reconozca las columnas y que los errores se entiendan.
+9. **Seña real de prueba con Mercado Pago** (una sola vez, 10 minutos):
+   - En Claude Code escribí `/mcp`, elegí `mercadopago` → Authenticate → Argentina → Autorizar.
+   - mercadopago.com.ar/developers → Tus integraciones → Full House OS → Webhooks → Configurar notificaciones → pestaña **Modo de prueba** → URL `https://full-house-os.vercel.app/api/webhooks/mercadopago` → marcá el evento **Order (Mercado Pago)** → Guardar. En esa pantalla revelá la **firma secreta** y pegala en `MP_WEBHOOK_SECRET` de `.env.local` y de Vercel.
+   - En Vercel (Settings → Environment Variables) cargá `MP_MODE=test` y `MP_ACCESS_TOKEN_TEST` (el mismo de `.env.local`) y volvé a publicar.
+   - Tus integraciones → Full House OS → Cuentas de prueba → Crear cuenta de prueba → Argentina → Comprador.
+   - Pedile precio al bot en el chat web publicado, abrí el link de seña en una ventana de incógnito y pagá con la cuenta compradora. Al rato tiene que llegar al chat "quedó confirmada" con un link y la reserva tiene que aparecer en el calendario como Confirmada.
+10. **Transferencia:** en Bandeja, en una conversación con cotización enviada sin pagar → Confirmar transferencia → monto → confirmar. La reserva queda confirmada.
 
 ### Día 6
 
@@ -192,6 +211,13 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Estadía mínima en fines de semana largos:** hoy la mínima se mira solo en el día de llegada. Así, alguien que llega el jueves por 2 noches puede quedarse con el viernes de un finde largo aunque ese viernes pida 3 noches. La otra opción es exigir la mínima de cualquier noche de la estadía, como hace Channex. Te sugiero la segunda para fines de semana largos.
+- **Bebés en la capacidad:** hoy un menor de 3 años no paga pero ocupa lugar de chico. Si algún hotel no los cuenta (por ejemplo, con cuna), lo agregamos como opción por tipo de cabaña.
+- **Recargo de las OTA:** se aplica a toda la noche, incluidos los adicionales por persona. Booking, Airbnb y demás llevan recargo; agencias y "otro" no.
+- **Importador:** hoy rechaza estadías que ya terminaron, porque está pensado para cargar lo que el hotel ya vendió a futuro. ¿Querés cargar también el historial pasado?
+- **Planes de tarifa:** los dueños y encargados no pueden crear planes nuevos desde el panel (la pantalla dice "Pedíselo a Full House"). ¿Lo dejamos así?
+- **Secreto del webhook de Mercado Pago:** hoy es uno solo para toda la aplicación de Full House. Si cada hotel usa su propia aplicación de Mercado Pago, hay que guardar uno por hotel.
+
 - **Seguimientos de 72 h y 7 días:** hoy una cotización vale 48 h, y al vencer se cancelan los seguimientos pendientes, así que solo sale el de 24 h. Dos caminos: (a) cotizaciones válidas 7 días; (b) que los de 72 h y 7 días sigan después del vencimiento, sin link y ofreciendo cotizar de nuevo. Mi sugerencia: (b), porque no compromete precio por una semana.
 - **Textos de las plantillas de seguimiento** (van a Meta como marketing cuando exista la app). 24 h: "Hola {{1}}, ¿pudiste ver la cotización de {{2}} del {{3}} al {{4}}? Te dejo el link de la seña por si querés asegurarla: {{5}}. Cualquier duda, respondé este mensaje." 72 h: "Hola {{1}}, te escribo por la estadía del {{2}} al {{3}} en {{4}}. Si te sirve, la seña se paga acá: {{5}}. Y si preferís otra fecha, respondé y te busco la más cercana." 7 días: "Hola {{1}}, último mensaje sobre tu consulta del {{2}} al {{3}} en {{4}}. Si más adelante querés retomarlo, respondé este mensaje y lo armamos de nuevo." ¿Los aprobás tal cual?
 - **PDF del importador:** acepta hasta 3,5 MB (límite de Vercel). Para PDFs más grandes hay que subirlos primero al almacenamiento; avisame si los tarifarios pesan más.
@@ -234,6 +260,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 12/12/2026: día 7. Candado (reserve_inventory, move_reservation, block_unit), cotizador completo, tarifas por rango, calendario, reservas, importador, seña con Mercado Pago (Orders) y transferencias. 688 tests, 4 de concurrencia y 10 punta a punta del PMS. Commit COMMIT_D7.
 - 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit `01e9e19`.
 - 12/12/2026: pruebas del vendedor más baratas (juez en Haiku, estimación antes de correr, tope de USD 3, suite completa solo al cierre). Corrida completa: USD 2,33, cero datos inventados. Commit `4ba532b`.
 - 12/12/2026: día 6 casi cerrado. Historial de La Guarida analizado y anonimizado (docs/LA-GUARIDA-HISTORIAL.md, 40 casos golden privados), pruebas del vendedor en 4 suites con juez y reporte, extracción automática con puntaje de lead, seguimientos 24 h, 72 h y 7 días con motor de contacto provisorio, Plata en la mesa, correcciones, Lo que el bot no supo, revisión semanal e importador. Golden 36 de 40, audios pasa; falta tono y se acabó el crédito de Claude. 596 tests de unidad y RLS y 4 punta a punta nuevos en verde. Commit `2dc4e18`.

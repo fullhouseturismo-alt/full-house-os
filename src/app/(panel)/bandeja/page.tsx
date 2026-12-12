@@ -26,7 +26,7 @@ import {
   SENDER,
 } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
-import { canSell } from "@/lib/permissions";
+import { canConfirmPayments, canSell } from "@/lib/permissions";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,7 @@ import {
   setConversationModeAction,
   takeControlAction,
 } from "./actions";
+import { ConfirmTransfer } from "./confirm-transfer";
 import { DraftActions } from "./draft-actions";
 import { Composer } from "./composer";
 import { InboxRealtime } from "./realtime";
@@ -214,6 +215,18 @@ export default async function BandejaPage({
     detail?.opportunities.sort((a, b) =>
       b.created_at.localeCompare(a.created_at),
     )[0] ?? null;
+  // Cotización enviada sin pagar: habilita "Confirmar transferencia".
+  const { data: openQuote } = opp
+    ? await supabase
+        .from("quotes")
+        .select("id, deposit_cents, currency")
+        .eq("opportunity_id", opp.id)
+        .eq("status", "sent")
+        .is("paid_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
   const firstOut =
     messages.find((m) => m.direction === "out" && !m.draft_status)?.sent_at ??
     null;
@@ -723,6 +736,19 @@ export default async function BandejaPage({
                   >
                     Ver en el pipeline
                   </Link>
+                  {openQuote && canConfirmPayments(ctx, detail.org_id) && (
+                    <ConfirmTransfer
+                      quoteId={openQuote.id}
+                      defaultAmount={formatMoney(
+                        openQuote.deposit_cents,
+                        openQuote.currency === "USD" ? "USD" : "ARS",
+                      ).replace(/[^\d.,]/g, "")}
+                      depositLabel={formatMoney(
+                        openQuote.deposit_cents,
+                        openQuote.currency === "USD" ? "USD" : "ARS",
+                      )}
+                    />
+                  )}
                 </div>
               )}
             </aside>

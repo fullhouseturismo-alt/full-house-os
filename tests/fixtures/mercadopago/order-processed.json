@@ -1,0 +1,26 @@
+{
+  "id": "ORDTST01KS5AJ6HTK2HRQ3XJ3C2JCKP9",
+  "type": "online",
+  "processing_mode": "manual",
+  "external_reference": "00000000-0000-4000-8000-000000000000",
+  "total_amount": "45000.00",
+  "total_paid_amount": "45000.00",
+  "status": "processed",
+  "status_detail": "accredited",
+  "currency": "ARS",
+  "country_code": "ARG",
+  "last_updated_date": "2026-12-12T13:20:10.000Z",
+  "transactions": {
+    "payments": [
+      {
+        "id": "PAYTST01KS5AJ6HTK2HRQ3XJ3C2JCKQ1",
+        "amount": "45000.00",
+        "paid_amount": "45000.00",
+        "payment_method": { "id": "account_money", "installments": 1, "type": "account_money" },
+        "reference": { "id": "118000000001" },
+        "status": "processed",
+        "status_detail": "accredited"
+      }
+    ]
+  }
+}

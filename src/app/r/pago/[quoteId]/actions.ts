@@ -1,16 +1,37 @@
 "use server";
-// Pago de prueba de la seña (solo con Mercado Pago simulado): marca la cotización como pagada,
-// anota deposit_paid y cancela los seguimientos. El día 7 lo reemplaza el webhook real.
+// Pago de prueba de la seña (solo con Mercado Pago simulado). Corre el MISMO flujo de seña que el
+// webhook real (pago, candado, reserva, avisos), con el evento como HIPÓTESIS y sin conversiones.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { markQuotePaid } from "@/domain/sales/quotes";
-import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
+import { settleDeposit } from "@/domain/pms/deposit";
+import { depositNotices } from "@/integrations/deposit-notices";
+import { appUrl, isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export async function simulateDepositAction(formData: FormData): Promise<void> {
   if (!isMercadoPagoMock()) return;
   const parsed = z.uuid().safeParse(formData.get("quoteId"));
   if (!parsed.success) return;
-  await markQuotePaid(createServiceClient(), parsed.data, { simulated: true });
-  revalidatePath(`/r/pago/${parsed.data}`);
+  const db = createServiceClient();
+  const { data: q } = await db
+    .from("quotes")
+    .select("id, deposit_cents, currency, status")
+    .eq("id", parsed.data)
+    .maybeSingle();
+  if (!q || q.status !== "sent") return;
+  await settleDeposit(
+    db,
+    {
+      quoteId: q.id,
+      provider: "mercadopago",
+      providerPaymentId: `mock-${q.id}`,
+      amountCents: Number(q.deposit_cents),
+      currency: q.currency === "USD" ? "USD" : "ARS",
+      methodDetail: "pago de prueba",
+      simulated: true,
+      appBaseUrl: appUrl(),
+    },
+    depositNotices(db),
+  );
+  revalidatePath(`/r/pago/${q.id}`);
 }
