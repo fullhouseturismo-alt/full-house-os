@@ -141,12 +141,15 @@ export function buildAvailabilityValues(input: {
   buffers: BufferRow[];
   from: string;
   to: string;
+  /** Solo estas celdas (tipo y noche). Sin filtro: todas. */
+  include?: (unitTypeId: string, date: string) => boolean;
 }): AvailabilityValue[] {
   const buffer = bufferByNight(input.buffers, input.from, input.to);
   const perType = new Map<string, [string, number][]>();
   for (const a of input.availability) {
     if (a.night < input.from || a.night > input.to) continue;
     if (!input.roomTypeByUnitType.has(a.unit_type_id)) continue;
+    if (input.include && !input.include(a.unit_type_id, a.night)) continue;
     const n = Math.max(
       0,
       a.available - (buffer.get(`${a.unit_type_id}|${a.night}`) ?? 0),
@@ -230,6 +233,8 @@ export function buildRestrictionValues(input: {
   restrictions: RestrictionRow[];
   from: string;
   to: string;
+  /** Solo estas celdas (plan de Channex y fecha). Sin filtro: todas. */
+  include?: (target: RatePlanTarget, date: string) => boolean;
 }): RestrictionValue[] {
   const rateBy = new Map<string, RateRow>();
   for (const r of input.rates)
@@ -245,7 +250,9 @@ export function buildRestrictionValues(input: {
   const values: RestrictionValue[] = [];
   const days = datesBetween(input.from, input.to);
   for (const t of input.targets) {
-    const list: [string, DayValues][] = days.map((d) => {
+    const own = input.include ? days.filter((d) => input.include!(t, d)) : days;
+    if (own.length === 0) continue;
+    const list: [string, DayValues][] = own.map((d) => {
       const rows = (resBy.get(`${t.unitTypeId}|${d}`) ?? []).filter(
         (r) => r.rate_plan_id === null || r.rate_plan_id === t.ratePlanId,
       );
@@ -269,22 +276,134 @@ export function buildRestrictionValues(input: {
   return values;
 }
 
-/** Une varios pedidos de la cola: unión de tipos (null = todos) y el rango que cubre a todos. */
-export function mergeAriRequests(
-  reqs: { unit_type_ids: string[] | null; from: string; to: string }[],
+export type AriScope = "availability" | "rates" | "all";
+
+/**
+ * Un pedido de la cola: qué cambió (disponibilidad, tarifas o todo), en qué tipos y planes (null =
+ * todos) y en qué fechas (rango incluido, o una lista suelta dentro del rango).
+ */
+export type AriSegment = {
+  scope: AriScope;
+  unitTypeIds: string[] | null;
+  ratePlanIds: string[] | null;
+  from: string;
+  to: string;
+  dates: string[] | null;
+};
+
+const SCOPES: readonly string[] = ["availability", "rates", "all"];
+const listOrNull = (v: unknown): string[] | null =>
+  Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string")
+    ? (v as string[])
+    : null;
+
+/** Pedido guardado en el outbox a segmento. Los viejos, sin scope, valen como "all". */
+export function segmentFromPayload(p: {
+  unit_type_ids?: unknown;
+  rate_plan_ids?: unknown;
+  dates?: unknown;
+  scope?: unknown;
+  from: string;
+  to: string;
+}): AriSegment {
+  return {
+    scope:
+      typeof p.scope === "string" && SCOPES.includes(p.scope)
+        ? (p.scope as AriScope)
+        : "all",
+    unitTypeIds: listOrNull(p.unit_type_ids),
+    ratePlanIds: listOrNull(p.rate_plan_ids),
+    from: p.from,
+    to: p.to,
+    dates: listOrNull(p.dates),
+  };
+}
+
+function covers(seg: AriSegment, unitTypeId: string, date: string) {
+  if (date < seg.from || date > seg.to) return false;
+  if (seg.dates && !seg.dates.includes(date)) return false;
+  return !seg.unitTypeIds || seg.unitTypeIds.includes(unitTypeId);
+}
+
+/** Celdas de disponibilidad (tipo y noche) que pidió algún segmento. */
+export function availabilityCells(segments: AriSegment[]) {
+  const own = segments.filter((s) => s.scope !== "rates");
+  return (unitTypeId: string, date: string) =>
+    own.some((s) => covers(s, unitTypeId, date));
+}
+
+/** Celdas de tarifas y restricciones (plan de Channex y fecha) que pidió algún segmento. */
+export function rateCells(segments: AriSegment[]) {
+  const own = segments.filter((s) => s.scope !== "availability");
+  return (t: RatePlanTarget, date: string) =>
+    own.some(
+      (s) =>
+        covers(s, t.unitTypeId, date) &&
+        (!s.ratePlanIds || s.ratePlanIds.includes(t.ratePlanId)),
+    );
+}
+
+/** Rango y tipos que cubren todos los segmentos (para leer la base una sola vez). */
+export function segmentsSpan(
+  segments: AriSegment[],
 ): { unitTypeIds: string[] | null; from: string; to: string } | null {
-  if (reqs.length === 0) return null;
+  if (segments.length === 0) return null;
   let all = false;
   const types = new Set<string>();
-  let from = reqs[0].from;
-  let to = reqs[0].to;
-  for (const r of reqs) {
-    if (!r.unit_type_ids || r.unit_type_ids.length === 0) all = true;
-    else r.unit_type_ids.forEach((t) => types.add(t));
-    if (r.from < from) from = r.from;
-    if (r.to > to) to = r.to;
+  let from = segments[0].from;
+  let to = segments[0].to;
+  for (const s of segments) {
+    if (!s.unitTypeIds) all = true;
+    else s.unitTypeIds.forEach((t) => types.add(t));
+    if (s.from < from) from = s.from;
+    if (s.to > to) to = s.to;
   }
   return { unitTypeIds: all ? null : [...types].sort(), from, to };
+}
+
+/**
+ * Lo que se manda por un grupo de segmentos: valores de disponibilidad solo para los segmentos de
+ * disponibilidad y de tarifas solo para los de tarifas, cada uno con sus celdas. Una lista vacía
+ * = ese pedido no se hace (un cambio de tarifa no toca /availability).
+ */
+export function buildAriCalls(input: {
+  externalPropertyId: string;
+  segments: AriSegment[];
+  roomTypeByUnitType: Map<string, string>;
+  targets: RatePlanTarget[];
+  availability: AvailabilityRow[];
+  buffers: BufferRow[];
+  rates: RateRow[];
+  restrictions: RestrictionRow[];
+  from: string;
+  to: string;
+}): { availability: AvailabilityValue[]; restrictions: RestrictionValue[] } {
+  const wantsAvailability = input.segments.some((s) => s.scope !== "rates");
+  const wantsRates = input.segments.some((s) => s.scope !== "availability");
+  return {
+    availability: wantsAvailability
+      ? buildAvailabilityValues({
+          externalPropertyId: input.externalPropertyId,
+          roomTypeByUnitType: input.roomTypeByUnitType,
+          availability: input.availability,
+          buffers: input.buffers,
+          from: input.from,
+          to: input.to,
+          include: availabilityCells(input.segments),
+        })
+      : [],
+    restrictions: wantsRates
+      ? buildRestrictionValues({
+          externalPropertyId: input.externalPropertyId,
+          targets: input.targets,
+          rates: input.rates,
+          restrictions: input.restrictions,
+          from: input.from,
+          to: input.to,
+          include: rateCells(input.segments),
+        })
+      : [],
+  };
 }
 
 /** Parte una lista en tandas de a `size` (para no mandar cuerpos gigantes). */

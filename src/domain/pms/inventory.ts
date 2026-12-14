@@ -3,6 +3,7 @@
 // dejan registro en audit_log y encolan la actualización de disponibilidad hacia los canales.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import { addDays } from "@/domain/booking/stay";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -107,9 +108,31 @@ async function audit(
   });
 }
 
+/** Hash corto de un texto (FNV-1a), para claves de deduplicación. */
+function textHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+/** Qué cambió: disponibilidad, tarifas y restricciones, o todo. Channex los recibe por separado. */
+export type AriScope = "availability" | "rates" | "all";
+
+export type AriPushOptions = {
+  /** Por omisión "all" (manda disponibilidad y tarifas). */
+  scope?: AriScope;
+  /** Solo estos planes (tarifas). Ausente o vacío: todos los planes de esos tipos. */
+  ratePlanIds?: string[];
+  /** Solo estas fechas dentro de from..to (por ejemplo, un rango filtrado por día de la semana). */
+  dates?: string[];
+};
+
 /**
- * Pide a los canales que actualicen disponibilidad de esas fechas. Lo despacha el channel manager
- * (día 8); la clave agrupa cambios del mismo tipo y rango para no mandar de más.
+ * Pide a los canales que actualicen disponibilidad, tarifas o ambas en esas fechas. Lo despacha el
+ * channel manager; la clave agrupa pedidos iguales de pocos segundos para no mandar de más.
  */
 export async function enqueueAriPush(
   db: Db,
@@ -118,8 +141,12 @@ export async function enqueueAriPush(
   unitTypeIds: string[],
   from: string,
   to: string,
+  opts: AriPushOptions = {},
 ) {
   const types = [...new Set(unitTypeIds)].sort();
+  const scope = opts.scope ?? "all";
+  const plans = [...new Set(opts.ratePlanIds ?? [])].sort();
+  const dates = opts.dates?.length ? [...new Set(opts.dates)].sort() : null;
   await db.from("outbox").upsert(
     {
       org_id: orgId,
@@ -129,8 +156,11 @@ export async function enqueueAriPush(
         unit_type_ids: types,
         from,
         to,
+        scope,
+        ...(plans.length ? { rate_plan_ids: plans } : {}),
+        ...(dates ? { dates } : {}),
       } as NonNullable<Json>,
-      dedup_key: `ari:${propertyId}:${types.join(",")}:${from}:${to}:${Math.floor(Date.now() / 5000)}`,
+      dedup_key: `ari:${propertyId}:${scope}:${types.join(",")}:${plans.join(",")}:${from}:${to}:${dates ? textHash(dates.join(",")) : ""}:${Math.floor(Date.now() / 5000)}`,
     },
     { onConflict: "dedup_key", ignoreDuplicates: true },
   );
@@ -193,7 +223,8 @@ export async function createReservation(
       r.propertyId,
       [r.unitTypeId],
       r.checkIn,
-      r.checkOut,
+      addDays(r.checkOut, -1), // la salida no es una noche ocupada
+      { scope: "availability" },
     );
   }
   return { ok: true, value: { reservationId: data } };
@@ -256,7 +287,8 @@ export async function moveReservation(
     before.property_id,
     [before.unit_type_id, after?.unit_type_id ?? before.unit_type_id],
     from,
-    to,
+    addDays(to, -1),
+    { scope: "availability" },
   );
   return { ok: true, value: null };
 }
@@ -296,7 +328,8 @@ async function setStatus(
     r.property_id,
     [r.unit_type_id],
     r.check_in,
-    r.check_out,
+    addDays(r.check_out, -1),
+    { scope: "availability" },
   );
   return { ok: true, value: null };
 }

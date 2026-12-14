@@ -136,6 +136,18 @@ export function restrictionPatch(input: RateRangeInput) {
 }
 
 /** Filas de tarifas a escribir (una por tipo y fecha). */
+/** Si el cambio de restricciones tiene equivalente en Channex (general y de estadía o cierre). */
+export function affectsChannex(input: RateRangeInput): boolean {
+  if (input.channel) return false;
+  return [
+    input.minNights,
+    input.maxNights,
+    input.closed,
+    input.closedToArrival,
+    input.closedToDeparture,
+  ].some((v) => v !== undefined);
+}
+
 export function buildRateRows(
   scope: Scope,
   input: RateRangeInput,
@@ -380,14 +392,24 @@ export async function applyRateRange(
   );
   if (restrErr) return { ok: false, error: "desconocido", detail: restrErr };
 
-  await enqueueAriPush(
-    opts.ariDb ?? db,
-    scope.value.orgId,
-    input.propertyId,
-    input.unitTypeIds,
-    dates[0]!,
-    dates[dates.length - 1]!,
-  );
+  // A Channex solo viaja lo que tiene equivalente: precios y restricciones generales de estadía y
+  // cierre. Restricciones por canal o de anticipación no cambian nada allá: no se encola.
+  if (rateRows.length > 0 || (restrictionRows.length > 0 && affectsChannex(input)))
+    await enqueueAriPush(
+      opts.ariDb ?? db,
+      scope.value.orgId,
+      input.propertyId,
+      input.unitTypeIds,
+      dates[0]!,
+      dates[dates.length - 1]!,
+      {
+        scope: "rates",
+        // Restricción sin plan = vale para todos los planes de esos tipos.
+        ratePlanIds: input.ratePlanId ? [input.ratePlanId] : undefined,
+        // Con días de la semana elegidos, solo esas fechas.
+        dates: dates.length < nightsBetween(dates[0]!, dates[dates.length - 1]!) + 1 ? dates : undefined,
+      },
+    );
   return {
     ok: true,
     value: {
@@ -550,6 +572,9 @@ export async function copySeason(
       touched,
       input.targetFrom,
       addDays(input.to, offset),
+      // Copia de temporada: todos los planes de esos tipos (las restricciones copiadas pueden valer
+      // para todos los planes).
+      { scope: "rates" },
     );
   return {
     ok: true,

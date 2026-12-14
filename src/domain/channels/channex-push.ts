@@ -1,7 +1,9 @@
 // Envío de disponibilidad, tarifas y restricciones (ARI) a Channex. Dos entradas:
 // - dispatchAriOutbox: toma los pedidos `channex_ari` pendientes del outbox (los encola el
-//   candado, los bloqueos y las tarifas), los agrupa por alojamiento (unión de tipos y rango) y
-//   manda un solo envío por alojamiento. Respeta el límite de Channex (10 pedidos por minuto por
+//   candado, los bloqueos y las tarifas), los agrupa por alojamiento sin mezclarlos (cada pedido
+//   es un segmento: disponibilidad o tarifas, tipos, planes y fechas) y manda solo las celdas que
+//   cambiaron: un pedido a /availability si hay cambios de disponibilidad y uno a /restrictions si
+//   hay de tarifas. Espera unos segundos sin cambios para juntar los del editor en un solo pedido. Respeta el límite de Channex (10 pedidos por minuto por
 //   propiedad en cada endpoint) mirando ari_sync_log; si no hay lugar, deja el pedido para la
 //   próxima vuelta. Reintenta con espera exponencial; sin conexión activa lo marca como omitido.
 // - pushAri: un envío para un alojamiento (también lo usa la sincronización completa nocturna).
@@ -12,10 +14,11 @@ import { track } from "@/domain/events/track";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import {
   addDays,
-  buildAvailabilityValues,
-  buildRestrictionValues,
+  buildAriCalls,
   chunk,
-  mergeAriRequests,
+  segmentFromPayload,
+  segmentsSpan,
+  type AriSegment,
   type RatePlanTarget,
 } from "./channex-ari";
 import { UUID_RE, type ChannexPort } from "./channex-port";
@@ -145,11 +148,11 @@ function errorText(err: unknown): string {
 
 export type PushRequest = {
   propertyId: string;
-  /** null = todos los tipos mapeados. */
-  unitTypeIds: string[] | null;
-  from: string;
-  /** Incluido. */
-  to: string;
+  /**
+   * Lo que cambió. Se manda solo eso: un pedido a /availability si algún segmento es de
+   * disponibilidad y uno a /restrictions si alguno es de tarifas, cada uno solo con sus celdas.
+   */
+  segments: AriSegment[];
   kind: PushKind;
   now?: Date;
 };
@@ -173,24 +176,37 @@ export async function pushAri(
     now,
   );
   const maxTo = addDays(today, Math.max(FULL_SYNC_DAYS, 730) - 1);
-  const from = req.from < today ? today : req.from;
-  const to = req.to > maxTo ? maxTo : req.to;
-  if (to < from) return { status: "skipped", reason: "rango en el pasado" };
+  // Channex no acepta fechas pasadas ni muy lejanas: se recorta cada segmento.
+  const segments = req.segments
+    .map((seg) => ({
+      ...seg,
+      from: seg.from < today ? today : seg.from,
+      to: seg.to > maxTo ? maxTo : seg.to,
+    }))
+    .filter((seg) => seg.from <= seg.to);
+  const span = segmentsSpan(segments);
+  if (!span) return { status: "skipped", reason: "rango en el pasado" };
+  const { from, to } = span;
 
   const maps = await loadMappings(db, conn.id);
   const typeFilter = (id: string) =>
-    !req.unitTypeIds || req.unitTypeIds.includes(id);
+    !span.unitTypeIds || span.unitTypeIds.includes(id);
   const roomTypeByUnitType = new Map(
     [...maps.roomTypeByUnitType].filter(([id]) => typeFilter(id)),
   );
   const targets = maps.targets.filter((t) => typeFilter(t.unitTypeId));
-  if (roomTypeByUnitType.size === 0 && targets.length === 0)
+  const wantsAvailability =
+    roomTypeByUnitType.size > 0 &&
+    segments.some((seg) => seg.scope !== "rates");
+  const wantsRates =
+    targets.length > 0 && segments.some((seg) => seg.scope !== "availability");
+  if (!wantsAvailability && !wantsRates)
     return { status: "skipped", reason: "sin tipos mapeados" };
 
   const calls = await recentCalls(db, req.propertyId, now);
   if (
-    calls.availability >= ARI_CALLS_PER_MINUTE ||
-    calls.restrictions >= ARI_CALLS_PER_MINUTE
+    (wantsAvailability && calls.availability >= ARI_CALLS_PER_MINUTE) ||
+    (wantsRates && calls.restrictions >= ARI_CALLS_PER_MINUTE)
   )
     return { status: "deferred", reason: "límite de Channex por minuto" };
 
@@ -200,67 +216,79 @@ export async function pushAri(
       ...targets.map((t) => t.unitTypeId),
     ]),
   ];
+  const none = Promise.resolve({ data: [], error: null });
   const [avail, buffers, rates, restrictions] = await Promise.all([
-    db.rpc("availability", {
-      p_property_id: req.propertyId,
-      p_check_in: from,
-      p_check_out: addDays(to, 1),
-    }),
-    db
+    !wantsAvailability ? none : fetchAllPages((a, b) =>
+      db
+        .rpc("availability", {
+          p_property_id: req.propertyId,
+          p_check_in: from,
+          p_check_out: addDays(to, 1),
+        })
+        .range(a, b),
+    ),
+    !wantsAvailability ? none : db
       .from("inventory_blocks")
       .select("unit_type_id, starts_on, ends_on, channel")
       .eq("property_id", req.propertyId)
       .eq("source", "channel_buffer")
       .lte("starts_on", to)
       .gt("ends_on", from),
-    db
-      .from("rates")
-      .select(
-        "unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents",
-      )
-      .eq("property_id", req.propertyId)
-      .in("unit_type_id", types)
-      .gte("date", from)
-      .lte("date", to)
-      .limit(50_000),
-    db
-      .from("restrictions")
-      .select(
-        "unit_type_id, rate_plan_id, channel, date, min_nights, max_nights, closed, closed_to_arrival, closed_to_departure",
-      )
-      .eq("property_id", req.propertyId)
-      .in("unit_type_id", types)
-      .is("channel", null)
-      .gte("date", from)
-      .lte("date", to)
-      .limit(50_000),
+    !wantsRates ? none : fetchAllPages((a, b) =>
+      db
+        .from("rates")
+        .select(
+          "unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents",
+        )
+        .eq("property_id", req.propertyId)
+        .in("unit_type_id", types)
+        .gte("date", from)
+        .lte("date", to)
+        .order("date")
+        .order("unit_type_id")
+        .order("rate_plan_id")
+        .range(a, b),
+    ),
+    !wantsRates ? none : fetchAllPages((a, b) =>
+      db
+        .from("restrictions")
+        .select(
+          "unit_type_id, rate_plan_id, channel, date, min_nights, max_nights, closed, closed_to_arrival, closed_to_departure",
+        )
+        .eq("property_id", req.propertyId)
+        .in("unit_type_id", types)
+        .is("channel", null)
+        .gte("date", from)
+        .lte("date", to)
+        .order("date")
+        .order("unit_type_id")
+        .order("rate_plan_id")
+        .range(a, b),
+    ),
   ]);
   if (avail.error) throw avail.error;
 
-  const availabilityValues = buildAvailabilityValues({
-    externalPropertyId: conn.external_property_id,
-    roomTypeByUnitType,
-    availability: (avail.data ?? []).map((a) => ({
-      unit_type_id: a.unit_type_id,
-      night: a.night,
-      available: a.available,
-    })),
-    buffers: buffers.data ?? [],
-    from,
-    to,
-  });
-  const restrictionValues = buildRestrictionValues({
-    externalPropertyId: conn.external_property_id,
-    targets,
-    rates: (rates.data ?? []).map((r) => ({
-      ...r,
-      price_cents: Number(r.price_cents),
-      extra_adult_cents: Number(r.extra_adult_cents),
-    })),
-    restrictions: restrictions.data ?? [],
-    from,
-    to,
-  });
+  const { availability: availabilityValues, restrictions: restrictionValues } =
+    buildAriCalls({
+      externalPropertyId: conn.external_property_id,
+      segments,
+      roomTypeByUnitType,
+      targets,
+      availability: (avail.data ?? []).map((a) => ({
+        unit_type_id: a.unit_type_id,
+        night: a.night,
+        available: a.available,
+      })),
+      buffers: buffers.data ?? [],
+      rates: (rates.data ?? []).map((r) => ({
+        ...r,
+        price_cents: Number(r.price_cents),
+        extra_adult_cents: Number(r.extra_adult_cents),
+      })),
+      restrictions: restrictions.data ?? [],
+      from,
+      to,
+    });
 
   const started = Date.now();
   const taskIds: string[] = [];
@@ -352,6 +380,20 @@ export async function pushAri(
   return outcome;
 }
 
+/** Supabase devuelve como máximo 1000 filas por pedido: esto trae todas las páginas. */
+const PAGE_SIZE = 1000;
+export async function fetchAllPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const all: T[] = [];
+  for (let start = 0; ; start += PAGE_SIZE) {
+    const { data, error } = await page(start, start + PAGE_SIZE - 1);
+    if (error) return { data: all, error };
+    all.push(...(data ?? []));
+    if (!data || data.length < PAGE_SIZE) return { data: all, error: null };
+  }
+}
+
 /** Sincronización completa: todos los tipos, de hoy a FULL_SYNC_DAYS días. */
 export async function fullSync(
   db: Db,
@@ -370,9 +412,16 @@ export async function fullSync(
   );
   return pushAri(db, port, {
     propertyId,
-    unitTypeIds: null,
-    from: today,
-    to: addDays(today, FULL_SYNC_DAYS - 1),
+    segments: [
+      {
+        scope: "all",
+        unitTypeIds: null,
+        ratePlanIds: null,
+        from: today,
+        to: addDays(today, FULL_SYNC_DAYS - 1),
+        dates: null,
+      },
+    ],
     kind: "push_full",
     now,
   });
@@ -381,9 +430,21 @@ export async function fullSync(
 type AriPayload = {
   property_id: string;
   unit_type_ids?: string[] | null;
+  rate_plan_ids?: string[] | null;
+  dates?: string[] | null;
+  scope?: string;
   from: string;
   to: string;
 };
+
+/**
+ * Espera desde el último cambio de un alojamiento antes de mandarlo: varios cambios seguidos del
+ * editor salen juntos en un solo pedido (Channex lo pide en la certificación). Con cambios que no
+ * paran, igual se manda cuando el más viejo tiene ARI_MAX_WAIT_SECONDS.
+ */
+export const ARI_QUIET_SECONDS = Number(process.env.CHANNEX_ARI_QUIET_SECONDS ?? 10);
+/** Tope de espera para juntar cambios: pasado este tiempo desde el primero, se manda igual. */
+export const ARI_MAX_WAIT_SECONDS = Number(process.env.CHANNEX_ARI_MAX_WAIT_SECONDS ?? 60);
 
 export type DispatchSummary = {
   rows: number;
@@ -391,6 +452,8 @@ export type DispatchSummary = {
   sent: number;
   skipped: number;
   deferred: number;
+  /** Alojamientos con cambios muy recientes: esperan a que se junten. */
+  waiting: number;
   failed: number;
 };
 
@@ -403,12 +466,18 @@ export async function dispatchAriOutbox(
   db: Db,
   port: ChannexPort,
   /** orgId: solo la cola de esa organización (tests y acciones de un hotel). */
-  opts: { now?: Date; limit?: number; orgId?: string } = {},
+  opts: {
+    now?: Date;
+    limit?: number;
+    orgId?: string;
+    /** Segundos sin cambios antes de mandar (por omisión ARI_QUIET_SECONDS). */
+    quietSeconds?: number;
+  } = {},
 ): Promise<DispatchSummary> {
   const now = opts.now ?? new Date();
   let query = db
     .from("outbox")
-    .select("id, payload, attempts")
+    .select("id, payload, attempts, created_at")
     .eq("kind", "channex_ari")
     .in("status", ["pending", "failed"])
     // Margen por la diferencia de reloj entre la base (que pone next_attempt_at) y este servidor.
@@ -421,11 +490,12 @@ export async function dispatchAriOutbox(
     sent: 0,
     skipped: 0,
     deferred: 0,
+    waiting: 0,
     failed: 0,
   };
   const byProperty = new Map<
     string,
-    { id: string; attempts: number; p: AriPayload }[]
+    { id: string; attempts: number; createdAt: string; p: AriPayload }[]
   >();
   for (const r of rows ?? []) {
     const p = r.payload as unknown as AriPayload;
@@ -440,24 +510,32 @@ export async function dispatchAriOutbox(
       continue;
     }
     const list = byProperty.get(p.property_id) ?? [];
-    list.push({ id: r.id, attempts: r.attempts, p });
+    list.push({ id: r.id, attempts: r.attempts, createdAt: r.created_at, p });
     byProperty.set(p.property_id, list);
   }
   summary.properties = byProperty.size;
 
   for (const [propertyId, list] of byProperty) {
-    const merged = mergeAriRequests(
-      list.map((x) => ({
-        unit_type_ids: x.p.unit_type_ids ?? null,
-        from: x.p.from,
-        to: x.p.to,
-      })),
-    )!;
+    const quiet = (opts.quietSeconds ?? ARI_QUIET_SECONDS) * 1000;
+    const times = list.map((x) => new Date(x.createdAt).getTime());
+    const newest = Math.max(...times);
+    const oldest = Math.min(...times);
+    // Solo los pedidos nuevos (los reintentos ya esperaron su turno).
+    const fresh = list.some((x) => x.attempts === 0);
+    if (
+      quiet > 0 &&
+      fresh &&
+      now.getTime() - newest < quiet &&
+      now.getTime() - oldest < ARI_MAX_WAIT_SECONDS * 1000
+    ) {
+      summary.waiting++;
+      continue;
+    }
     const ids = list.map((x) => x.id);
     let outcome: PushOutcome;
     try {
       outcome = await pushAri(db, port, {
-        ...merged,
+        segments: list.map((x) => segmentFromPayload(x.p)),
         propertyId,
         kind: "push_delta",
         now,

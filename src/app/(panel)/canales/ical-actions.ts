@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { icalExportUrl } from "@/domain/channels/ical-view";
 import { syncIcalFeeds } from "@/domain/channels/ical-sync";
+import { addDays } from "@/domain/booking/stay";
 import { enqueueAriPush } from "@/domain/pms/inventory";
 import { icalFetcher, validIcalUrl } from "@/integrations/ical";
 import { appUrl } from "@/integrations/mercadopago";
@@ -175,7 +176,17 @@ export async function deleteIcalFeed(
   }
   const service = createServiceClient();
   for (const [type, r] of ranges)
-    await enqueueAriPush(service, feed.org_id, prop.id, [type], r.from, r.to);
+    await enqueueAriPush(
+      service,
+      feed.org_id,
+      prop.id,
+      [type],
+      r.from,
+      addDays(r.to, -1),
+      {
+        scope: "availability",
+      },
+    );
 
   // Sin calendarios de importación, la conexión iCal ya no tiene nada que leer: se da de baja para
   // que la pantalla no siga mostrando el error del calendario que se borró.

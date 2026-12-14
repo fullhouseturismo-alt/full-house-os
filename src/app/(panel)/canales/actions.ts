@@ -72,7 +72,12 @@ const PropertyInput = z.object({ propertyId: z.uuid() });
 
 export type ConnectResult = {
   provision: ProvisionSummary;
-  webhook: "creado" | "ya estaba" | "no hace falta (simulado)" | "sin secreto";
+  webhook:
+    | "creado"
+    | "ya estaba"
+    | "no hace falta (simulado)"
+    | "sin secreto"
+    | "sin dirección pública";
   push: PushOutcome["status"];
 };
 
@@ -98,12 +103,16 @@ export async function connectChannexAction(input: {
     let webhook: ConnectResult["webhook"] = "no hace falta (simulado)";
     if (mode !== "mock") {
       const secret = process.env.CHANNEX_WEBHOOK_SECRET || null;
+      const base = appUrl();
       if (!secret && mode === "live") webhook = "sin secreto";
+      // Channex no puede avisar a una dirección local: las reservas entran igual por la lectura de
+      // respaldo cada 2 minutos.
+      else if (!/^https:\/\//.test(base)) webhook = "sin dirección pública";
       else {
         const w = await ensureBookingWebhook(
           client,
           provision.externalPropertyId,
-          `${appUrl()}/api/webhooks/channex`,
+          `${base}/api/webhooks/channex`,
           secret,
         );
         webhook = w.created ? "creado" : "ya estaba";
@@ -295,7 +304,11 @@ export async function setSourceOfTruthAction(
         ok: false,
         message: "Primero conectá el alojamiento con Channex.",
       };
-    const { data: p } = await db.from("properties").select("is_demo").eq("id", parsed.data.propertyId).single();
+    const { data: p } = await db
+      .from("properties")
+      .select("is_demo")
+      .eq("id", parsed.data.propertyId)
+      .single();
     if (channexMode() === "mock" && !p?.is_demo)
       return {
         ok: false,

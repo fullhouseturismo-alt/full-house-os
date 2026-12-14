@@ -9,7 +9,8 @@ import {
   bufferByNight,
   combineRestrictions,
   compress,
-  mergeAriRequests,
+  segmentFromPayload,
+  segmentsSpan,
   occupancyRates,
   type RatePlanTarget,
 } from "@/domain/channels/channex-ari";
@@ -557,22 +558,15 @@ describe("ARI (certificación de Channex)", () => {
     expect(values[0]).toMatchObject({ availability: 0 });
   });
 
-  it("13: junta pedidos de la cola (unión de tipos y rango)", () => {
-    expect(
-      mergeAriRequests([
-        { unit_type_ids: ["b"], from: "2027-01-05", to: "2027-01-07" },
-        { unit_type_ids: ["a", "b"], from: "2027-01-01", to: "2027-01-03" },
-      ]),
-    ).toEqual({
-      unitTypeIds: ["a", "b"],
-      from: "2027-01-01",
-      to: "2027-01-07",
-    });
-    expect(
-      mergeAriRequests([
-        { unit_type_ids: [], from: "2027-01-01", to: "2027-01-01" },
-      ])?.unitTypeIds,
-    ).toBeNull();
+  it("13: los pedidos de la cola no se mezclan; los viejos sin scope valen como todo", () => {
+    const segs = [
+      segmentFromPayload({ unit_type_ids: ["b"], from: "2027-01-05", to: "2027-01-07", scope: "rates", rate_plan_ids: ["p"] }),
+      segmentFromPayload({ unit_type_ids: ["a", "b"], from: "2027-01-01", to: "2027-01-03" }),
+    ];
+    expect(segs[0]).toEqual({ scope: "rates", unitTypeIds: ["b"], ratePlanIds: ["p"], from: "2027-01-05", to: "2027-01-07", dates: null });
+    expect(segs[1].scope).toBe("all");
+    expect(segmentsSpan(segs)).toEqual({ unitTypeIds: ["a", "b"], from: "2027-01-01", to: "2027-01-07" });
+    expect(segmentsSpan([segmentFromPayload({ unit_type_ids: [], from: "2027-01-01", to: "2027-01-01" })])?.unitTypeIds).toBeNull();
     expect(
       compress(
         [

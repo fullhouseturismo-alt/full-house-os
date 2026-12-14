@@ -77,6 +77,25 @@ async function upsertMapping(
   }
 }
 
+/**
+ * Tipo de propiedad para Channex (define cómo cobra: los tipos de hotel pagan por propiedad, los de
+ * alquiler temporario por unidad). Complejos de cabañas van como lodge, que factura como hotel.
+ */
+export function channexPropertyType(
+  type: Database["public"]["Enums"]["property_type"] | null,
+): string {
+  switch (type) {
+    case "apart_hotel":
+      return "apart_hotel";
+    case "hostel":
+      return "hostel";
+    case "cabins":
+      return "lodge";
+    default:
+      return "hotel";
+  }
+}
+
 export async function provisionChannexProperty(
   db: Db,
   port: ChannexPort,
@@ -84,7 +103,7 @@ export async function provisionChannexProperty(
 ): Promise<ProvisionSummary> {
   const { data: prop, error } = await db
     .from("properties")
-    .select("id, org_id, name, currency, timezone, country, city")
+    .select("id, org_id, name, currency, timezone, country, city, type")
     .eq("id", propertyId)
     .single();
   if (error || !prop) throw new Error("No encontré el alojamiento");
@@ -135,7 +154,7 @@ export async function provisionChannexProperty(
         title,
         currency: prop.currency,
         timezone: prop.timezone,
-        propertyType: "hotel",
+        propertyType: channexPropertyType(prop.type),
         country: prop.country,
         city: prop.city,
       })

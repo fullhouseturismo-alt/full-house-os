@@ -5,6 +5,7 @@
 // nada: crea la alerta de overbooking (tarea urgente, alerta, evento y aviso al encargado).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { track } from "@/domain/events/track";
+import { addDays } from "@/domain/booking/stay";
 import { enqueueAriPush } from "@/domain/pms/inventory";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -83,7 +84,9 @@ export function changedRanges(
   diff: BlockDiff,
 ): Map<string, { from: string; to: string }> {
   const out = new Map<string, { from: string; to: string }>();
-  const add = (type: string, from: string, to: string) => {
+  // El fin de un bloqueo es el día de salida: a los canales va hasta la última noche bloqueada.
+  const add = (type: string, from: string, endsOn: string) => {
+    const to = addDays(endsOn, -1);
     const cur = out.get(type);
     out.set(type, {
       from: cur && cur.from < from ? cur.from : from,
@@ -384,6 +387,7 @@ export async function applyExternalBlocks(
       [type],
       r.from,
       r.to,
+      { scope: "availability" },
     );
 
   return {

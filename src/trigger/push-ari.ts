@@ -7,8 +7,11 @@
 import * as Sentry from "@sentry/nextjs";
 import { logger, queue, schedules, wait } from "@trigger.dev/sdk";
 import { dispatchAriOutbox, fullSync } from "@/domain/channels/channex-push";
-import { channexApi } from "@/integrations/channex";
+import { channexApi, channexMode } from "@/integrations/channex";
 import { createServiceClient } from "@/lib/supabase/service";
+
+// Al cargar las tareas se ve con qué Channex trabajan (solo el modo, nunca la clave).
+console.log(`[channex] modo: ${channexMode()}`);
 
 const ariQueue = queue({ name: "channex-ari", concurrencyLimit: 1 });
 

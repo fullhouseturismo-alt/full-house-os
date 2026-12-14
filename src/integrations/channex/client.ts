@@ -447,4 +447,35 @@ export class ChannexClient {
     ).data;
     return { id: parsed.id, revisionId: parsed.attributes.revision_id ?? null };
   }
+
+  /**
+   * Booking CRS (solo pruebas en staging): cambia o cancela una reserva creada con
+   * createCrsBooking. status "modified" para cambiarla y "cancelled" para cancelarla.
+   */
+  async updateCrsBooking(id: string, booking: Record<string, unknown>): Promise<{
+    status: string;
+    revisionId: string | null;
+  }> {
+    const raw = await this.call(`/bookings/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify({ booking }),
+    });
+    const parsed = this.parse(
+      SingleSchema(
+        z.object({
+          id: z.string(),
+          attributes: z.looseObject({
+            status: z.string().nullish(),
+            revision_id: z.string().nullish(),
+          }),
+        }),
+      ),
+      raw,
+      "cambio de reserva de prueba",
+    ).data;
+    return {
+      status: parsed.attributes.status ?? "",
+      revisionId: parsed.attributes.revision_id ?? null,
+    };
+  }
 }

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { inventoryError, enqueueAriPush, type Actor } from "./inventory";
 import { isIsoDate } from "./calendar";
+import { addDays } from "@/domain/booking/stay";
 
 import { BLOCK_SOURCES, type BlockSource } from "./block-kinds";
 
@@ -127,7 +128,9 @@ export async function createUnitBlock(
     unit.property_id,
     [unit.unit_type_id],
     b.startsOn,
-    b.endsOn,
+    // El fin del bloqueo es el día de salida: la última noche bloqueada es la anterior.
+    addDays(b.endsOn, -1),
+    { scope: "availability" },
   );
   return { ok: true, value: { blockId: row.id } };
 }
@@ -166,7 +169,8 @@ export async function removeUnitBlock(
     block.property_id,
     [block.unit_type_id],
     block.starts_on,
-    block.ends_on,
+    addDays(block.ends_on, -1),
+    { scope: "availability" },
   );
   return { ok: true, value: null };
 }

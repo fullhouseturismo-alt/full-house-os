@@ -4,7 +4,19 @@
     {
       "name": "app",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "app-channex",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set CHANNEX_MODE=test&& set CHANNEX_ARI_QUIET_SECONDS=45&& npm run dev"
+      ],
       "port": 3000
     }
   ]

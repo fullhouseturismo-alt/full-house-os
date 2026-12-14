@@ -32,9 +32,7 @@ const today = todayIn("America/Argentina/Buenos_Aires");
 const to = addDays(today, 29);
 const push = await pushAri(db, client, {
   propertyId: PROPERTY,
-  unitTypeIds: null,
-  from: today,
-  to,
+  segments: [{ scope: "all", unitTypeIds: null, ratePlanIds: null, from: today, to, dates: null }],
   kind: "push_delta",
 });
 console.log("Envío de 30 días:", JSON.stringify(push).slice(0, 600));

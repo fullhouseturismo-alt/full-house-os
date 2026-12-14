@@ -457,6 +457,7 @@ async function registerOverbooking(
     [room.unitTypeId],
     room.checkIn,
     room.checkOut,
+    { scope: "availability" },
   );
   return {
     index: room.index,

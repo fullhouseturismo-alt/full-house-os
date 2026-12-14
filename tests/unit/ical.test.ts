@@ -368,7 +368,8 @@ describe("comparación de bloqueos", () => {
     expect(d.toInsert.map((b) => b.uid)).toEqual(["d"]);
     expect(d.toDelete.map((b) => b.id)).toEqual(["id-c"]);
     const ranges = changedRanges(d);
-    expect(ranges.get("T")).toEqual({ from: "2027-01-05", to: "2027-03-02" });
+    // "to" es la última noche bloqueada: el día de salida (02/03) no se manda.
+    expect(ranges.get("T")).toEqual({ from: "2027-01-05", to: "2027-03-01" });
   });
 
   it("limpia duplicados guardados y no repite UIDs entrantes", () => {

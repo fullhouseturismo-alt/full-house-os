@@ -15,6 +15,7 @@ import {
   FULL_SYNC_DAYS,
 } from "@/domain/channels/channex-push";
 import { createReservation, enqueueAriPush } from "@/domain/pms/inventory";
+import { applyRateRange, type RateRangeInput } from "@/domain/pms/rates";
 import { ChannexClient } from "@/integrations/channex/client";
 import { sharedMockServer } from "@/integrations/channex/mock";
 import { channexNotices } from "@/integrations/channex/notices";
@@ -55,6 +56,7 @@ let rtTwin: string;
 let rtDouble: string;
 let rpDoubleBar: string;
 let rpTwinBar: string;
+let rpDoubleBb: string;
 let today: string;
 
 const d = (n: number) => addDays(today, n);
@@ -305,6 +307,7 @@ describe("aprovisionamiento", () => {
     rpTwinBar = first.ratePlans.find(
       (r) => r.unitTypeId === twin && r.ratePlanId === bar,
     )!.externalId;
+    rpDoubleBb = first.ratePlans.find((r) => r.unitTypeId === double && r.ratePlanId === bb)!.externalId;
     expect(mock.roomTypes.get(rtDouble)).toMatchObject({
       count_of_rooms: 2,
       occ_adults: 3,
@@ -359,51 +362,41 @@ describe("envío de ARI", () => {
 
   it("2, 3 y 5: cambios de un día en varias tarifas y restricciones salen en un solo envío", async () => {
     await clearOutbox();
-    await db
-      .from("rates")
-      .update({ price_cents: 333_00 })
-      .eq("unit_type_id", twin)
-      .eq("rate_plan_id", bar)
-      .eq("date", d(21));
-    await db
-      .from("rates")
-      .update({ price_cents: 456_23 })
-      .eq("unit_type_id", double)
-      .eq("rate_plan_id", bb)
-      .eq("date", d(29));
-    const { error: resErr } = await db.from("restrictions").insert([
-      {
-        org_id: orgA,
-        property_id: propA,
-        unit_type_id: twin,
-        rate_plan_id: bar,
-        date: d(23),
-        min_nights: 3,
-        max_nights: null,
-        closed: false,
-        closed_to_arrival: false,
-      },
-      {
-        org_id: orgA,
-        property_id: propA,
-        unit_type_id: double,
-        rate_plan_id: null,
-        date: d(24),
-        min_nights: null,
-        closed: true,
-        closed_to_arrival: true,
-        max_nights: 4,
-      },
-    ]);
-    expect(resErr).toBeNull();
-    await enqueueAriPush(db, orgA, propA, [twin], d(21), d(21));
-    await enqueueAriPush(db, orgA, propA, [double], d(29), d(29));
-    await enqueueAriPush(db, orgA, propA, [twin, double], d(23), d(24));
+    // Por el mismo camino que el editor de tarifas (applyRateRange encola scope "rates").
+    const edit = (over: Partial<RateRangeInput>) =>
+      applyRateRange(db, {
+        propertyId: propA,
+        unitTypeIds: [twin],
+        ratePlanId: bar,
+        from: d(21),
+        to: d(21),
+        weekdays: [],
+        ...over,
+      });
+    for (const r of [
+      await edit({ priceCents: 333_00 }),
+      await edit({ unitTypeIds: [double], ratePlanId: bb, from: d(29), to: d(29), priceCents: 456_23 }),
+      await edit({ from: d(23), to: d(23), minNights: 3 }),
+      await edit({ unitTypeIds: [double], ratePlanId: null, from: d(24), to: d(24), closed: true, closedToArrival: true, maxNights: 4 }),
+    ])
+      expect(r.ok).toBe(true);
     const before = mock.calls.length;
-    const s = await dispatchAriOutbox(db, port, { orgId: orgA });
-    expect(s).toMatchObject({ rows: 3, properties: 1, sent: 1 });
+    const s = await dispatchAriOutbox(db, port, { quietSeconds: 0, orgId: orgA });
+    expect(s).toMatchObject({ rows: 4, properties: 1, sent: 1 });
     const posts = mock.calls.slice(before).filter((c) => c.method === "POST");
-    expect(posts.filter((c) => c.path === "/restrictions")).toHaveLength(1);
+    // Prueba 3 de la certificación: un solo pedido, a /restrictions, y nada a /availability.
+    expect(posts.map((c) => c.path)).toEqual(["/restrictions"]);
+    // Solo las celdas que cambiaron: B&B de Twin no viaja.
+    const sentValues = (posts[0].body as { values: { rate_plan_id: string; date?: string; date_from?: string }[] }).values;
+    expect(sentValues.map((v) => [v.rate_plan_id, v.date ?? v.date_from]).sort()).toEqual(
+      [
+        [rpTwinBar, d(21)],
+        [rpTwinBar, d(23)],
+        [rpDoubleBar, d(24)],
+        [rpDoubleBb, d(24)],
+        [rpDoubleBb, d(29)],
+      ].sort(),
+    );
     expect(mock.restrictions.get(rpTwinBar)?.get(d(21))?.rates).toEqual([
       { occupancy: 1, rate: "333.00" },
       { occupancy: 2, rate: "333.00" },
@@ -440,7 +433,12 @@ describe("envío de ARI", () => {
       { source: "panel" },
     );
     expect(r.ok).toBe(true);
-    await dispatchAriOutbox(db, port, { orgId: orgA });
+    const before = mock.calls.length;
+    await dispatchAriOutbox(db, port, { quietSeconds: 0, orgId: orgA });
+    // Una reserva solo cambia disponibilidad: no se reenvían tarifas.
+    expect(
+      mock.calls.slice(before).filter((c) => c.method === "POST").map((c) => c.path),
+    ).toEqual(["/availability"]);
     expect(mock.availability.get(rtTwin)?.get(d(30))).toBe(0);
     expect(mock.availability.get(rtTwin)?.get(d(31))).toBe(0);
     expect(mock.availability.get(rtTwin)?.get(d(32))).toBe(1);
@@ -452,7 +450,7 @@ describe("envío de ARI", () => {
     await clearOutbox();
     await enqueueAriPush(db, orgA, propA, [double], d(40), d(41));
     mock.failures.push({ status: 503 }, { status: 503 });
-    const s = await dispatchAriOutbox(db, port, { orgId: orgA });
+    const s = await dispatchAriOutbox(db, port, { quietSeconds: 0, orgId: orgA });
     expect(s.failed).toBe(1);
     const { data: row } = await db
       .from("outbox")
@@ -493,7 +491,7 @@ describe("envío de ARI", () => {
 
   it("sin conexión con Channex: el pedido se marca omitido, sin error", async () => {
     await enqueueAriPush(db, orgB, propB, [], d(1), d(2));
-    const s = await dispatchAriOutbox(db, port, { orgId: orgB });
+    const s = await dispatchAriOutbox(db, port, { quietSeconds: 0, orgId: orgB });
     expect(s.skipped).toBe(1);
     const { data: row } = await db
       .from("outbox")
@@ -502,6 +500,17 @@ describe("envío de ARI", () => {
       .single();
     expect(row).toMatchObject({ status: "sent", last_error: null });
     expect(row?.response).toMatchObject({ omitido: expect.any(String) });
+  });
+
+  it("espera unos segundos sin cambios para juntar los del editor en un solo pedido", async () => {
+    await clearOutbox();
+    await enqueueAriPush(db, orgA, propA, [twin], d(45), d(45), { scope: "rates", ratePlanIds: [bar] });
+    const before = mock.calls.length;
+    const s = await dispatchAriOutbox(db, port, { quietSeconds: 30, orgId: orgA });
+    expect(s).toMatchObject({ waiting: 1, sent: 0 });
+    expect(mock.calls.length).toBe(before);
+    const later = await dispatchAriOutbox(db, port, { quietSeconds: 30, orgId: orgA, now: new Date(Date.now() + 31_000) });
+    expect(later.sent).toBe(1);
   });
 
   it("12: con el límite por minuto lleno, espera a la próxima vuelta", async () => {
@@ -527,7 +536,7 @@ describe("envío de ARI", () => {
       .select("id");
     await enqueueAriPush(db, orgA, propA, [twin], d(50), d(50));
     const before = mock.calls.length;
-    const s = await dispatchAriOutbox(db, port, { orgId: orgA });
+    const s = await dispatchAriOutbox(db, port, { quietSeconds: 0, orgId: orgA });
     expect(s.deferred).toBe(1);
     expect(mock.calls.length).toBe(before);
     const { data: row } = await db

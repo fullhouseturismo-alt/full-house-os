@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Día en curso:** 8 terminado. Channex conectado en staging: el alojamiento demo está creado allá con sus 3 tipos y tarifas, se mandaron 30 días de disponibilidad y precios (leídos de vuelta, coinciden) y una reserva de prueba de Booking hecha en Channex entró sola al sistema. Choques de OTA se guardan sin pisar nada y con alerta. Respaldo iCal (cada 15 min) y Pxsol simulado. Falta: certificación de Channex (pedido listo, ver Aprobaciones externas) y que las tareas en segundo plano corran solas en la nube (hoy corren con `npm run trigger:dev` en la compu).
+- **Día en curso:** 8 terminado. Channex conectado en staging: el alojamiento demo está creado allá con sus 3 tipos y tarifas, se mandaron 30 días de disponibilidad y precios (leídos de vuelta, coinciden) y una reserva de prueba de Booking hecha en Channex entró sola al sistema. Choques de OTA se guardan sin pisar nada y con alerta. Respaldo iCal (cada 15 min) y Pxsol simulado. Certificación de Channex: las 11 pruebas hechas en staging el 14/12 y verificadas en Channex; falta mandar el formulario (respuestas en `docs/CHANNEX-CERTIFICACION.md`). Falta también que las tareas en segundo plano corran solas en la nube (hoy corren con `npm run trigger:dev` en la compu).
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
 - **Próximo comando:** `/siguiente` (día 9: recepción, caja y ARCA)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
@@ -61,7 +61,7 @@ Reglas: cada frente trae `main` al empezar y pasa su trabajo a `main` al termina
 | Mercado Pago credenciales de producción | Sin pedir | Pendiente | Credenciales de prueba (cargadas el 7/12/2026) |
 | Channex: cuenta de staging | Antes del 7/12/2026 | Lista (API key cargada) | |
 | Channex: marca blanca (White Label) | Antes del 7/12/2026 | Pendiente | iCal |
-| Channex: certificación para producción | Lista para pedir el 14/12/2026 (formulario https://forms.gle/xA8F3eSYBPBd8apYA, después revisión en vivo con Channex) | Pendiente | iCal o Pxsol en el piloto |
+| Channex: certificación para producción | Pruebas 1 a 11 hechas el 14/12/2026; formulario https://forms.gle/xA8F3eSYBPBd8apYA sin enviar (lo manda Matías, después revisión en vivo con Channex) | Pendiente | iCal o Pxsol en el piloto |
 | ARCA: certificado del hotel piloto (lo genera su contador) | Afip SDK salteado por ahora | Pendiente | Homologación en modo simulado |
 | Dominio de email del hotel piloto verificado en Resend | | Pendiente | Dominio de Full House |
 
@@ -98,6 +98,13 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Certificación de Channex (14/12)
+
+1. **Respuestas del formulario:** abrí `docs/CHANNEX-CERTIFICACION.md` y revisá las respuestas en inglés de las preguntas 12 a 14. Si algo no te cierra, avisame antes de mandar.
+2. **Lo que quedó en Channex:** entrá a staging.channex.io → "Test Property - Full House OS" → Inventory → noviembre de 2027. Twin Room del 10 al 16 tiene 3 libres y el 21 tiene 7; Double Room del 17 al 24 tiene 4 y el 25 tiene 0. Best Available Rate de Twin muestra 432.
+3. **Reserva de prueba:** en Bookings está FHOS-CERT-11B cancelada; en el panel, Reservas → filtrá Booking: aparece la misma, del 6 al 9/12/2027, cancelada.
+4. **Volver al modo simulado:** cuando Channex conteste, te paso el comando para dejar `CHANNEX_MODE=mock` en `.env.local` y borrar `.env.development.local`.
 
 ### Día 8
 
@@ -220,7 +227,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
-- **Pedir la certificación de Channex:** el pedido está armado (prueba de 11 envíos en una propiedad de test y formulario https://forms.gle/xA8F3eSYBPBd8apYA, después una videollamada con Channex compartiendo pantalla). ¿La pedimos ya, o esperamos a contratar la marca blanca (USD 130 por mes más USD 7 por alojamiento)?
+- **Mandar el formulario de certificación de Channex:** las pruebas están hechas y las respuestas en `docs/CHANNEX-CERTIFICACION.md`. Lo mandás vos con tu nombre, email y empresa (yo no cargo tus datos en sitios de afuera). Después Channex pide una videollamada compartiendo pantalla: ¿quién la atiende?
+- **Otras consultas con el tope de 1000 filas:** el mismo error que tenía el envío a Channex puede estar en el presupuesto de IA, el cotizador, el calendario y Plata en la mesa (consultas que piden más de 1000 filas). Te propongo revisarlas en una tarea aparte.
 - **Estadía mínima "de paso":** a Channex le mandamos la mínima por día de llegada; la que se mide en cualquier noche de la estadía (`min_stay_through`) no la soportamos todavía. Va de la mano con la decisión del día 7 sobre fines de semana largos.
 - **Tareas en segundo plano en la nube:** los envíos a Channex, la lectura de reservas y los iCal corren con Trigger.dev, que hoy anda solo cuando está abierto `npm run trigger:dev` en la compu. Para que corra solo hay que publicar las tareas en Trigger.dev (`trigger deploy`); te lo propongo para el día 19 o antes si querés probar sin la compu prendida.
 - **Pxsol:** queda simulado hasta tener un hotel piloto con el módulo de API de Pxsol (USD 50 por mes del lado del hotel).
@@ -274,6 +282,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests. Commit pendiente de hash.
 - 14/12/2026: día 8. Channex (API v1) en staging con propiedad, tipos, planes, ARI y reserva de Booking CRS de punta a punta; register_ota_overbooking; iCal importar y exportar; Pxsol simulado; pantallas de canales y migración. 784 tests, 4 de concurrencia, 16 punta a punta (canales y PMS). Commit `e9ac701`.
 - 12/12/2026: día 7. Candado (reserve_inventory, move_reservation, block_unit), cotizador completo, tarifas por rango, calendario, reservas, importador, seña con Mercado Pago (Orders) y transferencias. 688 tests, 4 de concurrencia y 10 punta a punta del PMS. Commit `ea80a17`.
 - 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit `01e9e19`.
