@@ -6,14 +6,15 @@ Cada integración vive en `src/integrations/<proveedor>/` con modo real y modo s
 
 ## Mapa de eventos hacia plataformas
 
-| Evento interno | Meta web (Pixel + CAPI) | Meta mensajería (CAPI) | Google Ads | TikTok Events API | GA4 |
-| --- | --- | --- | --- | --- | --- |
-| `lead_qualified` | `Lead` | `LeadSubmitted` | Acción "FH Lead calificado" | `SubmitForm` | `generate_lead` |
-| `quote_sent` | `InitiateCheckout` | `InitiateCheckout` | (no se envía) | `InitiateCheckout` | `begin_checkout` |
-| `booking_started` (motor de reservas) | `InitiateCheckout` | (no aplica) | (no se envía) | `InitiateCheckout` | `begin_checkout` |
-| `deposit_paid` | `Purchase` | `Purchase` | Acción "FH Seña pagada" | `CompletePayment` | `purchase` |
+| Evento interno                        | Meta web (Pixel + CAPI) | Meta mensajería (CAPI) | Google Ads                  | TikTok Events API  | GA4              |
+| ------------------------------------- | ----------------------- | ---------------------- | --------------------------- | ------------------ | ---------------- |
+| `lead_qualified`                      | `Lead`                  | `LeadSubmitted`        | Acción "FH Lead calificado" | `SubmitForm`       | `generate_lead`  |
+| `quote_sent`                          | `InitiateCheckout`      | `InitiateCheckout`     | (no se envía)               | `InitiateCheckout` | `begin_checkout` |
+| `booking_started` (motor de reservas) | `InitiateCheckout`      | (no aplica)            | (no se envía)               | `InitiateCheckout` | `begin_checkout` |
+| `deposit_paid`                        | `Purchase`              | `Purchase`             | Acción "FH Seña pagada"     | `CompletePayment`  | `purchase`       |
 
 Decisiones:
+
 - En `deposit_paid` el valor enviado es el **total de la reserva**, no solo la seña, para que los algoritmos aprendan a traer estadías de más valor.
 - Los consumos de la estadía (upsell) quedan en el sistema y en GA4 como ítems; no se reenvían a Meta para no duplicar compras.
 - Las reservas que entran por OTAs no se envían como conversión: no vienen de la pauta propia y ensuciarían el aprendizaje.
@@ -111,26 +112,63 @@ Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto exist
 
 ## Pxsol
 
-API pública v2. Se habilita instalando el módulo "Integraciones Generales (API Keys)" dentro de Pxsol: USD 50 por mes por empresa (VERIFICADO). Documentación en developers.pxsol.com. MVP: lectura de reservas y disponibilidad cada 15 minutos.
+Plan B para hoteles en transición que todavía usan Pxsol. **Hoy funciona solo en modo simulado** (`PXSOL_MODE=mock`): falta la API real.
+
+- Qué se sabe (VERIFICADO en developers.pxsol.com, 14/12/2026): API pública v2 con contenido, reservas, disponibilidad, tarifas, comprobantes, reportes y conversaciones. Se habilita instalando en Pxsol el módulo de integraciones con API keys (USD 50 por mes por empresa). La clave se crea en "Mis API Keys", queda atada a un usuario de Pxsol y se muestra una sola vez. Autenticación: `Authorization: Bearer <clave>`. Hay webhooks de reserva creada, modificada y cancelada.
+- Qué falta: la referencia de endpoints (ruta, parámetros y campos de la reserva) no se puede leer sin cuenta. Por eso `src/integrations/pxsol/client.ts` no inventa rutas: en `PXSOL_MODE=live` falla con un error claro. Para pasar a real hace falta un hotel piloto con el módulo instalado y su clave cargada en Vault (`integrations` con `provider = pxsol`).
+- Interfaz propia (`src/integrations/pxsol/types.ts`, validada con zod): `listReservations({ from, to })` devuelve reservas con `id`, `roomTypeId`, `checkIn`, `checkOut`, `status`, `rooms` y `channel`. Cuando haya API real, el cliente traduce la respuesta a esta forma y nada más cambia.
+- Lectura (`src/trigger/pxsol-pull.ts`, cada 15 minutos): solo alojamientos con `source_of_truth = pxsol` y conexión `channel_connections` de Pxsol. Lee 365 días, cada reserva activa (confirmada, pendiente o alojada) se vuelve un bloqueo `inventory_blocks` con `source = pxsol`, el tipo de unidad mapeado en `channel_mappings` (`local_kind = unit_type`, `external_id` = tipo de Pxsol) y `external_uid` = id de la reserva. Alta, cambio y baja igual que iCal; choque con una venta propia: alerta, nunca se borra nada. Actualiza `last_pull_at` (lo usa `availability()` para marcar la disponibilidad como verificada) y anota tipos sin mapear en `last_error`.
+- Simulado: tres reservas por tipo (una cancelada), estables por hotel. Sin mapeo cargado usa los tipos propios como si fueran de Pxsol, para poder probar.
 
 ## iCal
 
-Respaldo para hoteles que todavía no pasaron a Channex.
+Respaldo para hoteles que todavía no pasaron a Channex (`source_of_truth = ical_only`, aunque también corre con `internal`). Los alojamientos en Channex se saltean: ahí las OTAs entran por Channex y un iCal viejo daría choques falsos.
 
-- Importar: `node-ical`, cada 15 minutos, por unidad o tipo de unidad. Cada evento se vuelve un `inventory_blocks` con su UID.
-- Exportar: `/api/ical/<token>.ics` por unidad con `ical-generator`, para que Booking y Airbnb bloqueen lo vendido directo.
-- Riesgo: las OTAs refrescan su lado cada varias horas. Por eso la reserva se confirma con doble chequeo, el vendedor sabe si la disponibilidad está verificada y el panel muestra el aviso "sincronización lenta" mientras el hotel esté en este modo.
+- Sin librería: `node-ical` trae rrule y manejo de zonas que no usamos, y `ical-generator` es más de lo que hace falta para eventos de día completo. El lector propio (`src/integrations/ical/parser.ts`) entiende CRLF, LF o CR, líneas plegadas, parámetros entre comillas, `TZID`, horas en UTC y flotantes, `DURATION`, eventos sin `DTEND` (un día) o sin `UID` (se arma uno estable). Descarta cancelados, repetitivos (`RRULE`, las OTAs no los usan), fechas inválidas, eventos terminados, más de 400 noches o a más de 2 años. Una zona desconocida (por ejemplo nombres de Windows) se toma como fecha escrita. Las horas se pasan a la fecha del alojamiento.
+- **Importar** (`src/trigger/ical-import.ts`, cada 15 minutos, una corrida a la vez): por cada calendario de importación de una unidad (`ical_feeds` con `direction = import`). La descarga solo acepta http, https o webcal en puertos comunes, sin usuario ni clave, revisa que cada salto (también las redirecciones) no vaya a una dirección interna, corta a los 15 segundos y a los 5 MB. Cada evento se vuelve un bloqueo `source = ical` con `feed_id` y `external_uid`; el motivo dice solo "Calendario externo (sitio)", nunca el texto del evento (puede traer nombres). Alta, cambio de fechas y baja de lo que ya no está; avisa a los canales (`enqueueAriPush`). Si el calendario no baja o no es iCal, no se toca nada guardado: queda el error en `ical_feeds.last_error`, en `channel_connections` (proveedor `ical`) y en Sentry.
+- **Choque:** si un evento ocupa noches ya vendidas acá (misma unidad, o el tipo queda con menos de cero lugares), el bloqueo se guarda igual (refleja una venta hecha afuera) y NO se borra ninguna reserva: tarea urgente, `overbooking_alerts`, evento `overbooking_alert` y aviso al encargado por WhatsApp. Una sola alerta por choque (la tarea lleva `source_ref`).
+- **Exportar:** `GET /api/ical/<token>.ics` (también sin `.ics`), público, `text/calendar`, caché de 60 segundos, hasta 120 pedidos por minuto por IP. Por unidad: reservas activas y bloqueos, con "Reservado" o "No disponible" y nada más (sin nombres ni datos de contacto). Si el tipo tiene una sola unidad, también suma reservas sin unidad y bloqueos del tipo. Ventana: 30 días atrás y 2 años adelante. El token del link general de la unidad (fila `direction = export`) se crea y se rota desde el panel. Si se usa el token de un calendario de importación, se dejan afuera los bloqueos que vinieron de ese mismo calendario.
+- Índices únicos (migración `20261216100000`): un evento por calendario y UID, y una reserva de Pxsol por alojamiento, para que dos corridas a la vez no dupliquen.
+- Modo: `ICAL_MODE=live` (por omisión, son direcciones públicas sin credenciales) o `mock` (calendario simulado sin salir a internet).
+- Riesgo: las OTAs leen nuestro calendario cada varias horas. La reserva se confirma con doble chequeo, el vendedor sabe si la disponibilidad está verificada (`availability()` mira que todos los calendarios se hayan leído en los últimos 30 minutos) y el panel muestra el aviso de `channelRiskNotice()` (`src/domain/channels/risk.ts`).
 
 ## Channex (channel manager)
 
 - Qué es: channel manager con API abierta y programa de marca blanca. Conecta Booking.com, Airbnb, Expedia, Google Hotel, Agoda, Hostelworld y más; Despegar se conecta a través de su programa de marca blanca, con mapeo y certificación (VERIFICADO en channex.io).
 - Precio de marca blanca: USD 130 por mes más USD 7 por propiedad por mes (VERIFICADO, precio de lista; confirmar al contratar).
 - Ambientes: `https://staging.channex.io` para desarrollo, con cuentas de prueba de OTAs; producción solo después de pasar la certificación de Channex.
-- Autenticación con clave de API (`CHANNEX_API_KEY`) en encabezado. Leé docs.channex.io antes de escribir código: nombres de recursos, límites y formato del envío de disponibilidad, tarifas y restricciones (ARI).
-- Salida: agrupar cambios de pocos segundos en un solo envío por alojamiento; respetar los límites de pedidos por minuto que indique la documentación; sincronización completa de 365 días cada noche.
+- Autenticación con clave de API (`CHANNEX_API_KEY`) en el encabezado `user-api-key`. Marca blanca usa una sola clave para toda la cuenta de Full House: cada hotel es una propiedad dentro de esa cuenta, así que no hay token por hotel en Vault.
+- Salida: agrupar cambios de pocos segundos en un solo envío por alojamiento; respetar los límites de pedidos por minuto que indique la documentación; sincronización completa cada noche (500 días, lo que pide la prueba 1 de certificación; Channex permite una completa cada 24 horas como máximo).
 - Entrada: webhook de reservas nuevas, modificadas y canceladas. Guardar en `webhook_events`, procesar por `reserve_inventory()` y confirmar la recepción a Channex (si no se confirma, Channex la vuelve a mandar). Lectura de respaldo cada pocos minutos.
-- Comisiones de OTA: tomar la del canal (si viene) o la configurada por canal en el alojamiento.
-- Pagos de OTA: si la OTA cobra al huésped, el pago entra como `ota_collect`; si cobra el hotel, queda como saldo en la cuenta.
+- Comisiones de OTA: tomar la del canal (si viene) o la configurada por canal en el alojamiento (`properties.settings.ota_commission_pct.<canal>`, en %).
+- Pagos de OTA: si la OTA cobra al huésped, el pago entra como `ota_collect`; si cobra el hotel, queda como saldo en la cuenta. Todavía no se carga el pago de la OTA: la reserva entra con `paid_cents = 0`.
+
+### Channex: implementación (día 8, API v1 verificada el 14/12/2026)
+
+Código: `src/integrations/channex/` (cliente, tipos con zod, firma, simulado, webhook, avisos), `src/domain/channels/channex-*.ts` (armado del ARI, envío, aprovisionamiento, reservas), `src/trigger/push-ari.ts`, `src/trigger/channex-bookings.ts`, `src/app/api/webhooks/channex/route.ts`, acciones en `src/app/(panel)/canales/actions.ts`. Prueba real: `npx dotenv -e .env.local -- tsx scripts/channex-staging.mts [--reserva]`.
+
+Modos (`CHANNEX_MODE`): `mock` (servidor en memoria, no sale nada), `test` (solo staging) y `live` (producción, exige `CHANNEX_CERTIFIED=true`).
+
+Endpoints que usamos (base `https://staging.channex.io/api/v1` o `https://app.channex.io/api/v1`):
+
+| Para qué                | Endpoint                                                                                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Propiedades             | `GET /properties`, `GET /properties/{id}`, `POST /properties` (`{property: {title, currency, timezone, property_type}}`)                                                      |
+| Tipos de habitación     | `GET /room_types?filter[property_id]=`, `POST /room_types`, `PUT /room_types/{id}` (cantidad de unidades)                                                                     |
+| Planes de tarifa        | `GET /rate_plans?filter[property_id]=`, `POST /rate_plans` (por persona, una opción por cantidad de adultos)                                                                  |
+| Disponibilidad          | `POST /availability` (`values` con `room_type_id`, `date` o `date_from`/`date_to`, `availability`), `GET /availability` para leer                                             |
+| Tarifas y restricciones | `POST /restrictions` (`rate` o `rates` por ocupación, `min_stay_arrival`, `max_stay`, `closed_to_arrival`, `closed_to_departure`, `stop_sell`), `GET /restrictions` para leer |
+| Reservas                | `GET /booking_revisions/{id}`, `GET /booking_revisions/feed`, `POST /booking_revisions/{id}/ack`                                                                              |
+| Webhook                 | `GET /webhooks`, `POST /webhooks` (evento `booking`, `send_data`, encabezado propio con el secreto)                                                                           |
+| Solo staging            | `POST /applications/install` (`booking_crs`) y `POST /bookings` (reserva de prueba por Booking CRS)                                                                           |
+
+Límites: `POST /availability` y `POST /restrictions` aceptan 10 pedidos por minuto por propiedad cada uno; si se pasa, 429 con `Retry-After` y no aplica nada. Además hay límites por clave y por cuenta que llegan en los encabezados `RateLimit` y `RateLimit-Policy` (por ejemplo 300 por minuto por clave). El despachador cuenta los pedidos del último minuto en `ari_sync_log` y no pasa de 8 por endpoint; el cliente reintenta 429 y 5xx con espera exponencial y respeta `Retry-After`. Los cambios se aplican en segundo plano (la respuesta trae el id de tarea) y un cambio rechazado vuelve como advertencia con 200: queda como `partial` en `ari_sync_log` y en `last_error`.
+
+Qué mandamos: disponibilidad = `availability()` sin canal menos el colchón para venta directa; tarifa por plan nuestro y tipo (en Channex cada plan cuelga de un tipo); precio para n adultos = base + adicional por adulto desde el tercero; sin precio cargado, la fecha va cerrada. Restricciones generales (sin canal); gana la más restrictiva. No tienen equivalente en Channex y no se mandan: restricciones por canal, anticipación mínima y máxima, precio por chico.
+
+Webhook: `https://full-house-os.vercel.app/api/webhooks/channex`, evento `booking`. Autenticidad con `CHANNEX_WEBHOOK_SECRET` de dos formas: firma HMAC de Channex (`x-hmac-timestamp` y `x-hmac-signature-256` = hex de HMAC-SHA256 sobre `"<timestamp>.<cuerpo crudo>"`, hasta 5 minutos de diferencia) o el encabezado propio `x-fhos-webhook-secret` que se configura en el webhook. En live sin secreto se rechaza. El aviso trae solo ids: la revisión se pide a la API. Channex reintenta los avisos que responden 5xx hasta 11 veces en 24 horas; una revisión sin ack se sigue ofreciendo 30 minutos y después llega un mail de aviso.
+
+Despegar: Channex lo conecta por su programa de marca blanca. Para un hotel real: (1) el hotel le pide a su ejecutivo de Despegar habilitar la conexión con un channel manager y elige Channex; (2) desde el panel de Channex de la propiedad se agrega el canal Despegar con el código de hotel que da Despegar; (3) se mapean tipos y planes de Despegar con los de Channex; (4) Despegar activa la conexión del lado de su extranet. Hasta que Despegar confirme, las cuotas siguen cargadas a mano en su extranet.
 
 ## Afip SDK (factura electrónica de ARCA)
 
@@ -168,30 +206,30 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 
 ## Registro de versiones
 
-| Integración | Versión usada | Verificada el | Notas |
-| --- | --- | --- | --- |
-| Meta Graph API | v25.0 (`META_GRAPH_VERSION`) | 11/12/2026 | WhatsApp Cloud API: mensajes, marca de leído con indicador de escritura, media, plantillas |
-| Google Ads API | | | |
-| TikTok Business API | | | |
-| Mercado Pago (API de Orders, Checkout Pro) | REST v1 (`/v1/orders`), sin SDK | 12/12/2026 | Webhook tópico Order con `x-signature`; consulta `GET /v1/orders/{id}`; MCP oficial `https://mcp.mercadopago.com/mcp` |
-| Pxsol API | | | |
-| Channex API | | | |
-| Afip SDK | | | |
-| Resend | | | |
-| ElevenLabs STT | `scribe_v2` (`ELEVENLABS_STT_MODEL`) | 11/12/2026 | `POST /v1/speech-to-text`, multipart con `model_id`, `file` y `language_code` |
-
+| Integración                                | Versión usada                                               | Verificada el | Notas                                                                                                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meta Graph API                             | v25.0 (`META_GRAPH_VERSION`)                                | 11/12/2026    | WhatsApp Cloud API: mensajes, marca de leído con indicador de escritura, media, plantillas                                                                                   |
+| Google Ads API                             |                                                             |               |                                                                                                                                                                              |
+| TikTok Business API                        |                                                             |               |                                                                                                                                                                              |
+| Mercado Pago (API de Orders, Checkout Pro) | REST v1 (`/v1/orders`), sin SDK                             | 12/12/2026    | Webhook tópico Order con `x-signature`; consulta `GET /v1/orders/{id}`; MCP oficial `https://mcp.mercadopago.com/mcp`                                                        |
+| Pxsol API                                  | v2 (solo autenticación confirmada: `Authorization: Bearer`) | 14/12/2026    | Referencia de endpoints no pública sin cuenta: adaptador en modo simulado con interfaz propia                                                                                |
+| iCalendar (RFC 5545)                       | Lector y generador propios, sin librería                    | 14/12/2026    | Import cada 15 min; export `/api/ical/<token>.ics`                                                                                                                           |
+| Channex API                                | v1 (`/api/v1`, encabezado `user-api-key`)                   | 14/12/2026    | Staging probado en real (propiedad, tipos, planes, ARI de 30 días leído de vuelta, reserva de prueba por Booking CRS con ack). Webhook con firma HMAC `x-hmac-signature-256` |
+| Afip SDK                                   |                                                             |               |                                                                                                                                                                              |
+| Resend                                     |                                                             |               |                                                                                                                                                                              |
+| ElevenLabs STT                             | `scribe_v2` (`ELEVENLABS_STT_MODEL`)                        | 11/12/2026    | `POST /v1/speech-to-text`, multipart con `model_id`, `file` y `language_code`                                                                                                |
 
 ## Versiones usadas (día 1, 11/12/2026)
 
-| Pieza | Versión | Notas |
-| --- | --- | --- |
-| Next.js | 16.5.1 | El "middleware" se llama `proxy` (`src/proxy.ts`). Sin `cacheComponents`: el panel depende de la sesión |
-| @supabase/ssr / supabase-js | 0.12 / 2.120 | El link mágico se pide con flujo implicit (`createOtpClient`) para que ande desde otro navegador |
-| Supabase CLI | 3.6 | Entra con `SUPABASE_ACCESS_TOKEN`; `db:types` usa `--remote=<ref>` |
-| @sentry/nextjs | 11.27 | `withSentryConfig` se importa de `@sentry/nextjs/config`; `dataCollection` reemplaza a `sendDefaultPii` |
-| Trigger.dev (SDK y CLI) | 4.9.7 | El binario se llama `trigger`; `trigger dev` pregunta por el MCP la primera vez |
-| Zod | 4 | `z.email()` y `z.url()` |
-| libphonenumber-js | 1.13 | Día 3. Se importa de `libphonenumber-js/max`. No saca el "15" en algunas características de 4 cifras: hay una regla de respaldo en `normalize.ts` |
+| Pieza                       | Versión      | Notas                                                                                                                                             |
+| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Next.js                     | 16.5.1       | El "middleware" se llama `proxy` (`src/proxy.ts`). Sin `cacheComponents`: el panel depende de la sesión                                           |
+| @supabase/ssr / supabase-js | 0.12 / 2.120 | El link mágico se pide con flujo implicit (`createOtpClient`) para que ande desde otro navegador                                                  |
+| Supabase CLI                | 3.6          | Entra con `SUPABASE_ACCESS_TOKEN`; `db:types` usa `--remote=<ref>`                                                                                |
+| @sentry/nextjs              | 11.27        | `withSentryConfig` se importa de `@sentry/nextjs/config`; `dataCollection` reemplaza a `sendDefaultPii`                                           |
+| Trigger.dev (SDK y CLI)     | 4.9.7        | El binario se llama `trigger`; `trigger dev` pregunta por el MCP la primera vez                                                                   |
+| Zod                         | 4            | `z.email()` y `z.url()`                                                                                                                           |
+| libphonenumber-js           | 1.13         | Día 3. Se importa de `libphonenumber-js/max`. No saca el "15" en algunas características de 4 cifras: hay una regla de respaldo en `normalize.ts` |
 
 ## Script de rastreo /t.js (día 3)
 

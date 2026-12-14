@@ -40,7 +40,7 @@ El PMS es el sistema de gestión del hotel: calendario, reservas, canales, recep
 Ningún sistema conectado a OTAs elimina el riesgo al 100%, porque una OTA puede vender en los segundos que tarda en enterarse de un cambio. Lo que sí se puede es achicar esa ventana a segundos y tener un plan cuando pasa. Son cuatro capas:
 
 1. **Candado en la base.** Restricción de exclusión con `btree_gist` en `reservation_units` (`daterange(check_in, check_out, '[)')` por unidad). Para reservas por tipo sin unidad asignada, `reserve_inventory()` bloquea por alojamiento y fecha dentro de una transacción, cuenta lo libre y recién ahí inserta. Test obligatorio: 20 confirmaciones simultáneas para la última unidad, pasa una.
-2. **Sincronización en segundos.** Cada cambio de inventario encola `push-ari` hacia Channex, que agrupa los cambios de pocos segundos. Además, sincronización completa de 365 días cada noche para corregir cualquier diferencia.
+2. **Sincronización en segundos.** Cada cambio de inventario encola `push-ari` hacia Channex, que agrupa los cambios de pocos segundos. Además, sincronización completa de 500 días cada noche (lo que pide la certificación de Channex) para corregir cualquier diferencia.
 3. **Segundo chequeo al cobrar.** Cuando Mercado Pago avisa que entró una seña, se vuelve a pasar por el candado antes de confirmar. Si no hay lugar, no se confirma sola: alerta urgente y mensaje cuidado al huésped.
 4. **Plan de choque.** Si entra una reserva de OTA que choca, se registra, se alerta al encargado por WhatsApp y en el panel, y el sistema sugiere unidad alternativa (mismo tipo o superior libre) o reubicación.
 
@@ -97,9 +97,19 @@ Transferencias: el vendedor da alias y titular (`bank_transfer_info`) y pide el 
 - **Mapeo:** alojamiento ↔ propiedad, tipo de unidad ↔ tipo de habitación, plan ↔ plan de tarifa.
 - **Salida (ARI: disponibilidad, tarifas y restricciones):** por cambio y nocturna completa.
 - **Entrada (reservas):** webhook de Channex → `webhook_events` (idempotente) → alta, modificación o cancelación con canal y comisión → confirmación de recepción → aviso al hotel. Lectura de respaldo cada pocos minutos por si se pierde un aviso.
+- **Cómo funciona (día 8):**
+  - Conexión desde Canales: crea en Channex la propiedad, un tipo de habitación por tipo de unidad y un plan por cada plan nuestro y tipo (`channel_mappings` con `unit_type_id`). Se puede repetir sin duplicar. El mapeo manual sirve para propiedades que ya existían en Channex.
+  - Salida: cada cambio encola `channex_ari` en `outbox`; la tarea `push-ari` corre cada minuto, junta lo pendiente por alojamiento (unión de tipos y rango) y manda un pedido de disponibilidad y uno de tarifas y restricciones. Tope propio de 8 pedidos por minuto por alojamiento y endpoint; si se llega, espera la vuelta siguiente. Falla: reintento con espera de 30 s a 1 h y `last_error` visible. Sincronización completa a las 3.30 (500 días).
+  - Disponibilidad enviada = la de `availability()` sin canal menos el colchón para venta directa. Sin precio cargado, la fecha va cerrada en las OTAs. Las restricciones por canal y la anticipación no viajan a Channex: se aplican solo en ventas propias.
+  - Entrada: reserva nueva → `createReservation` (confirmada, canal según la OTA, comisión de la OTA o la configurada en `settings.ota_commission_pct`); varias habitaciones = una reserva por habitación en un grupo; modificada → `moveReservation` y montos; cancelada → `cancelReservation`. Recién después de guardar se confirma la recepción (ack) a Channex. Una revisión repetida no crea nada.
+  - Choque con el candado (la OTA vendió algo que ya no hay): `register_ota_overbooking` guarda la reserva sin unidad y la alerta en la misma transacción, crea tarea urgente con opciones de reubicación (mismo tipo u otros con capacidad), evento `overbooking_alert` y aviso URGENTE al encargado. Nunca se pisa otra reserva.
+  - Habitación o plan sin mapear: no se confirma a Channex (la vuelve a ofrecer) y queda una tarea urgente para mapear.
 - **Canales:** Booking.com, Airbnb, Expedia, Google Hotel, Agoda, Hostelworld y otros; Despegar se conecta según la guía vigente de Channex.
 - **Ambientes:** desarrollo contra staging de Channex con OTAs de prueba; producción solo después de la certificación de Channex.
 - **Respaldo:** iCal cada 15 minutos para hoteles que todavía no migraron, y Pxsol en lectura para hoteles en transición. En ese modo el sistema avisa que el riesgo de doble venta es mayor (iCal tarda minutos, no segundos).
+  - iCal: cada unidad puede importar hasta 10 calendarios (Airbnb, Booking, otro PMS) y tiene un link de exportación para pegar en cada plataforma. Lo importado se vuelve bloqueo (`inventory_blocks` con `source = ical`): no pasa por el candado porque es una venta ya hecha afuera, pero desde que existe el candado no deja vender esas noches. Si llega una noche que ya vendimos, no se borra nada: alerta de overbooking, tarea urgente y aviso al encargado. Detalle en `docs/INTEGRACIONES.md` (iCal).
+  - Pxsol: lectura de reservas cada 15 minutos convertida en bloqueos del tipo mapeado. Hoy simulada: falta la referencia de la API y la clave de un hotel piloto (`docs/INTEGRACIONES.md`, Pxsol).
+  - Aviso en pantalla: `channelRiskNotice(source_of_truth)` devuelve el texto para `ical_only` y `pxsol`.
 
 ## Recepción
 

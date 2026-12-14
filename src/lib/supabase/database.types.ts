@@ -1263,8 +1263,10 @@ export type Database = {
           id: string
           local_id: string
           local_kind: string
+          meta: NonNullable<Json>
           org_id: string
           property_id: string
+          unit_type_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1275,8 +1277,10 @@ export type Database = {
           id?: string
           local_id: string
           local_kind: string
+          meta?: NonNullable<Json>
           org_id: string
           property_id: string
+          unit_type_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1286,8 +1290,10 @@ export type Database = {
           id?: string
           local_id?: string
           local_kind?: string
+          meta?: NonNullable<Json>
           org_id?: string
           property_id?: string
+          unit_type_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1310,6 +1316,13 @@ export type Database = {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_mappings_unit_type_id_fkey"
+            columns: ["unit_type_id"]
+            isOneToOne: false
+            referencedRelation: "unit_types"
             referencedColumns: ["id"]
           },
         ]
@@ -6052,6 +6065,18 @@ export type Database = {
       refresh_kpi_daily: {
         Args: { p_from: string; p_property_id: string; p_to: string }
         Returns: number
+      }
+      register_ota_overbooking: {
+        Args: {
+          p_check_in: string
+          p_check_out: string
+          p_existing_reservation_id?: string
+          p_notes?: string
+          p_property_id: string
+          p_reservation?: Json
+          p_unit_type_id: string
+        }
+        Returns: Json
       }
       reserve_inventory: {
         Args: {

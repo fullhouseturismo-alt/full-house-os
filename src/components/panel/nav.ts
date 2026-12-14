@@ -69,7 +69,7 @@ export const NAV: NavGroup[] = [
       { label: "Calendario", href: "/calendario", icon: CalendarDays },
       { label: "Reservas", href: "/reservas", icon: BedDouble },
       { label: "Tarifas", href: "/tarifas", icon: Tags },
-      { label: "Canales", href: "/canales", icon: Route, day: 8 },
+      { label: "Canales", href: "/canales", icon: Route },
       { label: "Recepción", href: "/recepcion", icon: ConciergeBell, day: 9 },
       { label: "Caja y facturación", href: "/caja", icon: Receipt, day: 9 },
       {

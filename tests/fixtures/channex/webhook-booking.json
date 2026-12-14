@@ -1,0 +1,11 @@
+{
+  "event": "booking",
+  "payload": {
+    "booking_id": "e10de9d1-3e2c-431c-b88c-ffca9ed5db5d",
+    "property_id": "90958ec0-9713-1196-873e-4add0d834670",
+    "revision_id": "80b3b60c-5e24-35c5-ad1b-da67cd704093"
+  },
+  "property_id": "90958ec0-9713-1396-873e-4add0d834670",
+  "user_id": null,
+  "timestamp": "2021-12-24T00:00:00.0000Z"
+}

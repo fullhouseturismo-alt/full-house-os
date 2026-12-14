@@ -1,0 +1,295 @@
+// Arma el envío de disponibilidad, tarifas y restricciones (ARI) hacia Channex a partir de lo que
+// hay en la base. Puro: recibe filas y devuelve los "change objects" de la API, agrupando fechas
+// seguidas con los mismos valores en un rango (date_from, date_to) para mandar lo mínimo.
+// Reglas:
+// - Disponibilidad por tipo y noche = availability() sin canal, menos el colchón reservado para
+//   venta directa (bloqueos channel_buffer de cualquier OTA), nunca menor que 0.
+// - Tarifas por plan de Channex (plan nuestro x tipo): plan por persona, precio para n adultos =
+//   base + adicional por adulto desde el tercero. Sin precio cargado: cerrado (stop_sell).
+// - Restricciones generales (sin canal) del tipo, del plan o de todos los planes: gana la más
+//   restrictiva. min_nights -> min_stay_arrival, max_nights -> max_stay (0 = sin máximo),
+//   closed -> stop_sell, CTA y CTD. Las restricciones por canal y la anticipación mínima y máxima
+//   no tienen equivalente en el ARI de Channex: no se mandan.
+// - Siempre se manda el juego completo de valores de cada fecha, así un cambio también borra.
+import type {
+  AvailabilityValue,
+  RestrictionValue,
+} from "@/integrations/channex/types";
+
+export const OTA_CHANNELS = [
+  "booking",
+  "airbnb",
+  "expedia",
+  "despegar",
+  "google",
+  "agoda",
+  "hostelworld",
+] as const;
+
+export type AvailabilityRow = {
+  unit_type_id: string;
+  night: string;
+  available: number;
+};
+export type BufferRow = {
+  unit_type_id: string;
+  starts_on: string;
+  ends_on: string;
+  channel: string | null;
+};
+export type RateRow = {
+  unit_type_id: string;
+  rate_plan_id: string;
+  date: string;
+  price_cents: number;
+  extra_adult_cents: number;
+};
+export type RestrictionRow = {
+  unit_type_id: string;
+  rate_plan_id: string | null;
+  channel: string | null;
+  date: string;
+  min_nights: number | null;
+  max_nights: number | null;
+  closed: boolean;
+  closed_to_arrival: boolean;
+  closed_to_departure: boolean;
+};
+export type RatePlanTarget = {
+  unitTypeId: string;
+  ratePlanId: string;
+  externalId: string;
+  /** "per_person" (las opciones por ocupación) o "per_room" (un solo precio). */
+  sellMode: "per_person" | "per_room";
+  occupancies: number[];
+};
+
+export function addDays(d: string, n: number): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+export function datesBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Fechas seguidas con el mismo valor se juntan en un rango. */
+export function compress<V>(
+  byDate: [string, V][],
+  key: (v: V) => string,
+): { from: string; to: string; value: V }[] {
+  const sorted = [...byDate].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const out: { from: string; to: string; value: V; k: string }[] = [];
+  for (const [date, value] of sorted) {
+    const k = key(value);
+    const last = out[out.length - 1];
+    if (last && last.k === k && addDays(last.to, 1) === date) last.to = date;
+    else out.push({ from: date, to: date, value, k });
+  }
+  return out.map(({ from, to, value }) => ({ from, to, value }));
+}
+
+function dateFields(from: string, to: string) {
+  return from === to ? { date: from } : { date_from: from, date_to: to };
+}
+
+/** Noches de colchón por tipo y fecha que no se ofrecen a las OTAs (el máximo entre canales). */
+export function bufferByNight(
+  buffers: BufferRow[],
+  from: string,
+  to: string,
+): Map<string, number> {
+  const perChannel = new Map<string, number>();
+  for (const b of buffers) {
+    if (
+      b.channel !== null &&
+      !(OTA_CHANNELS as readonly string[]).includes(b.channel)
+    )
+      continue;
+    for (const d of datesBetween(
+      b.starts_on > from ? b.starts_on : from,
+      addDays(b.ends_on, -1),
+    )) {
+      if (d > to) break;
+      const k = `${b.unit_type_id}|${d}|${b.channel ?? "*"}`;
+      perChannel.set(k, (perChannel.get(k) ?? 0) + 1);
+    }
+  }
+  const out = new Map<string, number>();
+  // Un colchón sin canal vale para todas las OTAs: se suma al de cada canal.
+  const generic = new Map<string, number>();
+  for (const [k, n] of perChannel) {
+    const [type, d, ch] = k.split("|");
+    if (ch === "*") generic.set(`${type}|${d}`, n);
+  }
+  for (const [k, n] of perChannel) {
+    const [type, d, ch] = k.split("|");
+    const tk = `${type}|${d}`;
+    const total = ch === "*" ? n : n + (generic.get(tk) ?? 0);
+    out.set(tk, Math.max(out.get(tk) ?? 0, total));
+  }
+  return out;
+}
+
+export function buildAvailabilityValues(input: {
+  externalPropertyId: string;
+  roomTypeByUnitType: Map<string, string>;
+  availability: AvailabilityRow[];
+  buffers: BufferRow[];
+  from: string;
+  to: string;
+}): AvailabilityValue[] {
+  const buffer = bufferByNight(input.buffers, input.from, input.to);
+  const perType = new Map<string, [string, number][]>();
+  for (const a of input.availability) {
+    if (a.night < input.from || a.night > input.to) continue;
+    if (!input.roomTypeByUnitType.has(a.unit_type_id)) continue;
+    const n = Math.max(
+      0,
+      a.available - (buffer.get(`${a.unit_type_id}|${a.night}`) ?? 0),
+    );
+    const list = perType.get(a.unit_type_id) ?? [];
+    list.push([a.night, n]);
+    perType.set(a.unit_type_id, list);
+  }
+  const values: AvailabilityValue[] = [];
+  for (const [unitTypeId, list] of perType) {
+    const roomTypeId = input.roomTypeByUnitType.get(unitTypeId)!;
+    for (const r of compress(list, String))
+      values.push({
+        property_id: input.externalPropertyId,
+        room_type_id: roomTypeId,
+        availability: r.value,
+        ...dateFields(r.from, r.to),
+      } as AvailabilityValue);
+  }
+  return values;
+}
+
+/** Centavos a texto decimal ("12345.60"). */
+export function centsText(cents: number): string {
+  const c = BigInt(cents);
+  return `${c / 100n}.${(c % 100n).toString().padStart(2, "0")}`;
+}
+
+type DayValues = {
+  rate?: string;
+  rates?: { occupancy: number; rate: string }[];
+  min_stay_arrival: number;
+  max_stay: number;
+  closed_to_arrival: boolean;
+  closed_to_departure: boolean;
+  stop_sell: boolean;
+};
+
+/** Restricciones que aplican a un plan, tipo y fecha, combinadas: gana la más restrictiva. */
+export function combineRestrictions(
+  rows: RestrictionRow[],
+): Omit<DayValues, "rate" | "rates"> {
+  let min = 1;
+  let max = 0;
+  let closed = false;
+  let cta = false;
+  let ctd = false;
+  for (const r of rows) {
+    if (r.min_nights && r.min_nights > min) min = r.min_nights;
+    if (r.max_nights && (max === 0 || r.max_nights < max)) max = r.max_nights;
+    closed ||= r.closed;
+    cta ||= r.closed_to_arrival;
+    ctd ||= r.closed_to_departure;
+  }
+  return {
+    min_stay_arrival: min,
+    max_stay: max,
+    closed_to_arrival: cta,
+    closed_to_departure: ctd,
+    stop_sell: closed,
+  };
+}
+
+/** Precio por ocupación: base hasta 2 adultos, más el adicional por cada adulto desde el tercero. */
+export function occupancyRates(
+  rate: RateRow,
+  occupancies: number[],
+): { occupancy: number; rate: string }[] {
+  return occupancies.map((occ) => ({
+    occupancy: occ,
+    rate: centsText(
+      rate.price_cents + Math.max(0, occ - 2) * rate.extra_adult_cents,
+    ),
+  }));
+}
+
+export function buildRestrictionValues(input: {
+  externalPropertyId: string;
+  targets: RatePlanTarget[];
+  rates: RateRow[];
+  restrictions: RestrictionRow[];
+  from: string;
+  to: string;
+}): RestrictionValue[] {
+  const rateBy = new Map<string, RateRow>();
+  for (const r of input.rates)
+    rateBy.set(`${r.unit_type_id}|${r.rate_plan_id}|${r.date}`, r);
+  const resBy = new Map<string, RestrictionRow[]>();
+  for (const r of input.restrictions) {
+    if (r.channel !== null) continue; // las de canal no tienen equivalente en Channex
+    const k = `${r.unit_type_id}|${r.date}`;
+    const list = resBy.get(k) ?? [];
+    list.push(r);
+    resBy.set(k, list);
+  }
+  const values: RestrictionValue[] = [];
+  const days = datesBetween(input.from, input.to);
+  for (const t of input.targets) {
+    const list: [string, DayValues][] = days.map((d) => {
+      const rows = (resBy.get(`${t.unitTypeId}|${d}`) ?? []).filter(
+        (r) => r.rate_plan_id === null || r.rate_plan_id === t.ratePlanId,
+      );
+      const base = combineRestrictions(rows);
+      const rate = rateBy.get(`${t.unitTypeId}|${t.ratePlanId}|${d}`);
+      // Channex no acepta precio 0: sin tarifa cargada la fecha va cerrada.
+      if (!rate || rate.price_cents <= 0)
+        return [d, { ...base, stop_sell: true }];
+      if (t.sellMode === "per_person" && t.occupancies.length > 0)
+        return [d, { ...base, rates: occupancyRates(rate, t.occupancies) }];
+      return [d, { ...base, rate: centsText(rate.price_cents) }];
+    });
+    for (const r of compress(list, (v) => JSON.stringify(v)))
+      values.push({
+        property_id: input.externalPropertyId,
+        rate_plan_id: t.externalId,
+        ...r.value,
+        ...dateFields(r.from, r.to),
+      } as RestrictionValue);
+  }
+  return values;
+}
+
+/** Une varios pedidos de la cola: unión de tipos (null = todos) y el rango que cubre a todos. */
+export function mergeAriRequests(
+  reqs: { unit_type_ids: string[] | null; from: string; to: string }[],
+): { unitTypeIds: string[] | null; from: string; to: string } | null {
+  if (reqs.length === 0) return null;
+  let all = false;
+  const types = new Set<string>();
+  let from = reqs[0].from;
+  let to = reqs[0].to;
+  for (const r of reqs) {
+    if (!r.unit_type_ids || r.unit_type_ids.length === 0) all = true;
+    else r.unit_type_ids.forEach((t) => types.add(t));
+    if (r.from < from) from = r.from;
+    if (r.to > to) to = r.to;
+  }
+  return { unitTypeIds: all ? null : [...types].sort(), from, to };
+}
+
+/** Parte una lista en tandas de a `size` (para no mandar cuerpos gigantes). */
+export function chunk<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}

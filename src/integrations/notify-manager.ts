@@ -15,7 +15,7 @@ export type ManagerNotice = {
   /** Puede faltar si el aviso no viene de una conversación (seña por la web, transferencia). */
   conversationId: string | null;
   guestId: string | null;
-  kind: "draft" | "handoff" | "deposit" | "overbooking";
+  kind: "draft" | "handoff" | "deposit" | "overbooking" | "channel";
   managerPhone: string | null | undefined;
   /** Texto corto: quién, qué pidió y qué hacer. */
   text: string;

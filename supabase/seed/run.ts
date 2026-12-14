@@ -33,13 +33,18 @@ const a = crearAzar(SEMILLA);
 const db = createServiceClient();
 const sueltos = db as unknown as {
   from: (t: string) => {
-    insert: (r: Row[], o: { defaultToNull: boolean }) => Promise<{ error: { message: string } | null }>;
+    insert: (
+      r: Row[],
+      o: { defaultToNull: boolean },
+    ) => Promise<{ error: { message: string } | null }>;
   };
 };
 
 async function insertar(tabla: string, filas: Row[]) {
   for (let i = 0; i < filas.length; i += 500) {
-    const { error } = await sueltos.from(tabla).insert(filas.slice(i, i + 500), { defaultToNull: false });
+    const { error } = await sueltos
+      .from(tabla)
+      .insert(filas.slice(i, i + 500), { defaultToNull: false });
     if (error) throw new Error(`${tabla}: ${error.message}`);
   }
   conteo[tabla] = (conteo[tabla] ?? 0) + filas.length;
@@ -51,7 +56,8 @@ const INICIO = sumarDias(HOY, -183);
 const FIN = sumarDias(HOY, 92);
 const AHORA = new Date().toISOString();
 /** Nunca después de ahora: la demo no tiene hechos en el futuro. */
-const pasado = (iso: string) => (iso > AHORA ? new Date(Date.now() - 60_000).toISOString() : iso);
+const pasado = (iso: string) =>
+  iso > AHORA ? new Date(Date.now() - 60_000).toISOString() : iso;
 
 // ---------- Calendario de demanda ----------
 const FINDES_LARGOS = [
@@ -402,7 +408,10 @@ async function main() {
       apellido,
       ciudad,
       email: a.chance(0.75) ? `${usuario}${a.entre(1, 9)}${i}@demo.test` : null,
-      telefono: `+549${area}555${String(1000 + i * 7 + a.entre(0, 6))}`.slice(0, 15),
+      telefono: `+549${area}555${String(1000 + i * 7 + a.entre(0, 6))}`.slice(
+        0,
+        15,
+      ),
       primeraVez: HOY,
     });
   }
@@ -839,7 +848,10 @@ async function main() {
     // Nada en el futuro: si la charla terminaría después de ahora, empieza antes.
     const limite = Date.now() - 15 * 60_000;
     const fin = Date.parse(opts.inicio) + acumulado * 60_000;
-    const comienzo = fin > limite ? new Date(limite - acumulado * 60_000).toISOString() : opts.inicio;
+    const comienzo =
+      fin > limite
+        ? new Date(limite - acumulado * 60_000).toISOString()
+        : opts.inicio;
     if (corrida) corridasIa[corridasIa.length - 1]!.created_at = comienzo;
     opts.lineas.forEach((l, i) => {
       t = sumarMinutos(comienzo, desfases[i]!);
@@ -1164,7 +1176,9 @@ async function main() {
       qualified_at: etapa === "new" ? null : sumarMinutos(inicio, 2),
       quoted_at: cotizada ? sumarMinutos(inicio, 4) : null,
       lost_at:
-        etapa === "lost" ? pasado(sumarMinutos(inicio, a.entre(60, 4000))) : null,
+        etapa === "lost"
+          ? pasado(sumarMinutos(inicio, a.entre(60, 4000)))
+          : null,
       is_demo: true,
       created_at: inicio,
     });
@@ -2508,7 +2522,9 @@ async function main() {
           : r.canal === "airbnb"
             ? "airbnb"
             : "google";
-      const cuando = pasado(momento(sumarDias(r.hasta, a.entre(1, 6)), a.entre(10, 22)));
+      const cuando = pasado(
+        momento(sumarDias(r.hasta, a.entre(1, 6)), a.entre(10, 22)),
+      );
       return {
         ...base,
         platform: plataforma,
@@ -2613,13 +2629,15 @@ async function main() {
       local_id: t.id,
       external_id: `demo-room-${t.clave}`,
     })),
-    {
+    // En Channex cada plan cuelga de un tipo: un mapeo del plan por tipo de unidad.
+    ...tipos.map((t) => ({
       ...base,
       connection_id: conexion,
       local_kind: "rate_plan",
       local_id: PLAN,
-      external_id: "demo-rate-standard",
-    },
+      unit_type_id: t.id,
+      external_id: `demo-rate-standard-${t.clave}`,
+    })),
   ]);
   await insertar(
     "ari_sync_log",
@@ -2654,7 +2672,10 @@ async function main() {
       ...base,
       provider: "instagram",
       status: "active",
-      external_ids: { mode: "mock", ig_account_id: "simulado-ig-complejo-sierras" },
+      external_ids: {
+        mode: "mock",
+        ig_account_id: "simulado-ig-complejo-sierras",
+      },
     },
     {
       ...base,

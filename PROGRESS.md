@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 7 terminado. Candado contra la doble venta en la base (20 pedidos simultáneos: pasa uno), tarifas y restricciones por rango, calendario con arrastre, reservas a mano y de grupo, cotizador completo, seña con Mercado Pago (API de Orders, modo test probado creando una orden real), transferencias e importador de reservas. Falta la prueba de punta a punta con plata de prueba: necesita que Matías configure el webhook en Mercado Pago y cree la cuenta compradora (ver Para probar · Día 7).
+- **Día en curso:** 8 terminado. Channex conectado en staging: el alojamiento demo está creado allá con sus 3 tipos y tarifas, se mandaron 30 días de disponibilidad y precios (leídos de vuelta, coinciden) y una reserva de prueba de Booking hecha en Channex entró sola al sistema. Choques de OTA se guardan sin pisar nada y con alerta. Respaldo iCal (cada 15 min) y Pxsol simulado. Falta: certificación de Channex (pedido listo, ver Aprobaciones externas) y que las tareas en segundo plano corran solas en la nube (hoy corren con `npm run trigger:dev` en la compu).
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 8: Channex)
+- **Próximo comando:** `/siguiente` (día 9: recepción, caja y ARCA)
 - **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 12/12/2026
@@ -19,7 +19,7 @@
 - [x] Día 5: vendedor IA v1 (instrucciones, herramientas, audios, modos, pase a persona)
 - [x] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
 - [x] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
-- [ ] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
+- [x] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
 - [ ] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
 - [ ] Día 10: motor de reservas web
 - [ ] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4)
@@ -61,7 +61,7 @@ Reglas: cada frente trae `main` al empezar y pasa su trabajo a `main` al termina
 | Mercado Pago credenciales de producción | Sin pedir | Pendiente | Credenciales de prueba (cargadas el 7/12/2026) |
 | Channex: cuenta de staging | Antes del 7/12/2026 | Lista (API key cargada) | |
 | Channex: marca blanca (White Label) | Antes del 7/12/2026 | Pendiente | iCal |
-| Channex: certificación para producción | | Pendiente (después del día 8) | iCal o Pxsol en el piloto |
+| Channex: certificación para producción | Lista para pedir el 14/12/2026 (formulario https://forms.gle/xA8F3eSYBPBd8apYA, después revisión en vivo con Channex) | Pendiente | iCal o Pxsol en el piloto |
 | ARCA: certificado del hotel piloto (lo genera su contador) | Afip SDK salteado por ahora | Pendiente | Homologación en modo simulado |
 | Dominio de email del hotel piloto verificado en Resend | | Pendiente | Dominio de Full House |
 
@@ -80,7 +80,6 @@ Arranque del día 1: miércoles 9/12/2026, un día de trabajo por día hábil. D
 
 ## Pendientes de Matías antes de ciertos días
 
-- Antes del día 8: tener la cuenta de staging de Channex.
 - Opcional antes del día 9: cuenta de Afip SDK. Sin ella, la facturación de ARCA se construye en modo simulado y se conecta cuando un hotel la pida (el certificado lo genera el contador de ese hotel).
 
 ## Claves faltantes en .env.local (revisado el 7/12/2026 con `node scripts/check-env.mjs`)
@@ -99,6 +98,16 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 8
+
+1. **Channex staging:** entrá a staging.channex.io → "Complejo Sierras Demo (Full House OS)". En Inventory tienen que verse 30 días de precios y disponibilidad; en Bookings, la reserva de prueba de Booking.com.
+2. **Canales en el panel:** menú Hotel → Canales. Arriba, Channex con punto verde "Bien". En Salud: último envío, reservas de OTA de hoy (1 de Booking), alertas y la grilla de 14 días. Tocá "Sincronizar ahora": abajo del botón dice "Listo".
+3. **Mapeo:** pestaña Mapeo → "6 de 6 mapeados".
+4. **Reserva que entra sola:** en staging.channex.io → Applications → Booking CRS → creá una reserva para enero. Volvé al panel → Canales → "Sincronizar ahora" (o esperá 2 minutos si está corriendo `npm run trigger:dev`). Tiene que aparecer en Calendario y en Reservas como Booking, confirmada.
+5. **Cambio de tarifa que viaja:** Tarifas → cambiá el precio de un día de enero → Canales → Sincronizar ahora → en Channex (Inventory) ese día muestra el precio nuevo.
+6. **iCal:** pestaña iCal → en una unidad tocá Copiar en el link de exportación y pegalo en el navegador: baja un archivo .ics sin nombres de huéspedes. Si tenés un link de calendario de Airbnb de prueba, pegalo en "Agregar" y fijate que bloquee esas noches en el calendario.
+7. **Migración:** "Abrir asistente de migración" → revisá los 7 pasos. "Activar Channex" queda apagado hasta completar los anteriores.
 
 ### Día 7
 
@@ -211,6 +220,11 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Pedir la certificación de Channex:** el pedido está armado (prueba de 11 envíos en una propiedad de test y formulario https://forms.gle/xA8F3eSYBPBd8apYA, después una videollamada con Channex compartiendo pantalla). ¿La pedimos ya, o esperamos a contratar la marca blanca (USD 130 por mes más USD 7 por alojamiento)?
+- **Estadía mínima "de paso":** a Channex le mandamos la mínima por día de llegada; la que se mide en cualquier noche de la estadía (`min_stay_through`) no la soportamos todavía. Va de la mano con la decisión del día 7 sobre fines de semana largos.
+- **Tareas en segundo plano en la nube:** los envíos a Channex, la lectura de reservas y los iCal corren con Trigger.dev, que hoy anda solo cuando está abierto `npm run trigger:dev` en la compu. Para que corra solo hay que publicar las tareas en Trigger.dev (`trigger deploy`); te lo propongo para el día 19 o antes si querés probar sin la compu prendida.
+- **Pxsol:** queda simulado hasta tener un hotel piloto con el módulo de API de Pxsol (USD 50 por mes del lado del hotel).
+
 - **Estadía mínima en fines de semana largos:** hoy la mínima se mira solo en el día de llegada. Así, alguien que llega el jueves por 2 noches puede quedarse con el viernes de un finde largo aunque ese viernes pida 3 noches. La otra opción es exigir la mínima de cualquier noche de la estadía, como hace Channex. Te sugiero la segunda para fines de semana largos.
 - **Bebés en la capacidad:** hoy un menor de 3 años no paga pero ocupa lugar de chico. Si algún hotel no los cuenta (por ejemplo, con cuna), lo agregamos como opción por tipo de cabaña.
 - **Recargo de las OTA:** se aplica a toda la noche, incluidos los adicionales por persona. Booking, Airbnb y demás llevan recargo; agencias y "otro" no.
@@ -260,6 +274,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 14/12/2026: día 8. Channex (API v1) en staging con propiedad, tipos, planes, ARI y reserva de Booking CRS de punta a punta; register_ota_overbooking; iCal importar y exportar; Pxsol simulado; pantallas de canales y migración. 784 tests, 4 de concurrencia, 16 punta a punta (canales y PMS). Commit COMMIT_D8.
 - 12/12/2026: día 7. Candado (reserve_inventory, move_reservation, block_unit), cotizador completo, tarifas por rango, calendario, reservas, importador, seña con Mercado Pago (Orders) y transferencias. 688 tests, 4 de concurrencia y 10 punta a punta del PMS. Commit `ea80a17`.
 - 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit `01e9e19`.
 - 12/12/2026: pruebas del vendedor más baratas (juez en Haiku, estimación antes de correr, tope de USD 3, suite completa solo al cierre). Corrida completa: USD 2,33, cero datos inventados. Commit `4ba532b`.

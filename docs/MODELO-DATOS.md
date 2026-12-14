@@ -290,6 +290,7 @@ Funciones del candado (migraciones `20261215090000_candado_doble_venta.sql` y `2
 
 - `reserve_inventory(property_id, unit_type_id, check_in, check_out, unit_id?, reservation jsonb)`: cuenta lo libre por noche (unidades activas menos reservas con y sin unidad asignada menos bloqueos) y recién ahí inserta la reserva y su unidad. Errores: `sin_lugar`, `unidad_ocupada`, `unidad_invalida`, `fechas_invalidas`, `tipo_invalido`.
 - `move_reservation(reservation_id, check_in, check_out, unit_id?, unit_type_id?)`: cambia fechas, unidad o tipo pasando por el mismo chequeo (sin contarse a sí misma).
+- `register_ota_overbooking(property_id, unit_type_id, check_in, check_out, reservation jsonb, existing_reservation_id?, notes?)`: solo para reservas de OTA que ya están vendidas afuera y chocan con el candado. Con el mismo bloqueo de tipos, confirma que no hay lugar (si hay, falla con `hay_lugar`), guarda la reserva confirmada sin unidad (o le saca la unidad a la existente si es una modificación) y crea la fila de `overbooking_alerts`, todo en la misma transacción. No toca `reserve_inventory` ni la exclusión por unidad: nunca hay dos reservas en la misma unidad y noche. Solo `service_role`. Devuelve `{reservation_id, alert_id, conflicting_reservation_id}`.
 - `block_unit(unit_id, starts_on, ends_on, source, reason)`: bloqueo de mantenimiento, uso propio o manual con el mismo candado.
 - `inventory_free()` y `unit_is_free()`: lectura, también para la interfaz.
 
@@ -303,7 +304,9 @@ Datos fiscales del alojamiento en `properties.settings.fiscal`: CUIT, razón soc
 channel_connections id, org_id, property_id, provider (channex | ical | pxsol), external_property_id, status,
                     connected_at, certified bool, last_push_at, last_pull_at, last_error
 channel_mappings    id, org_id, property_id, connection_id, local_kind (unit_type | rate_plan), local_id, external_id,
-                    unique (connection_id, local_kind, local_id)
+                    unit_type_id (solo rate_plan: en Channex cada plan cuelga de un tipo), meta jsonb (sell_mode, occupancies),
+                    unique nulls not distinct (connection_id, local_kind, local_id, unit_type_id),
+                    unique (connection_id, local_kind, external_id)
 ari_sync_log        id, org_id, property_id, connection_id, kind (push_delta | push_full | booking_pull), date_from, date_to,
                     items int, status (ok | partial | failed), response jsonb, duration_ms, at
 overbooking_alerts  id, org_id, property_id, reservation_id, conflicting_reservation_id, detected_at, resolution
