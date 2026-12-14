@@ -282,7 +282,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
-- 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests. Commit pendiente de hash.
+- 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests, 4 de concurrencia. Commit `931e08e`.
 - 14/12/2026: día 8. Channex (API v1) en staging con propiedad, tipos, planes, ARI y reserva de Booking CRS de punta a punta; register_ota_overbooking; iCal importar y exportar; Pxsol simulado; pantallas de canales y migración. 784 tests, 4 de concurrencia, 16 punta a punta (canales y PMS). Commit `e9ac701`.
 - 12/12/2026: día 7. Candado (reserve_inventory, move_reservation, block_unit), cotizador completo, tarifas por rango, calendario, reservas, importador, seña con Mercado Pago (Orders) y transferencias. 688 tests, 4 de concurrencia y 10 punta a punta del PMS. Commit `ea80a17`.
 - 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit `01e9e19`.
