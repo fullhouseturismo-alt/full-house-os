@@ -5,7 +5,7 @@
 - **Día en curso:** 9 terminado. Recepción, check-in online, ficha de pasajeros, cuenta, caja por turno, cierre diario, factura, limpieza y mantenimiento andando en la demo. La factura es **simulada** (falta la cuenta de Afip SDK) y el reporte del cierre se ve en el panel pero no sale por email (falta un dominio verificado en Resend). Channex: falta mandar el formulario de certificación (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluido el cierre de las 3:00 y el borrado de fichas vencidas, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
 - **Próximo comando:** `/siguiente` (día 10: motor de reservas web)
-- **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Falta que Matías elija.
+- **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 15/12/2026
 
@@ -32,7 +32,7 @@
 - [ ] Día 18: biblioteca de creativos, publicación en Meta, reglas, consola multi-hotel
 - [ ] Día 19: blindaje, alta guiada de hoteles, salida a producción del piloto
 
-## Dos frentes en paralelo (opcional, desde el día 10)
+## Dos frentes en paralelo (no se usa: Matías eligió una sola sesión)
 
 Se preparan al terminar el día 9 con `/siguiente` (ver "Preparar los dos frentes" en `.claude/skills/siguiente/SKILL.md`).
 
@@ -253,7 +253,6 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
-- **Una sesión o dos frentes:** desde el día 10 se puede seguir con una sola sesión (19 días) o dividir en dos copias de trabajo en paralelo (15 días). Ver "Dos frentes en paralelo".
 - **Descuentos y devoluciones en recepción:** hoy los hace solo el dueño o encargado. ¿Lo dejamos así o recepción puede hasta cierto monto?
 - **Plazo de guarda de las fichas:** quedó en 12 meses y cada hotel lo cambia. Hay que confirmar el plazo legal de cada localidad.
 - **Cuenta de Afip SDK:** hace falta para probar contra ARCA de verdad (homologación). Sin ella la factura sigue simulada. La guía para el contador está en `docs/GUIA-CONTADOR-ARCA.md`.
