@@ -2569,6 +2569,22 @@ export type Database = {
           },
         ]
       }
+      guest_file_trash: {
+        Row: {
+          created_at: string
+          path: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          path: string
+        }
+        Update: {
+          created_at?: string
+          path?: string
+        }
+        Relationships: []
+      }
       guest_identities: {
         Row: {
           created_at: string
@@ -3160,6 +3176,7 @@ export type Database = {
           id: string
           invoice_type: Database["public"]["Enums"]["invoice_type"]
           issued_at: string | null
+          issuing_until: string | null
           net_cents: number
           number: number | null
           org_id: string
@@ -3194,6 +3211,7 @@ export type Database = {
           id?: string
           invoice_type: Database["public"]["Enums"]["invoice_type"]
           issued_at?: string | null
+          issuing_until?: string | null
           net_cents?: number
           number?: number | null
           org_id: string
@@ -3227,6 +3245,7 @@ export type Database = {
           id?: string
           invoice_type?: Database["public"]["Enums"]["invoice_type"]
           issued_at?: string | null
+          issuing_until?: string | null
           net_cents?: number
           number?: number | null
           org_id?: string
@@ -6102,6 +6121,10 @@ export type Database = {
         Args: { p_property_id: string; p_since: string }
         Returns: number
       }
+      apply_quote_payment: {
+        Args: { p_payment_id: string; p_reservation_id: string }
+        Returns: undefined
+      }
       availability: {
         Args: {
           p_channel?: Database["public"]["Enums"]["booking_channel"]
@@ -6264,6 +6287,10 @@ export type Database = {
         Returns: undefined
       }
       my_property_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      my_property_ids_as: {
+        Args: { p_roles: Database["public"]["Enums"]["member_role"][] }
+        Returns: string[]
+      }
       open_cash_session: {
         Args: {
           p_opening_cents: number

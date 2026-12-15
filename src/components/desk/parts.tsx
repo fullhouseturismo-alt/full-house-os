@@ -19,7 +19,13 @@ export function Section({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border border-border bg-card p-4 sm:p-5", className)} data-testid={testId}>
+    <section
+      className={cn(
+        "rounded-xl border border-border bg-card p-4 sm:p-5",
+        className,
+      )}
+      data-testid={testId}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-heading text-lg font-semibold">{title}</h2>
         {aside}
@@ -29,7 +35,17 @@ export function Section({
   );
 }
 
-export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: string; children: ReactNode }) {
+export function Field({
+  label,
+  htmlFor,
+  hint,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
@@ -39,10 +55,26 @@ export function Field({ label, htmlFor, hint, children }: { label: string; htmlF
   );
 }
 
-export function Fold({ title, children, testId, open }: { title: string; children: ReactNode; testId?: string; open?: boolean }) {
+export function Fold({
+  title,
+  children,
+  testId,
+  open,
+}: {
+  title: string;
+  children: ReactNode;
+  testId?: string;
+  open?: boolean;
+}) {
   return (
-    <details className="rounded-lg border border-border" data-testid={testId} open={open}>
-      <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium">{title}</summary>
+    <details
+      className="rounded-lg border border-border"
+      data-testid={testId}
+      open={open}
+    >
+      <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium">
+        {title}
+      </summary>
       <div className="border-t border-border p-3">{children}</div>
     </details>
   );
@@ -58,7 +90,10 @@ const STATUS_STYLE: Record<UnitStatus, string> = {
 export function UnitStatusBadge({ status }: { status: UnitStatus }) {
   return (
     <span
-      className={cn("inline-flex rounded-full border px-2 py-0.5 text-xs whitespace-nowrap", STATUS_STYLE[status])}
+      className={cn(
+        "inline-flex rounded-full border px-2 py-0.5 text-xs whitespace-nowrap",
+        STATUS_STYLE[status],
+      )}
       data-testid="unit-status"
     >
       {UNIT_STATUS[status]}
@@ -66,9 +101,18 @@ export function UnitStatusBadge({ status }: { status: UnitStatus }) {
   );
 }
 
-export function Tabs({ items, current }: { items: { href: string; label: string }[]; current: string }) {
+export function Tabs({
+  items,
+  current,
+}: {
+  items: { href: string; label: string }[];
+  current: string;
+}) {
   return (
-    <nav aria-label="Secciones" className="mt-5 flex gap-1 overflow-x-auto border-b border-border">
+    <nav
+      aria-label="Secciones"
+      className="mt-5 flex gap-1 overflow-x-auto border-b border-border"
+    >
       {items.map((i) => (
         <Link
           key={i.href}

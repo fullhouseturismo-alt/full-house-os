@@ -80,4 +80,48 @@ export async function removeGuestFiles(db: Db, paths: string[]): Promise<void> {
   const { error } = await db.storage.from(BUCKET).remove(paths);
   if (error)
     throw new Error(`No se pudieron borrar archivos: ${error.message}`);
+  await db.from("guest_file_trash").delete().in("path", paths);
+}
+
+/** Anota archivos que quizás quedaron sueltos. La tarea horaria borra solo los que no usa ninguna ficha. */
+export async function trashGuestFiles(db: Db, paths: string[]): Promise<void> {
+  if (paths.length)
+    await db.from("guest_file_trash").upsert(
+      paths.map((path) => ({ path })),
+      { onConflict: "path", ignoreDuplicates: true },
+    );
+}
+
+/** Borra del depósito lo anotado para borrar. Devuelve cuántos archivos sacó. */
+export async function sweepGuestFiles(db: Db): Promise<number> {
+  const { data, error } = await db
+    .from("guest_file_trash")
+    .select("path")
+    .lt("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
+    .order("created_at")
+    .limit(100);
+  if (error) throw error;
+  const paths = data.map((t) => t.path);
+  if (!paths.length) return 0;
+  const [photos, signatures] = await Promise.all([
+    db
+      .from("guest_registrations")
+      .select("document_photo_path")
+      .in("document_photo_path", paths),
+    db
+      .from("guest_registrations")
+      .select("signature_path")
+      .in("signature_path", paths),
+  ]);
+  if (photos.error || signatures.error) throw photos.error ?? signatures.error;
+  const used = new Set([
+    ...photos.data.map((g) => g.document_photo_path),
+    ...signatures.data.map((g) => g.signature_path),
+  ]);
+  const inUse = paths.filter((p) => used.has(p));
+  if (inUse.length)
+    await db.from("guest_file_trash").delete().in("path", inUse);
+  const loose = paths.filter((p) => !used.has(p));
+  await removeGuestFiles(db, loose);
+  return loose.length;
 }

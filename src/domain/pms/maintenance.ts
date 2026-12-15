@@ -76,22 +76,30 @@ export async function createMaintenance(
 export async function resolveMaintenance(
   db: Db,
   taskId: string,
+  propertyId: string,
   userId: string,
 ): Promise<Outcome> {
   const { data: t } = await db
     .from("tasks")
     .select("id, unit_id, source_ref, status")
     .eq("id", taskId)
+    .eq("property_id", propertyId)
     .eq("type", "maintenance")
     .maybeSingle();
   if (!t) return { ok: false, message: "No encontré esa tarea." };
   if (t.status === "done") return { ok: true };
   if (t.source_ref?.startsWith("block:")) {
-    const r = await removeUnitBlock(db, t.source_ref.slice(6), {
-      userId,
-      source: "panel",
-    });
-    if (!r.ok && r.error !== "bloqueo_inexistente")
+    // El bloqueo tiene que ser de este alojamiento, diga lo que diga la tarea.
+    const { data: block } = await db
+      .from("inventory_blocks")
+      .select("id")
+      .eq("id", t.source_ref.slice(6))
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    const r =
+      block &&
+      (await removeUnitBlock(db, block.id, { userId, source: "panel" }));
+    if (r && !r.ok && r.error !== "bloqueo_inexistente")
       return { ok: false, message: BLOCK_ERROR_TEXT[r.error] };
   }
   const { error } = await db
@@ -105,7 +113,8 @@ export async function resolveMaintenance(
       .from("units")
       .select("housekeeping_status")
       .eq("id", t.unit_id)
-      .single();
+      .eq("property_id", propertyId)
+      .maybeSingle();
     if (u?.housekeeping_status === "out_of_service")
       await db.rpc("set_unit_housekeeping", {
         p_unit_id: t.unit_id,

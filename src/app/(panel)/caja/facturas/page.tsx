@@ -49,6 +49,7 @@ export default async function FacturasPage() {
     createServiceClient()
       .from("integrations")
       .select("status")
+      .eq("org_id", desk.orgId)
       .eq("property_id", desk.propertyId)
       .eq("provider", "afipsdk")
       .maybeSingle(),
@@ -153,7 +154,7 @@ export default async function FacturasPage() {
               testId="fiscal-fold"
             >
               <ActionForm
-                key={JSON.stringify(f)}
+                keep
                 action={fiscalAction}
                 submit="Guardar datos fiscales"
                 hidden={{ propertyId: desk.propertyId }}

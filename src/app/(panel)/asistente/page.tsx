@@ -76,7 +76,7 @@ export default async function AsistentePage() {
     );
   }
   const property = ctx.current;
-  const manage = canManage(ctx, property.orgId);
+  const manage = canManage(ctx, property.orgId, property.id);
   const editKnowledge = manage || canSell(ctx, property.orgId);
   const supabase = await createClient();
   const [

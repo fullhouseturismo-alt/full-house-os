@@ -2,7 +2,7 @@
 // todavía no lo hicieron.
 import * as Sentry from "@sentry/nextjs";
 import { logger, schedules } from "@trigger.dev/sdk";
-import { runPendingCloses } from "@/integrations/daily-close";
+import { runPendingCloses, runRetention } from "@/integrations/daily-close";
 
 export async function runDailyCloses() {
   const results = await runPendingCloses();
@@ -28,4 +28,31 @@ export const dailyCloseTask = schedules.task({
   maxDuration: 600,
   queue: { concurrencyLimit: 1 },
   run: async () => runDailyCloses(),
+});
+
+// Cada hora, aparte del cierre: borra fichas vencidas y archivos sueltos aunque el hotel no use el
+// cierre automático o el cierre haya fallado.
+export const guestRetentionTask = schedules.task({
+  id: "guest-retention",
+  cron: "35 * * * *",
+  maxDuration: 300,
+  queue: { concurrencyLimit: 1 },
+  run: async () => {
+    const r = await runRetention();
+    if (r.failed.length)
+      Sentry.captureMessage(
+        "guest-retention: no se pudieron borrar fichas vencidas",
+        {
+          level: "error",
+          tags: { area: "guest-retention" },
+          extra: { properties: r.failed },
+        },
+      );
+    logger.info("Retención de fichas", {
+      purged: r.purged,
+      files: r.files,
+      failed: r.failed.length,
+    });
+    return r;
+  },
 });

@@ -114,13 +114,16 @@ Transferencias: el vendedor da alias y titular (`bank_transfer_info`) y pide el 
 ## Recepción
 
 - **Pantalla "Hoy":** llegadas, salidas, alojados, saldos pendientes, unidades listas.
-- **Check-in online** (`/g/[token]/checkin`): datos de la ficha, acompañantes, hora estimada de llegada, patente, normas aceptadas y firma simple. Llega en la secuencia de pre-llegada.
+- **Check-in online** (`/g/[token]/checkin`): datos de la ficha, acompañantes, hora estimada de llegada, patente, normas aceptadas y firma simple. El link se copia o se abre en WhatsApp desde la estadía; el envío automático llega con la secuencia de pre-llegada (día 14). Se completa una sola vez: después corrige recepción. El link deja de mostrar datos 7 días después de la salida.
 - **Check-in en mostrador:** verificar datos, asignar unidad, cobrar saldo, entregar llave o código.
-- **Check-out:** cuenta, cobro, factura, y dispara la encuesta post-estadía.
+- **Check-out:** cuenta, cobro, factura, y dispara la encuesta post-estadía (hoy registra el evento `checked_out`; la encuesta llega el día 16).
+- **Quién autoriza:** salir con saldo, restar de la cuenta y devolver plata los hace solo el dueño o encargado, con motivo. Si recepción pudiera descontar, podría dejar salir con deuda sin autorización.
+- **No-show:** lo marca el cierre diario (configurable). Libera las noches, la seña queda retenida y no se cobra nada más. Solo corre si en los últimos 7 días alguien hizo un check-in en el sistema; si no, avisa en el reporte.
+- Código: `src/domain/pms/front-desk.ts`, `folio.ts`, `cash.ts`, `daily-close.ts`; funciones de base `check_in_reservation`, `folio_payment`, `close_cash_session` y otras, que solo ejecuta el servidor.
 
 ## Ficha de registro de pasajeros
 
-Campos configurables por alojamiento porque cada provincia y municipio pide cosas distintas. Exportable a PDF y Excel por fecha. Documento y fotos cifrados, visibles solo para `owner`, `manager` y `reception`, con registro de quién los vio. Plazo de guarda configurable y borrado automático al vencer.
+Campos configurables por alojamiento porque cada provincia y municipio pide cosas distintas. Exportable a PDF y Excel por fecha. Documento y fotos cifrados, visibles solo para `owner`, `manager` y `reception`, con registro de quién los vio. Plazo de guarda configurable (12 meses por defecto; cada hotel confirma el plazo legal de su localidad) y borrado automático al vencer, con una tarea propia cada hora (`guest-retention`) que no depende del cierre diario. Qué campos se piden se elige en Recepción, Configuración.
 
 ## Cuenta del huésped y caja
 
@@ -132,14 +135,16 @@ Campos configurables por alojamiento porque cada provincia y municipio pide cosa
 
 - Con **Afip SDK** desde Node: factura A, B o C según la condición frente al IVA del hotel y del cliente, notas de crédito, PDF con QR.
 - Cada hotel usa su propio CUIT, punto de venta y certificado. El contador del hotel genera el certificado con la guía del sistema.
-- Primero en homologación (prueba). Producción solo con el visto bueno del contador.
+- Primero en homologación (prueba). Producción solo con el visto bueno del contador. Guía para él: `docs/GUIA-CONTADOR-ARCA.md`.
+- Sin `AFIPSDK_ACCESS_TOKEN` todo es simulado: numera, arma el PDF y lo marca "sin validez fiscal".
+- Por ahora solo en pesos y con IVA del 21%. No se puede facturar más que el total de la estadía. Cada comprobante lo emite un solo pedido a la vez, y ante un corte se consulta a ARCA antes de reintentar.
 - Comprobantes para turistas extranjeros: quedan preparados y desactivados hasta que el contador del hotel valide el tratamiento.
 
 ## Limpieza y mantenimiento
 
 - **Tablero diario automático:** salidas (limpieza completa), estadías (repaso), llegadas con prioridad por hora estimada.
 - **Estados de unidad:** sucia, limpia, inspeccionada, fuera de servicio. Aviso a recepción cuando queda lista.
-- **Mantenimiento:** tareas con prioridad, tiempo objetivo, foto, y bloqueo opcional de la unidad en el calendario.
+- **Mantenimiento** (hoy sin foto ni tiempo objetivo): tareas con prioridad y bloqueo opcional de la unidad en el calendario.
 
 ## Motor de reservas web
 

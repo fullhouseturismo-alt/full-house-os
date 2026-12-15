@@ -362,7 +362,13 @@ export function RegistrationForm({
               No se usan para publicidad.
             </span>
           </label>
-          <SignaturePad canvas={canvas} onChange={setSigned} />
+          <SignaturePad
+            canvas={canvas}
+            onChange={(v) => {
+              setSigned(v);
+              if (v) setMessage(null);
+            }}
+          />
         </>
       )}
 

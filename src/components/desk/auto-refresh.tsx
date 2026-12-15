@@ -10,7 +10,10 @@ export function AutoRefresh({ seconds = 30 }: { seconds?: number }) {
     const t = setInterval(() => {
       // Si alguien está escribiendo, no se le mueve la pantalla.
       const el = document.activeElement;
-      const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+      const typing =
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLSelectElement;
       if (document.visibilityState === "visible" && !typing) router.refresh();
     }, seconds * 1000);
     return () => clearInterval(t);

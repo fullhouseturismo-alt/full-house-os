@@ -2,24 +2,41 @@
 // acciones que escriben con la clave secreta (enviar mensajes, simular).
 import type { PanelContext } from "@/lib/auth";
 
+/** El rol vale donde se dio: en toda la organización o en un alojamiento puntual. */
+function hasRole(
+  ctx: PanelContext,
+  orgId: string,
+  roles: Set<string>,
+  propertyId?: string,
+): boolean {
+  return ctx.roles.some(
+    (r) =>
+      r.orgId === orgId &&
+      roles.has(r.role) &&
+      (!r.propertyId || !propertyId || r.propertyId === propertyId),
+  );
+}
+
 const SALES_ROLES = new Set(["owner", "manager", "reception", "sales"]);
 
 /** Puede responder conversaciones y mover el pipeline de ese cliente. */
-export function canSell(ctx: PanelContext, orgId: string): boolean {
-  return (
-    ctx.isAgencyAdmin ||
-    ctx.roles.some((r) => r.orgId === orgId && SALES_ROLES.has(r.role))
-  );
+export function canSell(
+  ctx: PanelContext,
+  orgId: string,
+  propertyId?: string,
+): boolean {
+  return ctx.isAgencyAdmin || hasRole(ctx, orgId, SALES_ROLES, propertyId);
 }
 
 const MANAGE_ROLES = new Set(["owner", "manager"]);
 
 /** Puede cambiar la configuración del alojamiento (vendedor IA, políticas). */
-export function canManage(ctx: PanelContext, orgId: string): boolean {
-  return (
-    ctx.isAgencyAdmin ||
-    ctx.roles.some((r) => r.orgId === orgId && MANAGE_ROLES.has(r.role))
-  );
+export function canManage(
+  ctx: PanelContext,
+  orgId: string,
+  propertyId?: string,
+): boolean {
+  return ctx.isAgencyAdmin || hasRole(ctx, orgId, MANAGE_ROLES, propertyId);
 }
 
 const INVENTORY_ROLES = new Set([
@@ -30,19 +47,21 @@ const INVENTORY_ROLES = new Set([
 ]);
 
 /** Puede bloquear unidades (mantenimiento, uso propio) desde el calendario. */
-export function canBlockUnits(ctx: PanelContext, orgId: string): boolean {
-  return (
-    ctx.isAgencyAdmin ||
-    ctx.roles.some((r) => r.orgId === orgId && INVENTORY_ROLES.has(r.role))
-  );
+export function canBlockUnits(
+  ctx: PanelContext,
+  orgId: string,
+  propertyId?: string,
+): boolean {
+  return ctx.isAgencyAdmin || hasRole(ctx, orgId, INVENTORY_ROLES, propertyId);
 }
 
 const PAYMENT_ROLES = new Set(["owner", "manager", "reception"]);
 
 /** Puede confirmar cobros que valida una persona (transferencias). */
-export function canConfirmPayments(ctx: PanelContext, orgId: string): boolean {
-  return (
-    ctx.isAgencyAdmin ||
-    ctx.roles.some((r) => r.orgId === orgId && PAYMENT_ROLES.has(r.role))
-  );
+export function canConfirmPayments(
+  ctx: PanelContext,
+  orgId: string,
+  propertyId?: string,
+): boolean {
+  return ctx.isAgencyAdmin || hasRole(ctx, orgId, PAYMENT_ROLES, propertyId);
 }

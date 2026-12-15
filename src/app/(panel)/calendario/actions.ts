@@ -41,7 +41,7 @@ export async function createBlockAction(
     .select("id, org_id, property_id")
     .eq("id", b.unitId)
     .maybeSingle();
-  if (!unit || !canBlockUnits(ctx, unit.org_id))
+  if (!unit || !canBlockUnits(ctx, unit.org_id, unit.property_id))
     return { ok: false, message: NO_PERMISSION };
   const r = await createUnitBlock(
     createServiceClient(),
@@ -70,10 +70,10 @@ export async function removeBlockAction(
   const supabase = await createClient();
   const { data: block } = await supabase
     .from("inventory_blocks")
-    .select("id, org_id")
+    .select("id, org_id, property_id")
     .eq("id", id.data)
     .maybeSingle();
-  if (!block || !canBlockUnits(ctx, block.org_id))
+  if (!block || !canBlockUnits(ctx, block.org_id, block.property_id))
     return { ok: false, message: NO_PERMISSION };
   const r = await removeUnitBlock(createServiceClient(), block.id, {
     userId: ctx.user.id,

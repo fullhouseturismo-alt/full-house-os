@@ -10,7 +10,11 @@ export interface ArcaPort {
   lastNumber(pointOfSale: number, type: VoucherInput["type"]): Promise<number>;
   authorize(v: VoucherInput): Promise<Authorization>;
   /** Busca un comprobante ya emitido. null: ARCA no lo tiene. */
-  find(v: Pick<VoucherInput, "number" | "pointOfSale" | "type">): Promise<(Authorization & { totalCents: number }) | null>;
+  find(
+    v: Pick<VoucherInput, "number" | "pointOfSale" | "type">,
+  ): Promise<
+    (Authorization & { totalCents: number; docNumber: string }) | null
+  >;
 }
 
 /** ARCA contestó que no: el comprobante no existe. Distinto de no saber (corte de red). */

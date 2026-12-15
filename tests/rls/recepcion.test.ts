@@ -8,18 +8,24 @@ import { addCashMovement, closeCash, openCash } from "@/domain/pms/cash";
 import { runDailyClose, type CloseDeps } from "@/domain/pms/daily-close";
 import { addCharge, registerPayment, splitFolio } from "@/domain/pms/folio";
 import { checkIn, checkOut } from "@/domain/pms/front-desk";
-import { createReservation } from "@/domain/pms/inventory";
-import { createCreditNote, createInvoice } from "@/domain/pms/invoice-issue";
+import { createReservation, markNoShow } from "@/domain/pms/inventory";
+import {
+  createCreditNote,
+  createInvoice,
+  issueDraft,
+} from "@/domain/pms/invoice-issue";
 import type { FiscalSettings } from "@/domain/pms/invoicing";
 import {
   createMaintenance,
   resolveMaintenance,
 } from "@/domain/pms/maintenance";
-import { mockArca } from "@/integrations/afipsdk";
+import { mockArca, type ArcaPort } from "@/integrations/afipsdk";
 import {
   readGuestFile,
   removeGuestFiles,
   storeGuestFile,
+  sweepGuestFiles,
+  trashGuestFiles,
 } from "@/lib/guest-files";
 import { toLocalDateString } from "@/lib/dates";
 import {
@@ -711,7 +717,7 @@ describe("ficha de pasajeros", () => {
         db.rpc("save_guest_registrations", {
           p_reservation_id: rid,
           p_people: people as never,
-          p_via: "online",
+          p_via: "front_desk",
           p_retain_until: addDays(today, -5),
         }),
       );
@@ -814,14 +820,12 @@ describe("quién puede qué", () => {
     const P = { org_id: orgA, property_id: prop };
     expect(
       (
-        await c
-          .from("payments")
-          .insert({
-            ...P,
-            provider: "cash",
-            amount_cents: 1,
-            status: "approved",
-          })
+        await c.from("payments").insert({
+          ...P,
+          provider: "cash",
+          amount_cents: 1,
+          status: "approved",
+        })
       ).error,
     ).not.toBeNull();
     expect(
@@ -856,7 +860,7 @@ describe("quién puede qué", () => {
       expect((await call).error?.code).toBe("42501");
   });
 
-  it("recepción ve la caja y el cierre de su hotel; otro hotel y limpieza no", async () => {
+  it("recepción ve la caja de su hotel y el cierre solo el dueño; otro hotel y limpieza no", async () => {
     for (const t of [
       "daily_closes",
       "cash_sessions",
@@ -867,7 +871,9 @@ describe("quién puede qué", () => {
       const see = async (u: TestUser) =>
         (await u.client.from(t).select("id").eq("org_id", orgA).limit(5)).data
           ?.length ?? 0;
-      expect(await see(users.reception), t).toBeGreaterThan(0);
+      expect(await see(users.owner), t).toBeGreaterThan(0);
+      if (t === "daily_closes") expect(await see(users.reception)).toBe(0);
+      else expect(await see(users.reception), t).toBeGreaterThan(0);
       expect(await see(users.ownerB), t).toBe(0);
       expect(await see(users.cleaner), t).toBe(0);
     }
@@ -922,7 +928,7 @@ describe("mantenimiento", () => {
     );
     expect(tasks).toHaveLength(1);
     expect(await status()).toBe("out_of_service");
-    expect(await resolveMaintenance(db, tasks[0].id, staff())).toEqual({
+    expect(await resolveMaintenance(db, tasks[0].id, prop, staff())).toEqual({
       ok: true,
     });
     expect(await status()).toBe("dirty");
@@ -931,5 +937,285 @@ describe("mantenimiento", () => {
         db.from("inventory_blocks").select("id").eq("unit_id", units[5]),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("arreglos de la auditoría del día 9", () => {
+  it("dos pedidos a la vez no emiten dos facturas", async () => {
+    const rid = await book(units[1], addDays(today, 40), 1);
+    const draft = await must(
+      db.rpc("draft_invoice", {
+        p_reservation_id: rid,
+        p_request_id: randomUUID(),
+        p_data: {
+          invoice_type: "B",
+          point_of_sale: 9,
+          customer_name: "Consumidor final",
+          customer_tax_condition: "consumidor_final",
+          customer_doc_type: 99,
+          net_cents: 100,
+          vat_cents: 21,
+          total_cents: 121,
+          environment: "homologation",
+          simulated: false,
+          raw: {},
+        },
+      }),
+    );
+    let last = 0;
+    let authorized = 0;
+    const arca: ArcaPort = {
+      simulated: false,
+      environment: "homologation",
+      lastNumber: async () => last,
+      async authorize(v) {
+        authorized++;
+        last = v.number;
+        await new Promise((r) => setTimeout(r, 1500));
+        return { cae: "1", caeDueDate: today };
+      },
+      find: async () => null,
+    };
+    const both = await Promise.all([
+      issueDraft(db, arca, draft),
+      issueDraft(db, arca, draft),
+    ]);
+    expect(authorized).toBe(1);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect((await issueDraft(db, arca, draft)).ok).toBe(true);
+    expect(authorized).toBe(1);
+  });
+
+  it("la seña suma una sola vez y no pisa lo cobrado en el mostrador", async () => {
+    const rid = await book(units[1], addDays(today, 50), 2);
+    const desk = await registerPayment(db, {
+      reservationId: rid,
+      method: "transfer",
+      amountCents: 50_000_00,
+      ref: randomUUID(),
+    });
+    expect(desk.ok).toBe(true);
+    const deposit = await must(
+      db
+        .from("payments")
+        .insert({
+          org_id: orgA,
+          property_id: prop,
+          provider: "mercadopago",
+          provider_payment_id: `t-${randomUUID()}`,
+          amount_cents: 30_000_00,
+          currency: "ARS",
+          status: "approved",
+          paid_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single(),
+    );
+    for (let i = 0; i < 2; i++)
+      expect(
+        (
+          await db.rpc("apply_quote_payment", {
+            p_payment_id: deposit.id,
+            p_reservation_id: rid,
+          })
+        ).error,
+      ).toBeNull();
+    expect(Number((await stay(rid)).paid_cents)).toBe(80_000_00);
+  });
+
+  it("a quien ya hizo el check-in no se lo marca como que no vino", async () => {
+    const rid = await book(units[1], addDays(today, 60), 1);
+    await must(
+      db
+        .from("reservations")
+        .update({ status: "checked_in" })
+        .eq("id", rid)
+        .select("id"),
+    );
+    expect(await markNoShow(db, rid, { source: "system" })).toMatchObject({
+      ok: false,
+      error: "estado_invalido",
+    });
+    expect((await stay(rid)).status).toBe("checked_in");
+  });
+
+  it("una tarea no puede sacar el bloqueo de otro alojamiento", async () => {
+    const block = await must(
+      db.rpc("block_unit", {
+        p_unit_id: units[4],
+        p_starts_on: addDays(today, 70),
+        p_ends_on: addDays(today, 72),
+        p_source: "maintenance",
+        p_reason: "Pintura",
+      }),
+    );
+    const blocks = async () =>
+      (
+        await must(
+          db.from("inventory_blocks").select("id").eq("unit_id", units[4]),
+        )
+      ).length;
+    expect(await blocks()).toBe(1);
+    const row = await must(
+      db.from("inventory_blocks").select("id").eq("unit_id", units[4]).single(),
+    );
+    expect(block).toBeTruthy();
+    const task = await must(
+      db
+        .from("tasks")
+        .insert({
+          org_id: orgA,
+          property_id: propTwo,
+          unit_id: units[4],
+          type: "maintenance",
+          title: "Trampa",
+          origin: "staff",
+          source_ref: `block:${row.id}`,
+        })
+        .select("id")
+        .single(),
+    );
+    await resolveMaintenance(db, task.id, propTwo, staff());
+    expect(await blocks()).toBe(1);
+  });
+
+  it("limpieza no escribe tareas ni unidades por su cuenta, ni lee tareas con huéspedes o el registro", async () => {
+    const c = users.cleaner.client;
+    expect(
+      (
+        await c.from("tasks").insert({
+          org_id: orgA,
+          property_id: prop,
+          type: "maintenance",
+          title: "x",
+          origin: "staff",
+        })
+      ).error,
+    ).not.toBeNull();
+    const { data: unit } = await c
+      .from("units")
+      .update({ active: false })
+      .eq("id", units[0])
+      .select("id");
+    expect(unit ?? []).toEqual([]);
+    await must(
+      db
+        .from("tasks")
+        .insert({
+          org_id: orgA,
+          property_id: prop,
+          type: "overbooking",
+          title: "Ana Prueba sin lugar",
+          origin: "system",
+        })
+        .select("id"),
+    );
+    const types = (u: TestUser) =>
+      u.client
+        .from("tasks")
+        .select("type")
+        .eq("property_id", prop)
+        .eq("type", "overbooking");
+    expect((await types(users.cleaner)).data).toEqual([]);
+    expect((await types(users.reception)).data).toHaveLength(1);
+    expect(
+      (await c.from("audit_log").select("id").eq("org_id", orgA).limit(1)).data,
+    ).toEqual([]);
+  });
+
+  it("el rol vale solo en el alojamiento donde se dio", async () => {
+    // Recepción en Dos y limpieza en Uno: no ve la plata ni las reservas de Uno.
+    const extra = await must(
+      db
+        .from("memberships")
+        .insert({
+          user_id: users.cleaner.id,
+          org_id: orgA,
+          property_id: propTwo,
+          role: "reception",
+        })
+        .select("id")
+        .single(),
+    );
+    for (const t of [
+      "cash_sessions",
+      "invoices",
+      "reservations",
+      "payments",
+    ] as const)
+      expect(
+        (
+          await users.cleaner.client
+            .from(t)
+            .select("id")
+            .eq("property_id", prop)
+            .limit(1)
+        ).data,
+        t,
+      ).toEqual([]);
+    const can = async (p: string) =>
+      (
+        await users.cleaner.client.rpc("can_view_guest_docs", {
+          p_org: orgA,
+          p_property: p,
+        })
+      ).data;
+    expect(await can(prop)).toBe(false);
+    expect(await can(propTwo)).toBe(true);
+    await db.from("memberships").delete().eq("id", extra.id);
+  });
+
+  it("la ficha online se completa una vez, y los archivos sueltos se borran solos", async () => {
+    const rid = await book(units[1], addDays(today, 80), 1);
+    const path = await storeGuestFile(
+      db,
+      prop,
+      rid,
+      Buffer.from([0xff, 0xd8, 0xff, 9]),
+    );
+    const loose = await storeGuestFile(
+      db,
+      prop,
+      rid,
+      Buffer.from([0xff, 0xd8, 0xff, 8]),
+    );
+    const save = () =>
+      db.rpc("save_guest_registrations", {
+        p_reservation_id: rid,
+        p_people: [
+          { first_name: "Ana", last_name: "Prueba", document_photo_path: path },
+        ],
+        p_via: "online",
+        p_retain_until: addDays(today, 90),
+      });
+    expect((await save()).error).toBeNull();
+    expect((await save()).error?.message).toContain("ficha_completa");
+    await trashGuestFiles(db, [path, loose]);
+    const old = () =>
+      must(
+        db
+          .from("guest_file_trash")
+          .update({ created_at: "2020-01-01T00:00:00Z" })
+          .in("path", [path, loose])
+          .select("path"),
+      );
+    await old();
+    await sweepGuestFiles(db);
+    expect(await readGuestFile(db, loose)).toBeNull();
+    expect(await readGuestFile(db, path)).not.toBeNull();
+    // Al borrar la ficha, la ruta queda anotada en la misma transacción.
+    await must(
+      db
+        .from("guest_registrations")
+        .delete()
+        .eq("reservation_id", rid)
+        .select("id"),
+    );
+    expect(await old()).toEqual([{ path }]);
+    await sweepGuestFiles(db);
+    expect(await readGuestFile(db, path)).toBeNull();
+    expect(
+      (await users.owner.client.from("guest_file_trash").select("path")).error,
+    ).not.toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import type { CloseReport } from "@/domain/pms/daily-close";
 import { getPanelContext } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
-import { getDesk, NO_DESK } from "@/lib/desk";
+import { getDesk, NO_DESK, NO_MANAGE } from "@/lib/desk";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { dailyCloseAction } from "../actions";
@@ -51,6 +51,7 @@ export default async function CierresPage() {
   const desk = ctx.current && (await getDesk(ctx.current.id));
   if (!desk)
     return <EmptyState title="Cierres diarios" description={NO_DESK} />;
+  if (!desk.manager) return <EmptyState title="Cierres diarios" description={NO_MANAGE} />;
   const supabase = await createClient();
   const { data } = await supabase
     .from("daily_closes")

@@ -36,7 +36,7 @@ export async function setMigrationMarkAction(
   const { propertyId, mark, checked } = parsed.data;
   const ctx = await getPanelContext();
   const prop = ctx.properties.find((p) => p.id === propertyId);
-  if (!prop || !canManage(ctx, prop.orgId))
+  if (!prop || !canManage(ctx, prop.orgId, prop.id))
     return {
       ok: false,
       message:

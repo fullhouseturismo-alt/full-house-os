@@ -39,7 +39,7 @@ const INVALID = "Revisá los datos: hay algún campo inválido.";
 async function managedProperty(propertyId: string) {
   const ctx = await getPanelContext();
   const prop = ctx.properties.find((p) => p.id === propertyId);
-  if (!prop || !canManage(ctx, prop.orgId)) return null;
+  if (!prop || !canManage(ctx, prop.orgId, prop.id)) return null;
   return prop;
 }
 

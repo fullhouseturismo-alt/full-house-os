@@ -45,7 +45,7 @@ export default async function MigracionPage() {
     );
   }
   const current = ctx.current;
-  const editable = canManage(ctx, current.orgId);
+  const editable = canManage(ctx, current.orgId, current.id);
   const today = toLocalDateString(new Date());
   const lastDay = addDays(today, MIGRATION_HORIZON_DAYS - 1);
   const supabase = await createClient();

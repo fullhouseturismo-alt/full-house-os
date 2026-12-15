@@ -1,6 +1,8 @@
 // Errores de recepción, cuenta y caja: la base devuelve un código corto y acá se traduce a una
 // frase que le sirve a quien está en el mostrador.
 export const DESK_ERROR_TEXT = {
+  ficha_completa: "El check-in ya estaba hecho. Si hay que corregir algo, avisá en recepción.",
+  pago_invalido: "Ese pago no corresponde a esta reserva.",
   reserva_inexistente: "No encontré esa reserva.",
   estado_invalido: "La reserva no está en un estado que permita eso. Recargá la página.",
   llegada_futura: "Todavía no es el día de llegada. Si vino antes, primero cambiá las fechas de la reserva.",

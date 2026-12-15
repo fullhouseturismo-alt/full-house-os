@@ -116,7 +116,7 @@ export async function resolveMaintenanceAction(
     .eq("property_id", ops.propertyId)
     .maybeSingle();
   if (!t) return no("No encontré esa tarea.");
-  const r = await resolveMaintenance(db, t.id, ops.userId);
+  const r = await resolveMaintenance(db, t.id, ops.propertyId, ops.userId);
   if (!r.ok) return no(r.message);
   refresh();
   return { ok: true };

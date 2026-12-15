@@ -30,7 +30,7 @@ const MAX_FEEDS_PER_UNIT = 10;
 async function managedProperty(propertyId: string) {
   const ctx = await getPanelContext();
   const prop = ctx.properties.find((p) => p.id === propertyId);
-  if (!prop || !canManage(ctx, prop.orgId)) return null;
+  if (!prop || !canManage(ctx, prop.orgId, prop.id)) return null;
   return prop;
 }
 

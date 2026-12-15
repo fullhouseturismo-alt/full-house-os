@@ -30,7 +30,7 @@ import type { FormState } from "./actions";
 
 async function manager() {
   const ctx = await getPanelContext();
-  if (!ctx.current || !canManage(ctx, ctx.current.orgId)) return null;
+  if (!ctx.current || !canManage(ctx, ctx.current.orgId, ctx.current.id)) return null;
   return {
     property: ctx.current,
     userId: ctx.user.id,

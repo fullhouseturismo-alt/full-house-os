@@ -162,7 +162,7 @@ export default async function OperacionesPage({
       <PageHeader
         title="Limpieza y mantenimiento"
         description={
-          <span className="first-letter:uppercase">
+          <span className="block first-letter:uppercase">
             {formatLongDate(`${date}T12:00:00Z`)}
           </span>
         }

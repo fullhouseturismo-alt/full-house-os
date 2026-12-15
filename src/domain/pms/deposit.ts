@@ -276,15 +276,6 @@ async function reserve(
   if (existing) {
     const r = await confirmReservation(db, existing.id, actor);
     if (!r.ok) return { ok: false, error: r.error };
-    // Solo el monto cobrado (suma de pagos aprobados de la cotización, así retomar no suma dos
-    // veces). No toca fechas ni unidades: eso es del candado.
-    const { data: paid } = await db
-      .from("payments")
-      .select("amount_cents")
-      .eq("quote_id", q.id)
-      .eq("status", "approved");
-    const paidCents = (paid ?? []).reduce((t, p) => t + Number(p.amount_cents), 0);
-    await db.from("reservations").update({ paid_cents: paidCents }).eq("id", existing.id);
     return { ok: true, reservationId: existing.id };
   }
   const created = await createReservation(
@@ -304,7 +295,8 @@ async function reserve(
       children: items.children ?? 0,
       childrenAges: items.children_ages?.length ? items.children_ages : null,
       totalCents: Number(q.total_cents),
-      paidCents: input.amountCents,
+      // El pago se suma después, por un solo camino: apply_quote_payment.
+      paidCents: 0,
       currency: q.currency === "USD" ? "USD" : "ARS",
     },
     actor,
@@ -460,10 +452,12 @@ export async function settleDeposit(
   }
 
   const reservationId = reserved.reservationId;
-  await db
-    .from("payments")
-    .update({ reservation_id: reservationId })
-    .eq("id", paymentId);
+  // Une el pago con la reserva y lo suma una sola vez, sin pisar lo cobrado en el mostrador.
+  const { error: applyError } = await db.rpc("apply_quote_payment", {
+    p_payment_id: paymentId,
+    p_reservation_id: reservationId,
+  });
+  if (applyError) throw applyError;
   await postPaymentToFolio(db, q, input, paymentId, reservationId);
   const { data: res } = await db
     .from("reservations")

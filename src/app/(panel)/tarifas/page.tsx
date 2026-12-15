@@ -126,7 +126,7 @@ export default async function TarifasPage({
       if (v !== undefined && v !== "") p.set(k, String(v));
     return `/tarifas?${p.toString()}`;
   };
-  const editable = canManage(ctx, current.orgId);
+  const editable = canManage(ctx, current.orgId, current.id);
 
   return (
     <div className="mx-auto max-w-[1600px]">

@@ -4,11 +4,18 @@ import type { Database } from "@/lib/supabase/database.types";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import { DOCUMENT_TYPES, type DocumentType } from "./registrations";
 
-export async function listRegistrations(db: SupabaseClient<Database>, propertyId: string, from: string, to: string) {
+export async function listRegistrations(
+  db: SupabaseClient<Database>,
+  propertyId: string,
+  from: string,
+  to: string,
+) {
   const { data, error } = await fetchAllPages((a, b) =>
     db
       .from("guest_registrations")
-      .select("id, first_name, last_name, document_type, nationality, birth_date, address, vehicle_plate, extra, is_primary, completed_via, reservation_id, reservations!inner(check_in, check_out, reservation_units(units(name)))")
+      .select(
+        "id, first_name, last_name, document_type, nationality, birth_date, address, vehicle_plate, extra, is_primary, completed_via, reservation_id, reservations!inner(check_in, check_out, reservation_units(units(name)))",
+      )
       .eq("property_id", propertyId)
       .gte("reservations.check_in", from)
       .lte("reservations.check_in", to)
@@ -39,6 +46,13 @@ export async function listRegistrations(db: SupabaseClient<Database>, propertyId
         online: g.completed_via === "online",
       };
     })
-    .sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.reservationId.localeCompare(b.reservationId) || Number(b.isPrimary) - Number(a.isPrimary));
+    .sort(
+      (a, b) =>
+        a.checkIn.localeCompare(b.checkIn) ||
+        a.reservationId.localeCompare(b.reservationId) ||
+        Number(b.isPrimary) - Number(a.isPrimary),
+    );
 }
-export type RegistrationRow = Awaited<ReturnType<typeof listRegistrations>>[number];
+export type RegistrationRow = Awaited<
+  ReturnType<typeof listRegistrations>
+>[number];

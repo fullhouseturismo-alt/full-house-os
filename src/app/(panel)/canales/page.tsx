@@ -74,7 +74,7 @@ export default async function CanalesPage({
   const sp = await searchParams;
   const tabParam = textParam(sp.seccion) as ChannelTab;
   const tab: ChannelTab = TABS.includes(tabParam) ? tabParam : "salud";
-  const editable = canManage(ctx, current.orgId);
+  const editable = canManage(ctx, current.orgId, current.id);
   const now = new Date();
   const today = toLocalDateString(now);
   const supabase = await createClient();

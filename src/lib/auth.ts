@@ -25,7 +25,14 @@ export type PanelProperty = {
 
 export type PanelContext = {
   user: { id: string; email: string };
-  roles: { orgId: string; orgName: string; orgKind: OrgKind; role: Role }[];
+  roles: {
+    /** null: vale en todos los alojamientos de la organización. */
+    propertyId: string | null;
+    orgId: string;
+    orgName: string;
+    orgKind: OrgKind;
+    role: Role;
+  }[];
   isAgency: boolean;
   isAgencyAdmin: boolean;
   properties: PanelProperty[];
@@ -37,7 +44,10 @@ export const getCurrentUser = cache(async () => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
-  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+  return {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : "",
+  };
 });
 
 export const getPanelContext = cache(async (): Promise<PanelContext> => {
@@ -48,7 +58,7 @@ export const getPanelContext = cache(async (): Promise<PanelContext> => {
   const [membershipsRes, propertiesRes] = await Promise.all([
     supabase
       .from("memberships")
-      .select("org_id, role, organizations(name, kind)")
+      .select("org_id, property_id, role, organizations(name, kind)")
       .eq("user_id", user.id),
     supabase
       .from("properties")
@@ -61,6 +71,7 @@ export const getPanelContext = cache(async (): Promise<PanelContext> => {
       ? [
           {
             orgId: m.org_id,
+            propertyId: m.property_id,
             orgName: m.organizations.name,
             orgKind: m.organizations.kind,
             role: m.role,

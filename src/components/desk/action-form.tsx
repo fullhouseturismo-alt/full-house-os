@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; message: string };
+export type ActionResult =
+  { ok: true; message?: string } | { ok: false; message: string };
 
 export function ActionForm({
   action,
@@ -17,6 +18,7 @@ export function ActionForm({
   confirm,
   className = "space-y-3",
   size,
+  keep = false,
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
   submit: ReactNode;
@@ -28,6 +30,8 @@ export function ActionForm({
   /** Si está, el primer clic pregunta y el segundo ejecuta. */
   confirm?: string;
   className?: string;
+  /** Para configuraciones: al guardar deja lo escrito en vez de volver a los valores iniciales. */
+  keep?: boolean;
 }) {
   const router = useRouter();
   const ref = useRef<string | null>(null);
@@ -54,12 +58,19 @@ export function ActionForm({
         setAsking(false);
         if (r.ok) {
           ref.current = null;
-          form.reset();
+          if (keep)
+            form
+              .querySelectorAll<HTMLInputElement>("input[type=file]")
+              .forEach((i) => (i.value = ""));
+          else form.reset();
           router.refresh();
         }
       } catch {
         // Sin respuesta no sabemos si se guardó: se conserva la clave para reintentar sin duplicar.
-        setResult({ ok: false, message: "Se cortó la conexión. Probá de nuevo: no se duplica." });
+        setResult({
+          ok: false,
+          message: "Se cortó la conexión. Probá de nuevo: no se duplica.",
+        });
       }
     });
   }
@@ -70,11 +81,15 @@ export function ActionForm({
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       {children}
-      {asking && confirm && <p className="text-sm text-muted-foreground">{confirm}</p>}
+      {asking && confirm && (
+        <p className="text-sm text-muted-foreground">{confirm}</p>
+      )}
       {result && (result.ok ? result.message : true) && (
         <p
           role={result.ok ? "status" : "alert"}
-          data-testid={testId ? `${testId}-${result.ok ? "ok" : "error"}` : undefined}
+          data-testid={
+            testId ? `${testId}-${result.ok ? "ok" : "error"}` : undefined
+          }
           className={
             result.ok
               ? "rounded-lg border border-success/50 bg-success/10 px-3 py-2 text-sm"
@@ -89,7 +104,12 @@ export function ActionForm({
           {pending ? "Guardando..." : asking ? "Sí, confirmar" : submit}
         </Button>
         {asking && (
-          <Button type="button" variant="ghost" size={size} onClick={() => setAsking(false)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size={size}
+            onClick={() => setAsking(false)}
+          >
             No
           </Button>
         )}

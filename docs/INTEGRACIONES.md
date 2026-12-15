@@ -182,6 +182,8 @@ Despegar: Channex lo conecta por su programa de marca blanca. Para un hotel real
 - Comprobantes para turistas extranjeros: preparados y apagados hasta que el contador del hotel valide el tratamiento.
 - Variables: `AFIPSDK_ACCESS_TOKEN`, `ARCA_MODE=homologation|production`.
 
+- **Implementado** (día 9): `@afipsdk/afip.js` 1.3.0 en `src/integrations/afipsdk/`. Métodos usados: `getLastVoucher`, `createVoucher`, `getVoucherInfo`. El PDF lo arma el sistema con `pdf-lib` y `qrcode`. Emitir de verdad necesita las tres cosas: `AFIPSDK_ACCESS_TOKEN`, `ARCA_MODE=production` y el alojamiento en "Facturar de verdad" con su certificado. No se probó todavía contra ARCA: falta la cuenta de Afip SDK.
+
 ## ElevenLabs
 
 - Transcripción: `POST https://api.elevenlabs.io/v1/speech-to-text` con el archivo y el modelo de `ELEVENLABS_STT_MODEL`. Scribe v2 cuesta USD 0,22 por hora de audio (PROXY, tabla de precios citada por Stork.AI). Confirmar id del modelo.
@@ -195,6 +197,7 @@ Despegar: Channex lo conecta por su programa de marca blanca. Para un hotel real
 - Eventos por webhook firmado: entregado, abierto, clic, rebote, queja. Guardar en `email_events` y actualizar `suppressions`.
 - Baja con un clic: encabezados `List-Unsubscribe` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` en todo email de marketing (lo exigen Gmail y Yahoo para remitentes masivos).
 - Plantillas con React Email.
+- **Implementado** (día 9): envío por la API REST en `src/integrations/resend/`, usado por el reporte del cierre diario. Necesita `RESEND_MODE=live`, `RESEND_API_KEY` y `RESEND_FROM` con dominio verificado; si falta algo, queda simulado y el reporte se ve igual en el panel.
 
 ## Meta: públicos personalizados para retargeting
 

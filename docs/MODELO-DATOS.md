@@ -82,7 +82,10 @@ Agregado el día 2 (migraciones `20261211170000` a `20261211171000`):
   - `finance`: dueño, encargado, recepción y la agencia con acceso `full` (cuentas, pagos, caja, facturas, ficha de pasajeros).
   - `management`: dueño, encargado y la agencia con acceso `full` (`costs`, `budgets`, `kpi_daily`).
 - `private.org_table(tabla, área, roles)` arma RLS, trigger de `updated_at` y políticas de cada tabla. Sin roles de escritura, la tabla solo la escriben webhooks y tareas (por ejemplo `reservations` y `reservation_units`: el día 7 se escriben solo con `reserve_inventory()`).
-- Pendiente para el día 9: hoy `housekeeping` y `maintenance` leen las tablas `ops` de todo el cliente, no solo de su alojamiento.
+- Alcance por alojamiento (día 9): políticas restrictivas `<tabla>_property`. `my_property_ids()` para lo operativo y `my_property_ids_as(roles)` para plata, fichas y reservas: el rol vale en el alojamiento donde se dio.
+- `housekeeping` y `maintenance` leen solo tareas de limpieza y mantenimiento, no escriben `tasks` ni `units` directo (lo hace el panel, que controla y deja registro) y no leen `audit_log`.
+- Plata, cuentas, caja, fichas y cierres no se escriben desde el navegador: solo con funciones de base que ejecuta el servidor.
+- `daily_closes`: un cierre por alojamiento y fecha, con el reporte en `report`; lo lee gerencia. `guest_file_trash`: archivos de fichas para borrar del depósito; sin acceso desde el navegador.
 - `guest_registrations.document_number_encrypted` no tiene permiso de lectura para la interfaz (se lee el día 9 con una función que registra el acceso).
 - `webhook_events` y `eval_runs` no tienen `org_id` ni políticas: solo los usa la clave secreta.
 - `availability(property, check_in, check_out, channel?)`: por tipo y noche, unidades activas menos reservas activas (con y sin unidad asignada) menos bloqueos, con la marca `verified` según la fuente de verdad del alojamiento. Corre con los permisos de quien la llama.

@@ -17,7 +17,11 @@ export async function getOps(propertyId: string) {
     .eq("id", propertyId)
     .maybeSingle();
   if (!p) return null;
-  const roles = ctx.roles.filter((r) => r.orgId === p.org_id).map((r) => r.role);
+  const roles = ctx.roles
+    .filter(
+      (r) => r.orgId === p.org_id && (!r.propertyId || r.propertyId === p.id),
+    )
+    .map((r) => r.role);
   const clean = ctx.isAgencyAdmin || roles.some((r) => CLEAN.has(r));
   const fix = ctx.isAgencyAdmin || roles.some((r) => FIX.has(r));
   if (!clean && !fix) return null;
@@ -34,5 +38,10 @@ export async function getOps(propertyId: string) {
 
 /** Solo limpieza o mantenimiento en todos lados: el panel les muestra nada más que Operaciones. */
 export function onlyOps(ctx: PanelContext): boolean {
-  return ctx.roles.length > 0 && ctx.roles.every((r) => r.role === "housekeeping" || r.role === "maintenance");
+  return (
+    ctx.roles.length > 0 &&
+    ctx.roles.every(
+      (r) => r.role === "housekeeping" || r.role === "maintenance",
+    )
+  );
 }

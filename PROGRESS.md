@@ -2,12 +2,12 @@
 
 ## Estado actual
 
-- **Día en curso:** 8 terminado. Channex conectado en staging: el alojamiento demo está creado allá con sus 3 tipos y tarifas, se mandaron 30 días de disponibilidad y precios (leídos de vuelta, coinciden) y una reserva de prueba de Booking hecha en Channex entró sola al sistema. Choques de OTA se guardan sin pisar nada y con alerta. Respaldo iCal (cada 15 min) y Pxsol simulado. Certificación de Channex: las 11 pruebas hechas en staging el 14/12 y verificadas en Channex; falta mandar el formulario (respuestas en `docs/CHANNEX-CERTIFICACION.md`). Falta también que las tareas en segundo plano corran solas en la nube (hoy corren con `npm run trigger:dev` en la compu).
+- **Día en curso:** 9 terminado. Recepción, check-in online, ficha de pasajeros, cuenta, caja por turno, cierre diario, factura, limpieza y mantenimiento andando en la demo. La factura es **simulada** (falta la cuenta de Afip SDK) y el reporte del cierre se ve en el panel pero no sale por email (falta un dominio verificado en Resend). Channex: falta mandar el formulario de certificación (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluido el cierre de las 3:00 y el borrado de fichas vencidas, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 9: recepción, caja y ARCA)
-- **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Matías elige al terminar el día 9.
+- **Próximo comando:** `/siguiente` (día 10: motor de reservas web)
+- **Modo:** una sesión (19 días) o dos frentes desde el día 10 (15 días). Falta que Matías elija.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
-- **Última actualización:** 12/12/2026
+- **Última actualización:** 15/12/2026
 
 ## Plan de 19 días
 
@@ -20,7 +20,7 @@
 - [x] Día 6: pruebas del vendedor, humanización, seguimientos, puntaje de lead, historial La Guarida
 - [x] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
 - [x] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
-- [ ] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
+- [x] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
 - [ ] Día 10: motor de reservas web
 - [ ] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4)
 - [ ] Día 12: centro de pauta (ingesta, atribución, CPQL, ROAS real, lectura de 4 partes, públicos de retargeting)
@@ -98,6 +98,25 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 9
+
+Todo en **Complejo Sierras Demo**. La factura dice "sin validez fiscal": es de prueba.
+
+1. **Reserva para hoy:** Reservas → Nueva reserva → tu nombre y teléfono → llegada hoy, salida mañana → una cabaña → Crear reserva. En el detalle tocá **Cuenta y check-in**.
+2. **Check-in online desde tu celular:** en "Pasajeros" tocá **Copiar link de check-in online**, mandátelo y completalo con datos inventados, firmando con el dedo. Al volver a la estadía aparecen los pasajeros. El número de documento no se ve hasta tocar **Ver números de documento**.
+3. **Caja:** Caja y facturación → poné 20.000 → **Abrir caja**.
+4. **Check-in en el mostrador:** Recepción → tu nombre → llave → **Hacer el check-in**. Si la cabaña figura sucia, te avisa y hay que tildar que la entregás igual.
+5. **Consumo del bar:** **Cargar consumo o extra** → "Cerveza", cantidad 2, precio 5.000. El saldo sube 10.000.
+6. **Cobro en dos partes:** en **Cobrar**, una parte con Mercado Pago y el resto en efectivo. El saldo queda en cero.
+7. **Datos fiscales de prueba:** Caja y facturación → Facturas → Cargar los datos → razón social inventada, CUIT 20-11111111-2, Responsable inscripto, punto de venta 3 → Guardar.
+8. **Factura y check-out:** en la estadía, **Emitir factura** → **Ver PDF**. Después **Hacer el check-out**. La cabaña pasa sola a limpieza.
+9. **Cerrar la caja:** poné lo que "contaste" en cada medio. Probá con 500 de menos en efectivo: pide una nota. Cerrala y abrí el turno en "Turnos anteriores".
+10. **Limpieza:** en una terminal, cambiando el email por uno tuyo que no uses en el panel (sirve tuemail+limpieza@gmail.com):
+    `node --env-file=.env.local scripts/usuario-demo.mjs tuemail+limpieza@gmail.com limpieza`
+    Entrá desde el celular con ese email: se ve solo "Limpieza y mantenimiento", sin nombres de huéspedes. Tocá **Marcar lista** en una cabaña y mirá en Recepción el aviso "Recién listas".
+11. **Cierre diario:** Caja y facturación → Cierres diarios → **Hacer el cierre de ayer**. En la demo van a aparecer avisos de reservas viejas sin check-in: es normal.
+12. **Ficha para el municipio:** Recepción → Ficha de pasajeros → **Excel** y **PDF**.
 
 ### Consultas de más de 1000 filas (14/12)
 
@@ -233,6 +252,12 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 | Vercel | **Falla** | El inicio de sesión con `/mcp` da "No se pudo iniciar sesión" después de autorizar (tres intentos). Se resuelve el día 1 conectando Vercel al repositorio de GitHub desde vercel.com |
 
 ## Decisiones pendientes
+
+- **Una sesión o dos frentes:** desde el día 10 se puede seguir con una sola sesión (19 días) o dividir en dos copias de trabajo en paralelo (15 días). Ver "Dos frentes en paralelo".
+- **Descuentos y devoluciones en recepción:** hoy los hace solo el dueño o encargado. ¿Lo dejamos así o recepción puede hasta cierto monto?
+- **Plazo de guarda de las fichas:** quedó en 12 meses y cada hotel lo cambia. Hay que confirmar el plazo legal de cada localidad.
+- **Cuenta de Afip SDK:** hace falta para probar contra ARCA de verdad (homologación). Sin ella la factura sigue simulada. La guía para el contador está en `docs/GUIA-CONTADOR-ARCA.md`.
+- **Qué no entró en el día 9:** foto en las tareas de mantenimiento, facturas en dólares y comprobantes para turistas extranjeros (apagados hasta que los valide el contador). Tampoco hay pantalla para sumar gente del equipo: hoy se hace con un script, y va con el alta guiada del día 19.
 
 - **Mandar el formulario de certificación de Channex:** las pruebas están hechas y las respuestas en `docs/CHANNEX-CERTIFICACION.md`. Lo mandás vos con tu nombre, email y empresa (yo no cargo tus datos en sitios de afuera). Después Channex pide una videollamada compartiendo pantalla: ¿quién la atiende?
 - **Estadía mínima "de paso":** a Channex le mandamos la mínima por día de llegada; la que se mide en cualquier noche de la estadía (`min_stay_through`) no la soportamos todavía. Va de la mano con la decisión del día 7 sobre fines de semana largos.

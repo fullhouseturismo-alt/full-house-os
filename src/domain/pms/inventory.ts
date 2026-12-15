@@ -301,6 +301,7 @@ async function setStatus(
   status: Status,
   actor: Actor,
   extra: { cancel_reason?: string; cancelled_at?: string } = {},
+  from: Status[] = ACTIVE,
 ): Promise<Result<null>> {
   const { data: r } = await db
     .from("reservations")
@@ -308,14 +309,16 @@ async function setStatus(
     .eq("id", reservationId)
     .maybeSingle();
   if (!r) return { ok: false, error: "reserva_inexistente" };
-  if (!ACTIVE.includes(r.status))
-    return { ok: false, error: "estado_invalido" };
-  const { error } = await db
+  if (!from.includes(r.status)) return { ok: false, error: "estado_invalido" };
+  const { data: changed, error } = await db
     .from("reservations")
     .update({ status, ...extra })
     .eq("id", reservationId)
-    .in("status", ACTIVE);
+    .in("status", from)
+    .select("id");
   if (error) return { ok: false, error: "desconocido", detail: error.message };
+  // Cambió de estado mientras tanto (por ejemplo, recepción hizo el check-in).
+  if (!changed.length) return { ok: false, error: "estado_invalido" };
   await audit(db, r.org_id, actor, `reservation_${status}`, reservationId, {
     from: r.status,
     to: status,
@@ -352,14 +355,16 @@ export async function markNoShow(
   reservationId: string,
   actor: Actor,
 ): Promise<Result<null>> {
-  const r = await setStatus(db, reservationId, "no_show", actor);
+  const r = await setStatus(db, reservationId, "no_show", actor, {}, [
+    "tentative",
+    "confirmed",
+  ]);
   if (!r.ok) return r;
   const { error } = await db.rpc("settle_no_show", {
     p_reservation_id: reservationId,
     p_user: actor.userId ?? undefined,
   });
-  if (error)
-    return { ok: false, error: "desconocido", detail: error.message };
+  if (error) return { ok: false, error: "desconocido", detail: error.message };
   return r;
 }
 
