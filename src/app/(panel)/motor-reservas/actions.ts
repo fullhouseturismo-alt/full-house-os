@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { translateHotelTexts } from "@/ai/translate";
 import { webTexts } from "@/domain/booking-engine/admin";
+import { loadWebOffers } from "@/domain/booking-engine/search";
 import {
   BookingEngineSettings,
   bookingEngineSettings,
@@ -219,6 +220,28 @@ export async function saveDescriptionAction(fd: FormData): Promise<FormResult> {
   if (error || !data.length) return no(FAILED);
   revalidatePath("/motor-reservas");
   return { ok: true, message: "Descripción guardada." };
+}
+
+/** Qué extras van con la seña y cuáles se pagan en el hotel. Solo escribe los que cambiaron. */
+export async function saveExtraPaymentAction(
+  fd: FormData,
+): Promise<FormResult> {
+  const o = await open(fd);
+  if (!o) return no(NO_MANAGE);
+  for (const offer of await loadWebOffers(o.db, o.p.id, o.p.currency)) {
+    const pay = str(fd, `pay-${offer.id}`);
+    if (pay !== "deposit" && pay !== "property") continue;
+    if ((pay === "deposit") === offer.withDeposit) continue;
+    const { data, error } = await o.db
+      .from("offers")
+      .update({ pay_at_property: pay === "property" })
+      .eq("id", offer.id)
+      .eq("property_id", o.p.id)
+      .select("id");
+    if (error || !data.length) return no(FAILED);
+  }
+  revalidatePath("/motor-reservas");
+  return { ok: true, message: "Guardado. Vale para las reservas nuevas." };
 }
 
 export async function translateAction(fd: FormData): Promise<FormResult> {

@@ -134,14 +134,5 @@ export function Notice({ children, testId }: { children: ReactNode; testId?: str
   );
 }
 
-export function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-3 ${strong ? "text-base font-semibold" : ""}`}>
-      <dt>{label}</dt>
-      <dd className="text-right">{value}</dd>
-    </div>
-  );
-}
-
 export const primaryButton =
   "inline-flex h-12 items-center justify-center rounded-lg bg-primary px-5 text-base font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60";

@@ -14,7 +14,7 @@ export type WebHotel = {
   propertyId: string;
   typeId: string;
   planId: string;
-  offers: { breakfast: string; barbecue: string };
+  offers: { breakfast: string; barbecue: string; wine: string };
   today: string;
   /** Fecha a `n` días de hoy. */
   day: (n: number) => string;
@@ -145,6 +145,13 @@ export async function createWebHotel(db: Db): Promise<WebHotel> {
           price_cents: 45_000_00,
           windows: ["pre_arrival_7d" as const],
         },
+        {
+          ...base,
+          name: "Vino de bienvenida",
+          category: "drinks" as const,
+          price_cents: 20_000_00,
+          windows: ["booking" as const],
+        },
       ])
       .select("id, name"),
   );
@@ -160,6 +167,7 @@ export async function createWebHotel(db: Db): Promise<WebHotel> {
     offers: {
       breakfast: offer("Desayuno serrano"),
       barbecue: offer("Kit de asado"),
+      wine: offer("Vino de bienvenida"),
     },
     today,
     day,

@@ -6,6 +6,7 @@ import { loadStayData } from "@/domain/booking/load";
 import { quoteStay, type QuoteData, type QuoteFailure, type StayQuote } from "@/domain/booking/quote";
 import { addDays, nearestAlternatives, type StayRequest } from "@/domain/booking/stay";
 import type { Database } from "@/lib/supabase/database.types";
+import { chargedWithDeposit } from "./extras";
 
 type Db = SupabaseClient<Database>;
 export const WEB_CHANNEL = "direct_web" as const;
@@ -100,6 +101,8 @@ export type WebOffer = {
   name: string;
   description: string | null;
   priceCents: number;
+  /** Entra en la seña; si no, se paga en el hotel. */
+  withDeposit: boolean;
   window: (typeof PRE_ARRIVAL)[number];
 };
 
@@ -107,7 +110,7 @@ export type WebOffer = {
 export async function loadWebOffers(db: Db, propertyId: string, currency: string): Promise<WebOffer[]> {
   const { data, error } = await db
     .from("offers")
-    .select("id, name, description, price_cents, windows")
+    .select("id, name, description, price_cents, windows, category, pay_at_property")
     .eq("property_id", propertyId)
     .eq("active", true)
     .eq("currency", currency)
@@ -121,6 +124,7 @@ export async function loadWebOffers(db: Db, propertyId: string, currency: string
     name: o.name,
     description: o.description,
     priceCents: Number(o.price_cents),
+    withDeposit: chargedWithDeposit({ category: o.category, payAtProperty: o.pay_at_property }),
     window: PRE_ARRIVAL.find((w) => o.windows.includes(w)) ?? "booking",
   }));
 }

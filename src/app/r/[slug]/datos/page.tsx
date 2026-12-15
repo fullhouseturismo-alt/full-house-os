@@ -11,17 +11,15 @@ import {
 } from "@/domain/booking-engine/params";
 import { loadWebOffers, WEB_CHANNEL } from "@/domain/booking-engine/search";
 import { hotelText } from "@/domain/booking-engine/settings";
-import { dayText, moneyText, TEXTS } from "@/domain/booking-engine/texts";
+import { dayText, TEXTS } from "@/domain/booking-engine/texts";
 import { createServiceClient } from "@/lib/supabase/service";
 import { ownQuoteId } from "@/lib/web-hold";
-import { GuestForm } from "../client";
+import { GuestStep } from "../client";
 import {
   Benefit,
   getWebProperty,
-  Help,
   Notice,
   primaryButton,
-  Row,
   Shell,
 } from "../shared";
 
@@ -89,7 +87,6 @@ export default async function GuestPage({
         </Notice>
       </Shell>
     );
-  const money = (c: number) => moneyText(lang, c, p.currency);
   const cancellation =
     z.object({ texto: z.string() }).safeParse(policy.data?.cancellation_policy)
       .data?.texto ?? null;
@@ -98,74 +95,77 @@ export default async function GuestPage({
       <a href={back} className="text-sm underline underline-offset-4">
         {t.back}
       </a>
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_22rem]">
-        <section
-          className="h-fit space-y-3 rounded-xl border border-border bg-card p-4 lg:order-2"
-          data-testid="summary"
-        >
-          <h1 className="font-heading text-xl font-semibold">{t.yourStay}</h1>
-          <div className="text-sm">
-            <p className="font-medium">{tr(q.unitType)}</p>
-            <p>
-              {dayText(lang, req.checkIn)} - {dayText(lang, req.checkOut)} (
-              {t.nights(q.nights)})
-            </p>
-            <p>{t.people(req.adults, req.children)}</p>
-            {q.ratePlan.includes && <p>{tr(q.ratePlan.includes)}</p>}
-          </div>
-          <dl className="space-y-1.5 border-t border-border pt-3 text-sm">
-            <Row label={t.lodging} value={money(q.totalCents)} />
-            <Row label={t.depositNow} value={money(q.depositCents)} strong />
-            <Row
-              label={t.balance}
-              value={money(q.totalCents - q.depositCents)}
-            />
-          </dl>
-          <Benefit property={p} lang={lang} />
-          {cancellation && (
-            <p className="text-xs text-muted-foreground">
-              <span className="font-medium">{t.cancellation}:</span>{" "}
-              {tr(cancellation)}
-            </p>
-          )}
-        </section>
-        <GuestForm
-          hidden={{
-            slug: p.slug,
-            type,
-            plan,
-            in: req.checkIn,
-            out: req.checkOut,
-            adults: String(req.adults),
-            ages: s.childrenAges.join(","),
-            lang,
-          }}
-          extras={offers.map((o) => ({
-            id: o.id,
-            name: tr(o.name),
-            description: tr(o.description),
-            price: money(o.priceCents),
-            quantity: t.quantity(tr(o.name)),
-          }))}
-          labels={{
-            extras: t.extras,
-            extrasHint: t.extrasHint,
-            yourData: t.yourData,
-            firstName: t.firstName,
-            lastName: t.lastName,
-            email: t.email,
-            phone: t.phone,
-            phoneHint: t.phoneHint,
-            comment: t.comment,
-            consentEmail: t.consentEmail(p.name),
-            consentWhatsapp: t.consentWhatsapp(p.name),
-            dataText: t.dataText(p.name),
-            continue: t.continue,
-            sending: t.sending,
-          }}
-          help={<Help property={p} lang={lang} />}
-        />
-      </div>
+      <GuestStep
+        lang={lang}
+        currency={p.currency}
+        lodgingCents={q.totalCents}
+        depositPct={q.depositPct}
+        stay={
+          <>
+            <h1 className="font-heading text-xl font-semibold">{t.yourStay}</h1>
+            <div className="text-sm">
+              <p className="font-medium">{tr(q.unitType)}</p>
+              <p>
+                {dayText(lang, req.checkIn)} - {dayText(lang, req.checkOut)} (
+                {t.nights(q.nights)})
+              </p>
+              <p>{t.people(req.adults, req.children)}</p>
+              {q.ratePlan.includes && <p>{tr(q.ratePlan.includes)}</p>}
+            </div>
+          </>
+        }
+        terms={
+          <>
+            <Benefit property={p} lang={lang} />
+            {cancellation && (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-medium">{t.cancellation}:</span>{" "}
+                {tr(cancellation)}
+              </p>
+            )}
+          </>
+        }
+        hidden={{
+          slug: p.slug,
+          type,
+          plan,
+          in: req.checkIn,
+          out: req.checkOut,
+          adults: String(req.adults),
+          ages: s.childrenAges.join(","),
+          lang,
+        }}
+        extras={offers.map((o) => ({
+          id: o.id,
+          name: tr(o.name),
+          description: tr(o.description),
+          priceCents: o.priceCents,
+          withDeposit: o.withDeposit,
+          quantity: t.quantity(tr(o.name)),
+        }))}
+        labels={{
+          extras: t.extras,
+          extrasHint: t.extrasHint,
+          withDeposit: t.extraWithDeposit,
+          atProperty: t.extraAtProperty,
+          lodging: t.lodging,
+          total: t.total,
+          depositNow: t.depositNow,
+          balance: t.balance,
+          yourData: t.yourData,
+          firstName: t.firstName,
+          lastName: t.lastName,
+          email: t.email,
+          phone: t.phone,
+          phoneHint: t.phoneHint,
+          comment: t.comment,
+          consentEmail: t.consentEmail(p.name),
+          consentWhatsapp: t.consentWhatsapp(p.name),
+          dataText: t.dataText(p.name),
+          continue: t.continue,
+          sending: t.sending,
+        }}
+      />
     </Shell>
   );
 }

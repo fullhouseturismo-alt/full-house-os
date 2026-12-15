@@ -15,6 +15,8 @@ const Extras = z.array(
     name: z.string(),
     quantity: z.number().int().min(1),
     unit_price_cents: z.number().int().min(1),
+    /** Entró en la seña. Las reservas anteriores al 15/12/2026 no lo tienen: se pagaban en el hotel. */
+    with_deposit: z.boolean().default(false),
     impression_id: z.uuid().nullish(),
   }),
 );
@@ -119,7 +121,9 @@ export async function bookExtras(
     reservation_id: reservationId,
     type: "request",
     title: `Preparar para ${guestName ?? "el huésped"}: ${extras.map((e) => `${e.quantity} x ${e.name}`).join(", ")}`.slice(0, 200),
-    details: "Lo eligió al reservar por la web. Ya está cargado en su cuenta.",
+    details: `Lo eligió al reservar por la web. Ya está cargado en su cuenta. ${extras
+      .map((e) => `${e.name}: ${e.with_deposit ? "entró en la seña" : "se paga en el hotel"}`)
+      .join(". ")}.`,
     due_at: `${checkIn}T15:00:00Z`,
     origin: "system",
     source_ref: ref,

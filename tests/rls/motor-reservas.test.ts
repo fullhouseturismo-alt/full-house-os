@@ -97,14 +97,18 @@ async function start(i: StartInput): Promise<string> {
   if (!r.ok) throw new Error(r.error);
   return r.quoteId;
 }
-const pay = (quoteId: string, notices: DepositNotices = depositNotices(db)) =>
+const pay = (
+  quoteId: string,
+  notices: DepositNotices = depositNotices(db),
+  amountCents = NIGHT_CENTS * 2 * 0.3,
+) =>
   settleDeposit(
     db,
     {
       quoteId,
       provider: "mercadopago",
       providerPaymentId: `mock-${quoteId}`,
-      amountCents: NIGHT_CENTS * 2 * 0.3,
+      amountCents,
       currency: "ARS",
       simulated: true,
       appBaseUrl: "https://app.test",
@@ -119,7 +123,10 @@ const noon = (h: WebHotel) => localToUtc(h.day(1), "12:00");
 describe("reserva web", () => {
   it("con la seña paga queda confirmada en el calendario, con extras, beneficio y anuncio", async () => {
     const i = await input(a, 5, {
-      extras: [{ offerId: a.offers.breakfast, quantity: 2 }],
+      extras: [
+        { offerId: a.offers.breakfast, quantity: 2 },
+        { offerId: a.offers.wine, quantity: 1 },
+      ],
       consents: { email: true, whatsapp: false },
       attribution: {
         anonymousId: `visita-${a.run}`,
@@ -145,8 +152,13 @@ describe("reserva web", () => {
       created_by_type: "web",
       status: "sent",
       total_cents: NIGHT_CENTS * 2,
-      deposit_cents: NIGHT_CENTS * 0.6,
+      // 30% de alojamiento más desayunos. El vino se paga en el hotel y no cuenta.
+      deposit_cents: 68_400_00,
     });
+    expect(q!.extras).toMatchObject([
+      { offer_id: a.offers.breakfast, with_deposit: true },
+      { offer_id: a.offers.wine, with_deposit: false },
+    ]);
     const { data: consents } = await db
       .from("consents")
       .select("kind, granted, text_shown")
@@ -157,7 +169,7 @@ describe("reserva web", () => {
     ]);
     expect(consents!.every((c) => c.granted && c.text_shown)).toBe(true);
 
-    expect((await pay(quoteId)).status).toBe("confirmed");
+    expect((await pay(quoteId, undefined, 68_400_00)).status).toBe("confirmed");
     const { data: r } = await db
       .from("reservations")
       .select("*, reservation_units(unit_id)")
@@ -166,9 +178,10 @@ describe("reserva web", () => {
     expect(r).toMatchObject({
       status: "confirmed",
       channel: "direct_web",
-      paid_cents: NIGHT_CENTS * 0.6,
+      paid_cents: 68_400_00,
       room_revenue_cents: NIGHT_CENTS * 2,
-      total_cents: NIGHT_CENTS * 2 + 28_000_00,
+      total_cents: NIGHT_CENTS * 2 + 48_000_00,
+      balance_cents: 179_600_00,
     });
     expect(r!.reservation_units).toHaveLength(1);
     expect(r!.special_requests).toContain("desayuno para dos");
@@ -176,7 +189,14 @@ describe("reserva web", () => {
       .from("orders")
       .select("total_cents")
       .eq("reservation_id", r!.id);
-    expect(orders).toEqual([{ total_cents: 28_000_00 }]);
+    expect(orders).toEqual([{ total_cents: 48_000_00 }]);
+    const { data: prep } = await db
+      .from("tasks")
+      .select("details")
+      .eq("source_ref", `web-extras:${quoteId}`)
+      .single();
+    expect(prep!.details).toContain("Desayuno serrano: entró en la seña");
+    expect(prep!.details).toContain("Vino de bienvenida: se paga en el hotel");
     const { data: ev } = await db
       .from("events")
       .select("name, ad_platform, campaign_id, ad_id")
@@ -203,6 +223,33 @@ describe("reserva web", () => {
     expect(
       (await db.from("orders").select("id").eq("reservation_id", r!.id)).data,
     ).toHaveLength(1);
+  });
+
+  it("el hotel decide por extra, y lo ya empezado no cambia", async () => {
+    const extras = [
+      { offerId: b.offers.breakfast, quantity: 1 },
+      { offerId: b.offers.wine, quantity: 1 },
+    ];
+    const set = async (id: string, v: boolean | null) => {
+      const { error } = await db
+        .from("offers")
+        .update({ pay_at_property: v })
+        .eq("id", id);
+      if (error) throw error;
+    };
+    const deposit = async (id: string) =>
+      (await db.from("quotes").select("deposit_cents").eq("id", id).single())
+        .data!.deposit_cents;
+    const before = await start(await input(b, 70, { extras }));
+    await set(b.offers.breakfast, true);
+    await set(b.offers.wine, false);
+    const after = await start(await input(b, 74, { extras }));
+    expect(await deposit(before)).toBe(64_200_00);
+    expect(await deposit(after)).toBe(66_000_00);
+    await set(b.offers.breakfast, null);
+    await set(b.offers.wine, null);
+    // Sin recordatorios pendientes para las pruebas que siguen.
+    await db.from("quotes").delete().in("id", [before, after]);
   });
 
   it("si se le vence el tiempo y la fecha se ocupa no hay doble venta: guarda el pago, avisa y alerta", async () => {
@@ -350,14 +397,12 @@ describe("reserva sin terminar", () => {
     const gid = async (q: string) =>
       (await db.from("quotes").select("guest_id").eq("id", q).single()).data!
         .guest_id!;
-    await db
-      .from("suppressions")
-      .insert({
-        org_id: b.orgId,
-        guest_id: await gid(opted),
-        channel: "email",
-        reason: "unsubscribe",
-      });
+    await db.from("suppressions").insert({
+      org_id: b.orgId,
+      guest_id: await gid(opted),
+      channel: "email",
+      reason: "unsubscribe",
+    });
     const taken = await start(
       await input(b, 10, {
         guest: {

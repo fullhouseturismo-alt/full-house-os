@@ -72,6 +72,13 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   for (const box of await page.getByRole("checkbox").all())
     await expect(box).not.toBeChecked();
   await page.getByLabel(/Desayuno serrano/).selectOption("2");
+  await page.getByLabel(/Vino de bienvenida/).selectOption("1");
+  const depositNow = page.getByTestId("deposit-now");
+  const summary = page.getByTestId("summary");
+  // 30% de alojamiento y desayunos (228.000). El vino se paga en el hotel: suma al total y no a la seña.
+  await expect(depositNow).toContainText("68.400");
+  await expect(summary).toContainText("248.000");
+  await expect(summary).toContainText("179.600");
   await fillGuest(page, name);
   // Un teléfono mal escrito se explica y no borra lo que ya cargó.
   await page.getByLabel("Teléfono").fill("12");
@@ -79,6 +86,7 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   await expect(page.getByTestId("guest-form").getByRole("alert")).toBeVisible();
   await expect(page.getByLabel("Apellido")).toHaveValue("Prueba");
   await expect(page.getByLabel(/Desayuno serrano/)).toHaveValue("2");
+  await expect(depositNow).toContainText("68.400");
   await page.getByLabel("Teléfono").fill("+54 9 351 555 1234");
   await noOverflow(page);
   await page.screenshot({
@@ -88,7 +96,10 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByTestId("pay")).toBeVisible();
-  await expect(page.getByTestId("summary")).toContainText("228.000");
+  await expect(summary).toContainText("248.000");
+  await expect(summary).toContainText("179.600");
+  await expect(summary).toContainText("se paga en el alojamiento");
+  await expect(page.getByTestId("simulate-deposit")).toContainText("68.400");
   await noOverflow(page);
   await page.screenshot({
     path: info.outputPath("3-pago.png"),
@@ -104,13 +115,17 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   const quoteId = page.url().match(/reserva\/([0-9a-f-]{36})/)![1]!;
   const { data: r } = await admin
     .from("reservations")
-    .select("status, channel, check_in, reservation_units(id)")
+    .select(
+      "status, channel, check_in, total_cents, paid_cents, reservation_units(id)",
+    )
     .eq("quote_id", quoteId)
     .single();
   expect(r).toMatchObject({
     status: "confirmed",
     channel: "direct_web",
     check_in: h.day(from),
+    total_cents: 248_000_00,
+    paid_cents: 68_400_00,
   });
   expect(r!.reservation_units).toHaveLength(1);
   const { data: q } = await admin

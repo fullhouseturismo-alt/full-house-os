@@ -242,7 +242,7 @@ opportunities  id, org_id, property_id, guest_id, conversation_id, stage, check_
 quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, subtotal_cents, total_cents, deposit_cents, currency,
                valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
                created_by_type (ai | human | web), mp_order_id, payment_link, payment_link_expires_at, mp_past_order_ids text[], hold_count, paid_at, expired_at,
-               language (es | en | pt), extras jsonb (reserva web, fuera de total_cents), attribution jsonb (origen de la visita)
+               language (es | en | pt), extras jsonb (reserva web, fuera de total_cents; with_deposit = entra en la base de deposit_cents), attribution jsonb (origen de la visita)
 quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d | web_2h), due_at,
                status (scheduled | sent | cancelled | skipped | failed), channel contact_channel, cancel_reason
                (guest_replied | paid | opted_out | quote_expired | lost | human_took_over | manual | replaced), skip_reason, body,
@@ -353,7 +353,7 @@ La presión de contacto se calcula en la vista `analytics.v_contact_pressure` (c
 
 ```
 offers             id, org_id, property_id, name, description, category, price_cents, cost_cents, image_path,
-                   segments text[], windows offer_window[], daily_capacity, active
+                   segments text[], windows offer_window[], daily_capacity, active, pay_at_property bool null (null = según categoría)
 offer_impressions  id, org_id, property_id, offer_id, guest_id, reservation_id, window, segment, channel (whatsapp | guest_app),
                    shown_at, accepted bool, accepted_at, revenue_cents
 orders             id, org_id, property_id, reservation_id, guest_id, items jsonb, total_cents, status (requested | confirmed | delivered | cancelled),

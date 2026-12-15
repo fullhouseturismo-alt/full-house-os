@@ -13,7 +13,7 @@ import {
   type StayQuote,
 } from "./quote";
 import { activeHold } from "@/domain/pms/hold";
-import { addDays, type StayRequest } from "./stay";
+import { addDays, depositCents, type StayRequest } from "./stay";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -198,6 +198,8 @@ export type QuoteInput = PreviewInput & {
   web?: {
     language: string;
     extras: NonNullable<Json>;
+    /** Extras que se cobran con la seña: se suman al alojamiento para calcularla. */
+    depositExtrasCents: number;
     attribution: NonNullable<Json>;
     items: Record<string, Json>;
   };
@@ -240,6 +242,9 @@ export async function createQuote(
       return { ok: false, reason: "no_rate", detail: q.reason };
     return { ok: false, reason: "unavailable", detail: q.reason };
   }
+  const deposit = input.web
+    ? depositCents(q.totalCents + input.web.depositExtrasCents, q.depositPct)
+    : q.depositCents;
   const items = {
     unit_type_id: q.unitTypeId,
     unit_type: q.unitType,
@@ -265,7 +270,7 @@ export async function createQuote(
       currency: input.currency,
       subtotal_cents: q.subtotalCents,
       total_cents: q.totalCents,
-      deposit_cents: q.depositCents,
+      deposit_cents: deposit,
       items: items as unknown as NonNullable<Json>,
       payment_options: q.paymentOptions as unknown as NonNullable<Json>,
       availability_verified: q.verified,
@@ -294,7 +299,7 @@ export async function createQuote(
     subtotalCents: q.subtotalCents,
     channelAdjustmentPct: q.channelAdjustmentPct,
     totalCents: q.totalCents,
-    depositCents: q.depositCents,
+    depositCents: deposit,
     depositPct: q.depositPct,
     validUntil: q.validUntil,
     verified: q.verified,

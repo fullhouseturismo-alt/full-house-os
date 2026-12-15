@@ -51,6 +51,8 @@ export type WebExtra = {
   name: string;
   quantity: number;
   unit_price_cents: number;
+  /** Se cobró con la seña. Queda fijo acá: si el hotel cambia el extra después, esta reserva no cambia. */
+  with_deposit: boolean;
   impression_id: string | null;
 };
 
@@ -196,10 +198,13 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     name: e.offer!.name,
     quantity: e.quantity,
     unit_price_cents: e.offer!.priceCents,
+    with_deposit: e.offer!.withDeposit,
     impression_id: shown?.find((s) => s.offer_id === e.offerId)?.id ?? null,
   }));
 
-  const opportunityId = await webOpportunity(db, i, guestId, preview.totalCents, now);
+  const cents = (list: WebExtra[]) => list.reduce((s, e) => s + e.quantity * e.unit_price_cents, 0);
+  const totalCents = preview.totalCents + cents(extras);
+  const opportunityId = await webOpportunity(db, i, guestId, totalCents, now);
   const q = await createQuote(db, {
     ...stay,
     orgId: p.orgId,
@@ -210,6 +215,7 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     web: {
       language: i.lang,
       extras: extras as unknown as NonNullable<Json>,
+      depositExtrasCents: cents(extras.filter((e) => e.with_deposit)),
       attribution: {
         anonymous_id: a.anonymousId ?? null,
         utm: a.utm ?? {},
@@ -267,7 +273,7 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     occurredAt: now.toISOString(),
     utm: a.utm,
     clickIds: a.clickIds,
-    valueCents: q.totalCents,
+    valueCents: totalCents,
     currency: p.currency,
     properties: { quote_id: q.quoteId, opportunity_id: opportunityId, language: i.lang },
   });
@@ -285,7 +291,7 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
           guest_id: guestId,
           quote_id: q.quoteId,
           action_source: "website",
-          value_cents: q.totalCents,
+          value_cents: totalCents,
           currency: p.currency,
           event_time: now.toISOString(),
         },

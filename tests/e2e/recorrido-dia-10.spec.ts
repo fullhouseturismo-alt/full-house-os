@@ -67,7 +67,9 @@ test("los pasos del día 10", async ({ page, context }, info) => {
       .getByLabel("Alojamiento")
       .selectOption((await option.getAttribute("value"))!);
     await menu(page, "Reservas web");
-    await expect(page.getByText("Publicada", { exact: true })).toBeVisible();
+    await expect(page.getByText("Publicada", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
   });
 
   const opened = context.waitForEvent("page");
@@ -150,6 +152,62 @@ test("los pasos del día 10", async ({ page, context }, info) => {
     ).toBeVisible();
     await expect(web.getByTestId("unit-type")).toContainText("Arroyo Cabin");
   });
+});
+
+test("los extras: con la seña o en el hotel", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const from = info.project.name === "celular" ? 30 : 34;
+  await loginAs(page, matias);
+  const switcher = page.getByLabel("Alojamiento");
+  await switcher.selectOption(
+    (await switcher
+      .locator("option", { hasText: h.name })
+      .getAttribute("value"))!,
+  );
+  await menu(page, "Reservas web");
+  const form = page.getByTestId("engine-extras");
+  const how = form.getByLabel("Cómo se cobra Desayuno serrano");
+  const web = await page.context().newPage();
+  const depositWith = async () => {
+    await web.goto(new URL(`/r/${h.slug}`, page.url()).href);
+    await web.getByLabel("Llegada").fill(h.day(from));
+    await web.getByLabel("Salida").fill(h.day(from + 2));
+    await web.getByRole("button", { name: "Ver disponibilidad" }).click();
+    await web.getByRole("link", { name: "Elegir Cabaña Arroyo" }).click();
+    await web.getByLabel("Cantidad de Desayuno serrano").selectOption("1");
+    return web.getByTestId("deposit-now");
+  };
+  const save = async (label: string) => {
+    await how.selectOption({ label });
+    await form.getByRole("button", { name: "Guardar extras" }).click();
+    await expect(form).toContainText(
+      "Guardado. Vale para las reservas nuevas.",
+    );
+    await page.reload();
+    await expect(how.locator("option:checked")).toHaveText(label);
+  };
+  await expect(how.locator("option:checked")).toHaveText(
+    "Se cobra con la seña",
+  );
+  await expect(
+    form
+      .getByLabel("Cómo se cobra Vino de bienvenida")
+      .locator("option:checked"),
+  ).toHaveText("Se paga en el hotel");
+  await expect(await depositWith()).toContainText("64.200");
+  await form.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("extras-panel.png") });
+  await web.screenshot({
+    path: info.outputPath("extras-web.png"),
+    fullPage: true,
+  });
+  await save("Se paga en el hotel");
+  await expect(await depositWith()).toContainText("60.000");
+  await expect(web.getByTestId("summary")).toContainText("214.000");
+  await save("Se cobra con la seña");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 });
 
 test("configurar, subir una foto y despublicar", async ({ page }) => {

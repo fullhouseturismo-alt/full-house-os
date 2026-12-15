@@ -4,7 +4,12 @@
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { webTotals } from "@/domain/booking-engine/extras";
+import type { Lang } from "@/domain/booking-engine/settings";
+import { moneyText } from "@/domain/booking-engine/texts";
+import type { Currency } from "@/lib/money";
 import { startBookingAction } from "./actions";
+import { Row } from "./row";
 
 type Fhos = { track: (n: string, p?: object) => void; visit?: () => object };
 declare global {
@@ -244,9 +249,79 @@ export function SearchForm({
   );
 }
 
+type ExtraOption = {
+  id: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  withDeposit: boolean;
+  quantity: string;
+};
+type Chosen = Record<string, number>;
+
+/** Resumen con el total y la seña al día con los extras elegidos, y el formulario de datos. */
+export function GuestStep({
+  lang,
+  currency,
+  lodgingCents,
+  depositPct,
+  stay,
+  terms,
+  ...form
+}: {
+  lang: Lang;
+  currency: Currency;
+  lodgingCents: number;
+  depositPct: number;
+  stay: ReactNode;
+  terms: ReactNode;
+  hidden: Record<string, string>;
+  extras: ExtraOption[];
+  labels: GuestLabels;
+}) {
+  const [chosen, setChosen] = useState<Chosen>({});
+  const l = form.labels;
+  const money = (c: number) => moneyText(lang, c, currency);
+  const picked = form.extras.flatMap((e) =>
+    chosen[e.id] ? [{ ...e, quantity: chosen[e.id]!, unitCents: e.priceCents }] : [],
+  );
+  const totals = webTotals(lodgingCents, depositPct, picked);
+  return (
+    <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <section
+        className="h-fit space-y-3 rounded-xl border border-border bg-card p-4 lg:order-2"
+        data-testid="summary"
+      >
+        {stay}
+        <dl className="space-y-1.5 border-t border-border pt-3 text-sm">
+          <Row label={l.lodging} value={money(lodgingCents)} />
+          {picked.map((e) => (
+            <Row
+              key={e.id}
+              label={`${e.quantity} x ${e.name}${e.withDeposit ? "" : ` (${l.atProperty.toLowerCase()})`}`}
+              value={money(e.quantity * e.unitCents)}
+            />
+          ))}
+          {picked.length > 0 && <Row label={l.total} value={money(totals.totalCents)} strong />}
+          <Row label={l.depositNow} value={money(totals.depositCents)} strong />
+          <Row label={l.balance} value={money(totals.balanceCents)} />
+        </dl>
+        {terms}
+      </section>
+      <GuestForm {...form} money={money} deposit={money(totals.depositCents)} onChosen={setChosen} />
+    </div>
+  );
+}
+
 export type GuestLabels = {
   extras: string;
   extrasHint: string;
+  withDeposit: string;
+  atProperty: string;
+  lodging: string;
+  total: string;
+  depositNow: string;
+  balance: string;
   yourData: string;
   firstName: string;
   lastName: string;
@@ -261,24 +336,45 @@ export type GuestLabels = {
   sending: string;
 };
 
-export function GuestForm({
+function GuestForm({
   hidden,
   extras,
   labels: l,
-  help,
+  money,
+  deposit,
+  onChosen,
 }: {
   hidden: Record<string, string>;
-  extras: { id: string; name: string; description: string; price: string; quantity: string }[];
+  extras: ExtraOption[];
   labels: GuestLabels;
-  help: ReactNode;
+  money: (cents: number) => string;
+  deposit: string;
+  onChosen: (c: Chosen) => void;
 }) {
+  const ref = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(startBookingAction, null);
   const [visit, setVisit] = useState("");
   // React vacía el formulario después de enviarlo: si hubo un error, vuelve lo que estaba escrito.
   const v = state?.values ?? {};
+  // Se lee del formulario: incluye lo elegido antes de que cargara la página y lo que vuelve tras un error.
+  const readExtras = () => {
+    if (!ref.current) return;
+    const fd = new FormData(ref.current);
+    onChosen(Object.fromEntries(extras.map((e) => [e.id, Number(fd.get(`extra-${e.id}`)) || 0])));
+  };
+  const attempt = state?.attempt ?? 0;
+  useEffect(() => {
+    readExtras();
+    // Solo al cargar y después de cada envío; los cambios los toma onChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
   return (
     <form
-      key={state?.attempt ?? 0}
+      key={attempt}
+      ref={ref}
+      onChange={(e) => {
+        if ((e.target as HTMLElement).tagName === "SELECT") readExtras();
+      }}
       action={action}
       onFocus={() => {
         if (!visit && window.FHOS?.visit) setVisit(JSON.stringify(window.FHOS.visit()));
@@ -299,7 +395,8 @@ export function GuestForm({
               <div className="min-w-0 text-sm">
                 <p className="font-medium">{e.name}</p>
                 {e.description && <p className="text-muted-foreground">{e.description}</p>}
-                <p>{e.price}</p>
+                <p>{money(e.priceCents)}</p>
+                <p className="text-xs text-muted-foreground">{e.withDeposit ? l.withDeposit : l.atProperty}</p>
               </div>
               <select
                 name={`extra-${e.id}`}
@@ -359,10 +456,13 @@ export function GuestForm({
           {state.error}
         </p>
       )}
+      <p className="flex justify-between gap-3 font-semibold" aria-live="polite" data-testid="deposit-now">
+        <span>{l.depositNow}</span>
+        <span>{deposit}</span>
+      </p>
       <button type="submit" disabled={pending} className={button}>
         {pending ? l.sending : l.continue}
       </button>
-      {help}
     </form>
   );
 }

@@ -5,7 +5,7 @@
 // pago, crea tarea urgente y alerta, y le escribe al huésped con cuidado.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { bookExtras, readExtras } from "@/domain/booking-engine/confirm";
+import { bookExtras, extrasTotal, readExtras } from "@/domain/booking-engine/confirm";
 import { track } from "@/domain/events/track";
 import { stageChange } from "@/domain/sales/stage";
 import { markQuotePaid } from "@/domain/sales/quotes";
@@ -350,7 +350,7 @@ async function enqueueConversion(
         action_source: messaging ? "business_messaging" : "website",
         messaging_channel: messaging ? convChannel : null,
         value_cents: input.amountCents,
-        reservation_total_cents: Number(q.total_cents),
+        reservation_total_cents: Number(q.total_cents) + extrasTotal(q.extras),
         currency: input.currency,
         event_time: (input.paidAt ?? new Date()).toISOString(),
       } as NonNullable<Json>,

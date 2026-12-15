@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { adPlatformFor } from "@/domain/events/track";
 import type { Database } from "@/lib/supabase/database.types";
+import { extrasTotal } from "./confirm";
 import { loadUnitTypes, loadWebOffers } from "./search";
 import type { BookingEngineSettings } from "./settings";
 
@@ -87,7 +88,7 @@ export async function listWebBookings(db: Db, propertyId: string) {
   const { data, error } = await db
     .from("quotes")
     .select(
-      "id, created_at, status, valid_until, total_cents, deposit_cents, currency, items, language, attribution, guests(id, display_name, first_name, last_name), reservations(id, status), inventory_blocks(expires_at), quote_followups(id, step, status, due_at, sent_at, channel, cancel_reason, skip_reason, body)",
+      "id, created_at, status, valid_until, total_cents, deposit_cents, currency, items, language, extras, attribution, guests(id, display_name, first_name, last_name), reservations(id, status), inventory_blocks(expires_at), quote_followups(id, step, status, due_at, sent_at, channel, cancel_reason, skip_reason, body)",
     )
     .eq("property_id", propertyId)
     .eq("created_by_type", "web")
@@ -116,6 +117,7 @@ export async function listWebBookings(db: Db, propertyId: string) {
             (x) => x.expires_at && new Date(x.expires_at) > new Date(),
           )?.expires_at ?? null,
         totalCents: Number(q.total_cents),
+        extrasCents: extrasTotal(q.extras),
         depositCents: Number(q.deposit_cents),
         currency: q.currency === "USD" ? ("USD" as const) : ("ARS" as const),
         unitType: items.data.unit_type,

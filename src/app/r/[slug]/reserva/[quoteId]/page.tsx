@@ -33,12 +33,12 @@ import {
   stopRemindersAction,
 } from "../../actions";
 import { Countdown, Refresh } from "../../client";
+import { Row } from "../../row";
 import {
   Benefit,
   getWebProperty,
   Help,
   primaryButton,
-  Row,
   Shell,
 } from "../../shared";
 
@@ -113,7 +113,7 @@ export default async function ReservaPage({
             ? {
                 name: "InitiateCheckout",
                 id: `booking_started:${q.id}`,
-                value: lodging / 100,
+                value: total / 100,
                 currency: q.currency,
               }
             : undefined
@@ -140,7 +140,9 @@ export default async function ReservaPage({
             {extras.map((e) => (
               <Row
                 key={e.offer_id}
-                label={`${e.quantity} x ${hotelText(p.engine, lang, e.name)}`}
+                label={`${e.quantity} x ${hotelText(p.engine, lang, e.name)}${
+                  e.with_deposit ? "" : ` (${t.extraAtProperty.toLowerCase()})`
+                }`}
                 value={money(e.quantity * e.unit_price_cents)}
               />
             ))}

@@ -3886,6 +3886,7 @@ export type Database = {
           image_path: string | null
           name: string
           org_id: string
+          pay_at_property: boolean | null
           price_cents: number
           property_id: string
           segments: string[]
@@ -3905,6 +3906,7 @@ export type Database = {
           image_path?: string | null
           name: string
           org_id: string
+          pay_at_property?: boolean | null
           price_cents?: number
           property_id: string
           segments?: string[]
@@ -3923,6 +3925,7 @@ export type Database = {
           image_path?: string | null
           name?: string
           org_id?: string
+          pay_at_property?: boolean | null
           price_cents?: number
           property_id?: string
           segments?: string[]

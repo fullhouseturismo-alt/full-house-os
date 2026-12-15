@@ -14,12 +14,16 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import {
   listWebBookings,
   REMINDER_REASON,
   webStats,
   webTexts,
 } from "@/domain/booking-engine/admin";
-import { loadUnitTypes } from "@/domain/booking-engine/search";
+import { loadUnitTypes, loadWebOffers } from "@/domain/booking-engine/search";
 import { bookingEngineSettings } from "@/domain/booking-engine/settings";
 import { appUrl } from "@/integrations/mercadopago";
 import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
@@ -34,6 +38,7 @@ import {
   remindNowAction,
   saveBookingEngineAction,
   saveDescriptionAction,
+  saveExtraPaymentAction,
   translateAction,
 } from "./actions";
 import { CopyField, PhotoUploader } from "./client";
@@ -75,11 +80,12 @@ export default async function MotorReservasPage() {
     .eq("id", current.id)
     .single();
   const engine = bookingEngineSettings(p?.settings);
-  const [bookings, stats, types, texts] = await Promise.all([
+  const [bookings, stats, types, texts, offers] = await Promise.all([
     listWebBookings(db, current.id),
     webStats(db, current.id),
     loadUnitTypes(db, current.id),
     webTexts(db, current.id, current.currency, engine),
+    loadWebOffers(db, current.id, current.currency),
   ]);
   const manager = canManage(ctx, current.orgId, current.id);
   const simulated = isEmailSimulated();
@@ -170,8 +176,10 @@ export default async function MotorReservasPage() {
                 </div>
                 <p>
                   {b.unitType}, del {day(b.checkIn)} al {day(b.checkOut)}.
-                  Alojamiento {formatMoney(b.totalCents, b.currency)}, seña{" "}
-                  {formatMoney(b.depositCents, b.currency)}.
+                  Alojamiento {formatMoney(b.totalCents, b.currency)}
+                  {b.extrasCents > 0 &&
+                    `, extras ${formatMoney(b.extrasCents, b.currency)}`}
+                  , seña {formatMoney(b.depositCents, b.currency)}.
                 </p>
                 <p className="text-muted-foreground">
                   Empezó el {formatDateTime(b.createdAt)}. Origen: {b.origin}.
@@ -381,6 +389,53 @@ export default async function MotorReservasPage() {
                 }
               />
             </div>
+          </Section>
+
+          <Section title="Cómo se cobran los extras">
+            {offers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No hay extras para ofrecer antes de la llegada.
+              </p>
+            ) : (
+              <ActionForm
+                keep
+                action={saveExtraPaymentAction}
+                submit="Guardar extras"
+                hidden={{ propertyId: current.id }}
+                testId="engine-extras"
+              >
+                <p className="text-sm text-muted-foreground">
+                  Todos se suman al total de la reserva. Los que van con la seña
+                  también cuentan para calcularla. Si no elegís, van con la seña
+                  los que hay que preparar antes. Vale para las reservas nuevas.
+                </p>
+                <ul className="divide-y divide-border">
+                  {offers.map((o) => (
+                    <li
+                      key={o.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                    >
+                      <span>
+                        <span className="font-medium">{o.name}</span>,{" "}
+                        {formatMoney(o.priceCents, current.currency)}
+                      </span>
+                      <NativeSelect
+                        name={`pay-${o.id}`}
+                        aria-label={`Cómo se cobra ${o.name}`}
+                        defaultValue={o.withDeposit ? "deposit" : "property"}
+                      >
+                        <NativeSelectOption value="deposit">
+                          Se cobra con la seña
+                        </NativeSelectOption>
+                        <NativeSelectOption value="property">
+                          Se paga en el hotel
+                        </NativeSelectOption>
+                      </NativeSelect>
+                    </li>
+                  ))}
+                </ul>
+              </ActionForm>
+            )}
           </Section>
 
           <Section title="Fotos y descripción">
