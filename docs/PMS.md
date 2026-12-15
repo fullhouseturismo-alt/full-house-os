@@ -118,6 +118,7 @@ Transferencias: el vendedor da alias y titular (`bank_transfer_info`) y pide el 
 - **Check-in en mostrador:** verificar datos, asignar unidad, cobrar saldo, entregar llave o código.
 - **Check-out:** cuenta, cobro, factura, y dispara la encuesta post-estadía (hoy registra el evento `checked_out`; la encuesta llega el día 16).
 - **Quién autoriza:** salir con saldo, restar de la cuenta y devolver plata los hace solo el dueño o encargado, con motivo. Si recepción pudiera descontar, podría dejar salir con deuda sin autorización.
+- **La plata confirma:** cuando entra cualquier pago, la reserva pasa sola de "Sin seña" a "Confirmada" (trigger `reservations_confirm_on_payment`, vale para mostrador, seña online, alta a mano e importador). Una devolución no la vuelve atrás: puede haber otra garantía, y si se cae se cancela a mano. Las "Sin seña" que llegan hoy también aparecen en Recepción y tienen link de check-in online.
 - **No-show:** lo marca el cierre diario (configurable). Libera las noches, la seña queda retenida y no se cobra nada más. Solo corre si en los últimos 7 días alguien hizo un check-in en el sistema; si no, avisa en el reporte.
 - Código: `src/domain/pms/front-desk.ts`, `folio.ts`, `cash.ts`, `daily-close.ts`; funciones de base `check_in_reservation`, `folio_payment`, `close_cash_session` y otras, que solo ejecuta el servidor.
 

@@ -1023,6 +1023,55 @@ describe("arreglos de la auditoría del día 9", () => {
     expect(Number((await stay(rid)).paid_cents)).toBe(80_000_00);
   });
 
+  it("cualquier plata que entra confirma la reserva y queda registrado", async () => {
+    const tentative = async (day: number, paidCents = 0) => {
+      const r = await createReservation(
+        db,
+        {
+          propertyId: prop,
+          unitTypeId: (
+            await must(
+              db
+                .from("units")
+                .select("unit_type_id")
+                .eq("id", units[1])
+                .single(),
+            )
+          ).unit_type_id,
+          unitId: units[1],
+          checkIn: addDays(today, day),
+          checkOut: addDays(today, day + 1),
+          channel: "direct_phone",
+          totalCents: 80_000_00,
+          paidCents,
+        },
+        { source: "panel" },
+      );
+      if (!r.ok) throw new Error(r.error);
+      return r.value.reservationId;
+    };
+    const status = async (id: string) => (await stay(id)).status;
+    const desk = await tentative(90);
+    expect(await status(desk)).toBe("tentative");
+    const paid = await registerPayment(db, {
+      reservationId: desk,
+      method: "transfer",
+      amountCents: 1_000_00,
+      ref: randomUUID(),
+    });
+    expect(paid.ok).toBe(true);
+    expect(await status(desk)).toBe("confirmed");
+    const log = await must(
+      db
+        .from("audit_log")
+        .select("diff")
+        .eq("entity_id", desk)
+        .eq("action", "reservation_confirmed"),
+    );
+    expect(log).toHaveLength(1);
+    expect(await status(await tentative(92, 20_000_00))).toBe("confirmed");
+  });
+
   it("a quien ya hizo el check-in no se lo marca como que no vino", async () => {
     const rid = await book(units[1], addDays(today, 60), 1);
     await must(

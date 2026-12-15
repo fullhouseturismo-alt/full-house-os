@@ -1,0 +1,57 @@
+// Todas las pantallas de la app. Cada una se abre en celular y en escritorio (pantallas.spec.ts).
+// Si aparece una pantalla nueva y no está acá, `npm run check` falla (tests/unit/dos-pantallas.test.ts).
+
+/** Lo que hace falta para armar los links con datos de la demo. */
+export type Ids = {
+  reservation: string;
+  guest: string;
+  token: string;
+  quote: string;
+};
+
+type Screen = { access: "panel" | "public"; url: (ids: Ids) => string };
+const panel = (url: string | ((i: Ids) => string)): Screen => ({
+  access: "panel",
+  url: typeof url === "string" ? () => url : url,
+});
+const open = (url: string | ((i: Ids) => string)): Screen => ({
+  ...panel(url),
+  access: "public",
+});
+
+/** La clave es la ruta tal como está en src/app, sin los grupos entre paréntesis. */
+export const SCREENS: Record<string, Screen> = {
+  "/": panel("/"),
+  "/alojamientos": panel("/alojamientos"),
+  "/alojamientos/nuevo": panel("/alojamientos/nuevo"),
+  "/asistente": panel("/asistente"),
+  "/bandeja": panel("/bandeja"),
+  "/caja": panel("/caja"),
+  "/caja/cierres": panel("/caja/cierres"),
+  "/caja/facturas": panel("/caja/facturas"),
+  "/calendario": panel("/calendario"),
+  "/canales": panel("/canales"),
+  "/canales/migracion": panel("/canales/migracion"),
+  "/consola": panel("/consola"),
+  "/huespedes": panel("/huespedes"),
+  "/huespedes/[id]": panel((i) => `/huespedes/${i.guest}`),
+  "/operaciones": panel("/operaciones"),
+  "/pipeline": panel("/pipeline"),
+  "/plata-en-la-mesa": panel("/plata-en-la-mesa"),
+  "/recepcion": panel("/recepcion"),
+  "/recepcion/configuracion": panel("/recepcion/configuracion"),
+  "/recepcion/ficha": panel("/recepcion/ficha"),
+  "/recepcion/[reservationId]": panel((i) => `/recepcion/${i.reservation}`),
+  "/reservas": panel("/reservas"),
+  "/reservas/nueva": panel("/reservas/nueva"),
+  "/reservas/grupo": panel("/reservas/grupo"),
+  "/reservas/importar": panel("/reservas/importar"),
+  "/reservas/[id]": panel((i) => `/reservas/${i.reservation}`),
+  "/tarifas": panel("/tarifas"),
+  "/auth/callback": open("/auth/callback"),
+  "/demo-web": open("/demo-web"),
+  "/login": open("/login"),
+  "/g/[token]": open((i) => `/g/${i.token}`),
+  "/g/[token]/checkin": open((i) => `/g/${i.token}/checkin`),
+  "/r/pago/[quoteId]": open((i) => `/r/pago/${i.quote}`),
+};

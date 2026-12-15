@@ -99,6 +99,14 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Arreglos del día 9 (15/12, encontrados por Matías)
+
+En el celular y en la compu, en Complejo Sierras Demo:
+
+1. **Tu reserva de $ 81.000:** Recepción → tocá tu nombre. Tiene que decir "Confirmada", mostrar la tarjeta Check-in y, en Pasajeros, **Copiar link de check-in online**.
+2. **Huésped que no existe:** Reservas → Nueva reserva → en "Buscar existente" escribí un nombre inventado → **Cargar como nuevo**. Pasa a la otra pestaña con el nombre puesto.
+3. **Reserva sin seña:** creala con llegada hoy y sin cargar nada en "Pagado hasta hoy". En Recepción aparece con la marca "Sin seña" y el link ya se puede copiar. Registrá un cobro: pasa sola a "Confirmada".
+
 ### Día 9
 
 Todo en **Complejo Sierras Demo**. La factura dice "sin validez fiscal": es de prueba.

@@ -1,5 +1,6 @@
 // Todo lo de una estadía en el mostrador: check-in, ficha, cuenta, cobros, factura y check-out.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
 import { ActionForm } from "@/components/desk/action-form";
@@ -104,6 +105,7 @@ export default async function EstadiaPage({
   const regs = regsRes.data ?? [];
   const hidden = { reservationId: r.id };
   const confirmed = r.status === "confirmed";
+  const unpaid = r.status === "tentative";
   const inHouse = r.status === "checked_in";
   const tooEarly = r.check_in > desk.today;
   const extraGuests = Math.min(Math.max(r.adults + r.children - 1, 0), 9);
@@ -202,6 +204,19 @@ export default async function EstadiaPage({
           )}
         </div>
         <div className="space-y-5">
+          {unpaid && (
+            <Section title="Check-in" testId="checkin-unpaid">
+              <p className="text-sm">
+                Todavía no hay seña. Al registrar un cobro la reserva se
+                confirma sola y acá aparece el check-in. Si tenés otra garantía,
+                confirmala desde{" "}
+                <Link href={`/reservas/${r.id}`} className="underline">
+                  la reserva
+                </Link>
+                .
+              </p>
+            </Section>
+          )}
           {confirmed && (
             <Section title="Check-in" testId="checkin-card">
               {tooEarly ? (
@@ -386,7 +401,7 @@ export default async function EstadiaPage({
                 Todavía no completaron la ficha.
               </p>
             )}
-            {(confirmed || inHouse) && (
+            {(unpaid || confirmed || inHouse) && (
               <div className="mt-4 space-y-3">
                 {!regs.length && r.guest_token && (
                   <CopyLink

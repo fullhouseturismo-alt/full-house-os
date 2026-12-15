@@ -48,7 +48,7 @@ export default async function RecepcionPage() {
         .from("reservations")
         .select(SELECT)
         .eq("property_id", propertyId)
-        .eq("status", "confirmed")
+        .in("status", ["tentative", "confirmed"])
         .lte("check_in", today)
         .gt("check_out", today)
         .order("arrival_time", { nullsFirst: false }),
@@ -137,6 +137,11 @@ export default async function RecepcionPage() {
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-sm">
+                  {r.status === "tentative" && (
+                    <span className="rounded-full border border-warning/60 bg-warning/15 px-2 py-0.5 text-xs">
+                      Sin seña
+                    </span>
+                  )}
                   {kind === "in" && r.guest_registrations.length > 0 && (
                     <span className="rounded-full border border-success/50 bg-success/15 px-2 py-0.5 text-xs">
                       Ficha lista

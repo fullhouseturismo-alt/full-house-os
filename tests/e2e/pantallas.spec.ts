@@ -1,0 +1,88 @@
+// Recorre todas las pantallas en celular y en escritorio: cargan, no se rompen y no se van de ancho.
+// Solo mira la demo, no cambia nada.
+import { expect, test, type Page } from "@playwright/test";
+import { deleteTestUsers, type TestUser } from "../helpers/supabase";
+import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import { SCREENS, type Ids } from "./pantallas";
+
+const admin = adminClient();
+let user: TestUser;
+let ids: Ids;
+
+test.beforeAll(async () => {
+  user = await createAgencyAdmin(admin);
+  const { data: prop } = await admin
+    .from("properties")
+    .select("id")
+    .eq("name", "Complejo Sierras Demo")
+    .single();
+  const { data: r } = await admin
+    .from("reservations")
+    .select("id, guest_id, guest_token")
+    .eq("property_id", prop!.id)
+    .eq("status", "confirmed")
+    .gte("check_in", new Date().toISOString().slice(0, 10))
+    .not("guest_id", "is", null)
+    .order("check_in")
+    .limit(1)
+    .single();
+  const { data: q } = await admin
+    .from("quotes")
+    .select("id")
+    .eq("property_id", prop!.id)
+    .limit(1)
+    .single();
+  ids = {
+    reservation: r!.id,
+    guest: r!.guest_id!,
+    token: r!.guest_token!,
+    quote: q!.id,
+  };
+});
+
+test.afterAll(() => deleteTestUsers(admin, [user]));
+
+async function visit(page: Page, route: string) {
+  const errors: string[] = [];
+  const onError = (e: Error) => errors.push(e.message);
+  page.on("pageerror", onError);
+  const res = await page.goto(SCREENS[route].url(ids));
+  expect.soft(res?.status(), `${route}: responde`).toBeLessThan(400);
+  await page.waitForLoadState("load");
+  await expect
+    .soft(
+      page
+        .locator(SCREENS[route].access === "panel" ? "h1, h2" : "h1, h2, p")
+        .first(),
+      `${route}: muestra algo`,
+    )
+    .toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect
+    .soft(width, `${route}: no se va de ancho`)
+    .toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
+  expect.soft(errors, `${route}: sin errores`).toEqual([]);
+  page.off("pageerror", onError);
+}
+
+const of = (access: string) =>
+  Object.keys(SCREENS).filter((r) => SCREENS[r].access === access);
+
+test("las pantallas del panel", async ({ page }) => {
+  test.setTimeout(300_000);
+  await loginAs(page, user);
+  const switcher = page.getByLabel("Alojamiento");
+  const demo = await switcher
+    .locator("option", { hasText: "Complejo Sierras Demo" })
+    .getAttribute("value");
+  await switcher.selectOption(demo!);
+  await expect(
+    page.getByText("Estás viendo datos de demostración"),
+  ).toBeVisible();
+  for (const route of of("panel")) await visit(page, route);
+});
+
+test("las pantallas públicas", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const route of of("public")) await visit(page, route);
+});

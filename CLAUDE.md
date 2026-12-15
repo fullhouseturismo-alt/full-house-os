@@ -106,7 +106,8 @@ Una tarea está terminada solo si:
 - [ ] `npm run check` pasa (tipos, lint y tests). El hook de cierre lo corre solo y no te deja terminar si falla.
 - [ ] Cada tabla nueva tiene RLS y un test en `tests/rls/` que prueba que un hotel no ve datos de otro.
 - [ ] Si tocaste reservas, inventario o canales: `npm run test:concurrency` pasa.
-- [ ] Cada pantalla nueva se probó con Playwright MCP en escritorio y en celular (390 px de ancho), con captura.
+- [ ] **Celular y compu, siempre:** todo lo que se construye o se arregla se probó en los dos tamaños (390 px y escritorio), con captura, y tiene su prueba automática en `tests/e2e/`, que corre en ambos. Cada pantalla nueva se suma a `tests/e2e/pantallas.ts`; si falta, `npm run check` falla.
+- [ ] Todo error que encuentre Matías queda cubierto con una prueba que repite su recorrido.
 - [ ] `PROGRESS.md` actualizado: Hecho, Para probar (pasos para Matías) y Decisiones pendientes.
 - [ ] `.env.example` y `docs/` actualizados si cambió algo.
 - [ ] Commit con mensaje claro en castellano.
@@ -125,6 +126,7 @@ Una tarea está terminada solo si:
 - Antes de escribir código de una integración, leé la documentación vigente con Context7 o la web oficial. Las APIs cambian; anotá la versión usada en `docs/INTEGRACIONES.md`.
 - Si algo depende de una aprobación externa que no salió, implementá el adaptador con modo simulado (`*_MODE=mock`), dejá el plan B andando, anotalo en `PROGRESS.md` y seguí.
 - Nunca toques la base de producción. A producción se llega solo con `/desplegar`.
+- **Regla permanente de Matías (15/12/2026):** nada se da por terminado sin probarlo en celular y en compu. Vale para pantallas nuevas, arreglos y cambios chicos, sin que haga falta recordarlo. `npm run e2e` corre siempre los dos tamaños: no se corre uno solo para cerrar una tarea.
 - Commits chicos y frecuentes: son los puntos de restauración.
 - Si un comando o test falla dos veces por lo mismo, pará, explicá el problema en criollo y proponé dos caminos.
 - Si un comando pide respuestas interactivas (login, asistentes de instalación), buscá sus opciones no interactivas. Si no hay, pedile a Matías que lo corra en una terminal aparte, con el comando exacto para copiar y qué responder en cada pregunta.
@@ -137,7 +139,7 @@ Una tarea está terminada solo si:
 | `npm run check` | Tipos + lint + tests unitarios y de RLS |
 | `npm run test` | Tests unitarios y de RLS (Vitest) |
 | `npm run test:concurrency` | Tests del candado contra la doble venta |
-| `npm run e2e` | Tests punta a punta (Playwright) |
+| `npm run e2e` | Tests punta a punta (Playwright), en celular y en escritorio |
 | `npm run db:new -- <nombre>` | Crea una migración nueva |
 | `npm run db:push` | Aplica migraciones a `fhos-dev` |
 | `npm run db:types` | Regenera los tipos de TypeScript desde la base |

@@ -201,6 +201,7 @@ export function ReservationForm({
 
   const totalCents = total.trim() ? parseMoneyToCents(total) : 0n;
   const paidCents = paid.trim() ? parseMoneyToCents(paid) : 0n;
+  const hasPayment = paidCents !== null && paidCents > 0n;
   const ota = isOtaChannel(channel);
   const depositSuggested =
     plan && totalCents !== null && totalCents > 0n
@@ -559,7 +560,8 @@ export function ReservationForm({
             <NativeSelect
               id={`${uid}-status`}
               className="w-full"
-              value={status}
+              value={hasPayment ? "confirmed" : status}
+              disabled={hasPayment}
               onChange={(e) =>
                 setStatus(e.target.value as "tentative" | "confirmed")
               }
@@ -572,6 +574,11 @@ export function ReservationForm({
                 Confirmada (seña o garantía)
               </NativeSelectOption>
             </NativeSelect>
+            {hasPayment && (
+              <p className="text-xs text-muted-foreground">
+                Queda confirmada porque ya hay un pago.
+              </p>
+            )}
           </div>
         </div>
         <div className="space-y-1.5">

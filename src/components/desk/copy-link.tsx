@@ -13,6 +13,7 @@ export function CopyLink({
   property: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
   const text = `Hola, te escribimos de ${property}. Para que no pierdas tiempo al llegar, podés hacer el check-in desde acá: ${url}`;
   return (
     <div
@@ -24,8 +25,13 @@ export function CopyLink({
         size="sm"
         variant="outline"
         onClick={async () => {
-          await navigator.clipboard.writeText(url);
-          setCopied(true);
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+          } catch {
+            // Algunos navegadores de celular no dejan copiar solos: se muestra para copiarlo a mano.
+            setManual(true);
+          }
         }}
       >
         {copied ? "Link copiado" : "Copiar link de check-in online"}
@@ -39,6 +45,15 @@ export function CopyLink({
         >
           Abrir WhatsApp
         </a>
+      )}
+      {manual && (
+        <input
+          readOnly
+          aria-label="Link de check-in online"
+          value={url}
+          onFocus={(e) => e.target.select()}
+          className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base md:text-sm"
+        />
       )}
     </div>
   );

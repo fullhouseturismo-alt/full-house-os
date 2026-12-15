@@ -173,7 +173,11 @@ export async function createReservation(
 ): Promise<Result<{ reservationId: string }>> {
   const payload: Record<string, unknown> = {
     channel: r.channel,
-    status: r.status ?? "tentative",
+    // Con plata adentro ya no está "Sin seña" (la base cuida lo mismo en los cobros).
+    status:
+      (r.status ?? "tentative") === "tentative" && (r.paidCents ?? 0) > 0
+        ? "confirmed"
+        : (r.status ?? "tentative"),
     guest_id: r.guestId ?? null,
     opportunity_id: r.opportunityId ?? null,
     quote_id: r.quoteId ?? null,

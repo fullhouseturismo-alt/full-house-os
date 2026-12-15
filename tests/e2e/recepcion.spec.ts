@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { addDays } from "@/domain/booking/stay";
-import { createReservation } from "@/domain/pms/inventory";
+import { cancelReservation, createReservation } from "@/domain/pms/inventory";
 import { toLocalDateString } from "@/lib/dates";
 import {
   createTestUser,
@@ -256,6 +256,79 @@ test("con un link inventado no se ve nada", async ({ page, request }) => {
     const res = await request.get(path, { maxRedirects: 0 });
     expect(res.status(), path).toBeGreaterThanOrEqual(300);
   }
+});
+
+test("reserva sin seña: huésped nuevo desde el buscador, link para mandar y el cobro la confirma", async ({
+  page,
+  context,
+}, info) => {
+  test.setTimeout(180_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await loginAs(page, reception);
+  const type = await must(
+    admin
+      .from("unit_types")
+      .select("id")
+      .eq("property_id", propertyId)
+      .single(),
+  );
+  const unit = await must(
+    admin
+      .from("units")
+      .select("id")
+      .eq("property_id", propertyId)
+      .eq("name", "Cabaña 2")
+      .single(),
+  );
+  await page.goto(
+    `/reservas/nueva?llegada=${today}&tipo=${type.id}&unidad=${unit.id}`,
+  );
+  await page.getByTestId("guest-search").fill("Zulema Inexistente");
+  await page.getByTestId("guest-load-new").click();
+  await expect(page.getByTestId("guest-name")).toHaveValue(
+    "Zulema Inexistente",
+  );
+  await shot(page, info.project.name, "cargar-como-nuevo");
+  await page.getByTestId("res-check-out").fill(addDays(today, 1));
+  await page.getByTestId("res-total").fill("81.000");
+  // Con plata cargada el estado pasa solo a Confirmada; sin plata vuelve a Sin seña.
+  await page.getByTestId("res-paid").fill("10.000");
+  await expect(page.getByTestId("res-status")).toHaveValue("confirmed");
+  await page.getByTestId("res-paid").fill("");
+  await expect(page.getByTestId("res-status")).toHaveValue("tentative");
+  await page.getByTestId("res-submit").click();
+  await page.waitForURL(/\/reservas\/[0-9a-f-]{36}/);
+  const id = page.url().match(/reservas\/([0-9a-f-]{36})/)![1];
+
+  await page.goto("/recepcion");
+  const row = page.getByTestId("desk-in").filter({ hasText: "Zulema" });
+  await expect(row).toContainText("Sin seña");
+  await row.click();
+  await page.waitForURL(`**/recepcion/${id}`);
+  await expect(page.getByTestId("stay-status")).toHaveText("Sin seña");
+  await page.getByRole("button", { name: "Copiar link de check-in" }).click();
+  await expect(
+    page.getByRole("button", { name: "Link copiado" }),
+  ).toBeVisible();
+  const url = await page.getByTestId("checkin-link").getAttribute("data-url");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  await shot(page, info.project.name, "sin-sena");
+
+  const pay = page.getByTestId("payment-form");
+  await pay.getByLabel("Medio de pago").selectOption("transfer");
+  await pay.getByRole("button", { name: "Registrar cobro" }).click();
+  await expect(page.getByTestId("stay-status")).toHaveText("Confirmada", {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId("checkin-form")).toBeVisible();
+  await expect(page.getByTestId("checkin-link")).toBeVisible();
+  await shot(page, info.project.name, "confirmada-por-cobro");
+
+  const guest = await context.newPage();
+  await guest.goto(new URL(url!).pathname);
+  await expect(guest.getByText("Silencio después de las 23.")).toBeVisible();
+  await guest.close();
+  await cancelReservation(admin, id, "Fin de la prueba", { source: "system" });
 });
 
 test("el dueño carga los datos fiscales y abre la caja", async ({

@@ -17,6 +17,15 @@ export type GuestValue =
   | { kind: "existing"; guestId: string; name: string }
   | { kind: "new"; name: string; phone: string; email: string };
 
+/** Lo escrito en el buscador, en el campo que corresponde: email, teléfono o nombre. */
+function fromSearch(term: string): GuestValue {
+  const text = term.trim();
+  const empty = { kind: "new" as const, name: "", phone: "", email: "" };
+  if (text.includes("@")) return { ...empty, email: text };
+  if (/^[\d\s+()-]{6,}$/.test(text)) return { ...empty, phone: text };
+  return { ...empty, name: text };
+}
+
 export function GuestPicker({
   propertyId,
   value,
@@ -34,17 +43,17 @@ export function GuestPicker({
   );
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<GuestMatch[]>([]);
-  const [searching, setSearching] = useState(false);
+  // Para qué texto son los resultados: hasta que coincida con lo escrito, sigue "Buscando...".
+  const [searched, setSearched] = useState("");
 
   useEffect(() => {
     if (mode !== "search" || term.trim().length < 2) return;
     let cancelled = false;
     const t = setTimeout(async () => {
-      setSearching(true);
       const r = await searchGuestsAction(propertyId, term);
       if (!cancelled) {
         setResults(r);
-        setSearching(false);
+        setSearched(term);
       }
     }, 300);
     return () => {
@@ -137,13 +146,25 @@ export function GuestPicker({
                 className="divide-y divide-border rounded-lg border border-border"
                 aria-live="polite"
               >
-                {searching && results.length === 0 ? (
+                {results.length === 0 && searched !== term ? (
                   <li className="px-3 py-2 text-sm text-muted-foreground">
                     Buscando...
                   </li>
                 ) : results.length === 0 ? (
-                  <li className="px-3 py-2 text-sm text-muted-foreground">
-                    No encontré a nadie así. Tocá Cargar nuevo.
+                  <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-muted-foreground">
+                    No encontré a nadie así.
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        onChange(fromSearch(term));
+                        setMode("new");
+                      }}
+                      data-testid="guest-load-new"
+                    >
+                      Cargar como nuevo
+                    </Button>
                   </li>
                 ) : (
                   results.map((g) => (
