@@ -22,7 +22,7 @@ El PMS es el sistema de gestión del hotel: calendario, reservas, canales, recep
 | `channel_adjustments` | Ajuste de precio por canal (ej. OTA +18% para cubrir comisión) |
 | `reservations` | Reserva: titular, canal, estado, fechas, totales, comisión, origen y atribución |
 | `reservation_units` | Unidad por noche asignada a la reserva. Acá vive el candado |
-| `inventory_blocks` | Bloqueos (mantenimiento, uso propio, colchón por canal) |
+| `inventory_blocks` | Bloqueos (mantenimiento, uso propio, colchón por canal, fecha guardada mientras se paga en la web) |
 | `folios`, `folio_items` | Cuenta del huésped: cargos, pagos, ajustes |
 | `payments` | Pagos de cualquier origen (Mercado Pago, transferencia, efectivo, tarjeta en mostrador) |
 | `cash_sessions`, `cash_movements` | Caja por turno |
@@ -154,7 +154,13 @@ Campos configurables por alojamiento porque cada provincia y municipio pide cosa
 Cómo quedó (día 10):
 
 - **Páginas:** `/r/[slug]` (buscador y opciones), `/datos` (extras y datos) y `/reserva/[quoteId]` (seña y estado). Sin publicar (`properties.settings.booking_engine.enabled`) responden 404. Lógica en `src/domain/booking-engine/`.
-- **La fecha no se bloquea mientras paga.** Se vuelve a mirar al abrir la página del pago y la decide el candado cuando entra la plata. Si se ocupó en el medio: no se crea la reserva, el pago queda registrado, el huésped ve y recibe un aviso claro, y el hotel tiene una tarea urgente para ofrecer otra fecha o devolver.
+- **La fecha queda guardada 15 minutos mientras paga** (decisión de Matías, 15/12/2026). Es un bloqueo con vencimiento (`inventory_blocks`, `source = web_hold`), no una reserva: no ensucia reservas, recepción ni métricas. Lógica en `src/domain/pms/hold.ts` y `hold_inventory()`, con el mismo bloqueo por tipo que el candado.
+  - **Se libera sola:** vencida deja de contar en el acto, sin depender de ninguna tarea. La página muestra la cuenta regresiva y, al llegar a cero, ofrece guardarla de nuevo si sigue libre.
+  - **Al pagar a tiempo,** `reserve_inventory()` cambia el bloqueo por la reserva en la misma transacción.
+  - **Pago fuera de tiempo:** segundo chequeo al cobrar. Si hay lugar, se confirma. Si se ocupó, no se crea la reserva, el pago queda registrado, el huésped recibe un aviso claro y el hotel tiene una tarea urgente.
+  - **Channex:** se cierra la fecha al guardarla y en el mismo momento queda programado el envío para cuando vence, con la disponibilidad real de esa hora. Por iCal no se manda: las plataformas lo leen cada varias horas y quedaría cerrada de más.
+  - **Venta de OTA en esos segundos:** la OTA ya vendió, así que su reserva toma el lugar y la fecha guardada se suelta (queda en `audit_log`, `web_hold_yielded`). Si esa persona igual paga, aplica el segundo chequeo.
+  - **Contra abusos:** una fecha por persona (si elige otra, se suelta la anterior), hasta 4 a la vez desde una misma conexión y hasta 5 veces por reserva.
 - **Extras:** ofertas con ventana antes de llegar. No entran en la seña: al confirmar se cargan en la cuenta y se pagan en el hotel.
 - **Beneficio por reservar directo:** un regalo que escribe el hotel. Se ve al lado del precio y le llega a recepción en los pedidos especiales de la reserva. No toca el precio.
 - **Solo se vende lo verificado:** si la disponibilidad no está confirmada, la web no la ofrece y deriva al WhatsApp del hotel. Los planes sin seña no aparecen.

@@ -181,7 +181,14 @@ describe("montos", () => {
       "PT1H30M",
     );
     expect(isoDurationUntil(new Date("2026-12-12T10:05:00Z"), now)).toBe(
-      "PT30M",
+      "PT5M",
+    );
+    // Una fecha guardada en la web: al segundo, para que el link no viva más que ella.
+    expect(isoDurationUntil(new Date("2026-12-12T10:14:58.900Z"), now)).toBe(
+      "PT14M58S",
+    );
+    expect(isoDurationUntil(new Date("2026-12-12T10:15:00Z"), now)).toBe(
+      "PT15M",
     );
     expect(idempotencyKey("a")).toBe(idempotencyKey("a"));
     expect(idempotencyKey("a")).not.toBe(idempotencyKey("b"));

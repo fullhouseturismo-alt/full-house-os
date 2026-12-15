@@ -1,12 +1,13 @@
 // Arranque de una reserva web: valida lo elegido contra el cotizador, resuelve la ficha del huésped,
 // guarda consentimientos, crea la oportunidad y la cotización y deja programado un solo recordatorio.
-// No bloquea la fecha: eso lo hace el candado cuando entra la seña.
+// La fecha queda guardada 15 minutos para pagar la seña; si no paga, se libera sola.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createQuote, previewQuote } from "@/domain/booking/load";
 import type { StayRequest } from "@/domain/booking/stay";
 import { attachAnonymousEvents, track, type ClickIds, type Utm } from "@/domain/events/track";
 import { normalizeEmail, normalizePhone } from "@/domain/identity/normalize";
 import { addIdentities, resolveGuest } from "@/domain/identity/resolve";
+import { holdForQuote, tooManyHolds } from "@/domain/pms/hold";
 import { cancelFollowups } from "@/domain/sales/followups";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import type { WebProperty } from "./property";
@@ -36,10 +37,12 @@ export type StartInput = {
   guest: { firstName: string; lastName: string; email: string; phone: string; comment?: string };
   consents: { email: boolean; whatsapp: boolean };
   attribution: Attribution;
+  /** Reserva que esta misma persona dejó a medias: se suelta esa fecha y se guarda la nueva. */
+  previousQuoteId?: string | null;
   now?: Date;
 };
 
-export type StartError = "name" | "email" | "phone" | "unavailable" | "unverified" | "invalid";
+export type StartError = "name" | "email" | "phone" | "unavailable" | "unverified" | "invalid" | "busy";
 export type StartResult = { ok: true; quoteId: string } | { ok: false; error: StartError };
 
 /** Extra guardado en quotes.extras. */
@@ -117,7 +120,11 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     channel: WEB_CHANNEL,
     today: p.today,
     now,
+    holdQuoteId: i.previousQuoteId,
   };
+  const a = i.attribution;
+  const ip = a.ip && /^[0-9a-fA-F.:]{3,45}$/.test(a.ip) ? a.ip : null;
+  if (await tooManyHolds(db, p.id, ip, i.previousQuoteId)) return { ok: false, error: "busy" };
   const [preview, offers] = await Promise.all([
     previewQuote(db, stay),
     loadWebOffers(db, p.id, p.currency),
@@ -136,7 +143,6 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     { email, phone },
     { firstName, lastName, isDemo: p.isDemo },
   );
-  const a = i.attribution;
   // La visita se suma a la ficha, pero no decide de quién es: un celular lo puede usar más de uno.
   await addIdentities(db, p.orgId, guestId, {
     anonymous_id: a.anonymousId,
@@ -152,7 +158,6 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
   if (created) await db.from("guests").update({ language: i.lang }).eq("id", guestId);
 
   const t = TEXTS[i.lang];
-  const ip = a.ip && /^[0-9a-fA-F.:]{3,45}$/.test(a.ip) ? a.ip : null;
   const consent = (kind: string, text: string) => ({
     org_id: p.orgId,
     guest_id: guestId,
@@ -221,6 +226,12 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     },
   });
   if (!q.ok) return { ok: false, error: "unavailable" };
+  const held = await holdForQuote(db, q.quoteId, i.previousQuoteId);
+  if (!held.ok) {
+    // Otra persona se quedó con el lugar en este segundo: esta cotización no sirve para nada.
+    await db.from("quotes").update({ status: "expired" }).eq("id", q.quoteId);
+    return { ok: false, error: "unavailable" };
+  }
 
   // Si ya había empezado otra, el recordatorio es uno solo: el de la última.
   const { data: previous } = await db

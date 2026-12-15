@@ -74,6 +74,40 @@ export function Refresh() {
   return null;
 }
 
+const REFRESH_SECONDS = 30;
+
+/**
+ * Cuánto falta para que se libere la fecha guardada. Cuenta desde lo que dijo el servidor, así no
+ * importa si el reloj del teléfono está mal. Al llegar a cero, y cada medio minuto por si algo cambió,
+ * vuelve a pedir la página.
+ */
+export function Countdown({ seconds, label }: { seconds: number; label: string }) {
+  const router = useRouter();
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const end = Date.now() + seconds * 1000;
+    let asked = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      const rest = Math.max(0, Math.ceil((end - now) / 1000));
+      setLeft(rest);
+      if (now - asked >= (rest > 0 ? REFRESH_SECONDS : 3) * 1000 || (rest === 0 && asked < end)) {
+        asked = now;
+        router.refresh();
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [seconds, router]);
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2" data-testid="hold">
+      {label}{" "}
+      <span role="timer" className="font-heading text-2xl font-semibold tabular-nums">
+        {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+      </span>
+    </p>
+  );
+}
+
 const nextDay = (d: string) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 

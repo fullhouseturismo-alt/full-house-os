@@ -13,7 +13,7 @@ import {
 import { BLOCK_SOURCES } from "@/domain/pms/blocks";
 import { addDays, calendarWindow } from "@/domain/pms/calendar";
 import { getPanelContext } from "@/lib/auth";
-import { toLocalDateString } from "@/lib/dates";
+import { formatDateTime, toLocalDateString } from "@/lib/dates";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -83,9 +83,11 @@ export default async function CalendarioPage({
     fetchAllPages((a, b) =>
       supabase
         .from("inventory_blocks")
-        .select("id, unit_id, unit_type_id, starts_on, ends_on, source, reason")
+        .select("id, unit_id, unit_type_id, starts_on, ends_on, source, reason, expires_at")
         .eq("property_id", current.id)
         .not("unit_id", "is", null)
+        // Las fechas guardadas en la web que ya vencieron no ocupan lugar.
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .lt("starts_on", end)
         .gt("ends_on", start)
         .order("id")
@@ -129,6 +131,7 @@ export default async function CalendarioPage({
             endsOn: b.ends_on,
             source: b.source,
             reason: b.reason,
+            heldUntil: b.expires_at && formatDateTime(b.expires_at),
             removable: (BLOCK_SOURCES as readonly string[]).includes(b.source),
           },
         ]

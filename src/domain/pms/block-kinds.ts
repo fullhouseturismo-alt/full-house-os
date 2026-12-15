@@ -9,4 +9,5 @@ export const BLOCK_SOURCE_LABEL: Record<string, string> = {
   ical: "Calendario externo",
   pxsol: "Pxsol",
   channel_buffer: "Reservado para venta directa",
+  web_hold: "Pagando en la web",
 };

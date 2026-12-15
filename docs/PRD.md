@@ -109,7 +109,7 @@ Aceptación: una reserva con seña de prueba queda confirmada en el calendario y
 ### M9. Cobro de señas
 
 Requisitos:
-- Link de Mercado Pago Checkout Pro por cotización con `external_reference` = id de cotización y vencimiento igual a la validez.
+- Link de Mercado Pago Checkout Pro por cotización con `external_reference` = id de cotización y vencimiento igual a la validez. En la web de reservas el link vence a los 15 minutos, lo mismo que se guarda la fecha.
 - Webhook firmado: al aprobarse el pago, se registra, se vuelve a chequear disponibilidad con el candado, se confirma la reserva, se avisa al huésped y al hotel, y se encola la conversión.
 - Si al pagar ya no hay lugar: alerta urgente al encargado y mensaje cuidado al huésped. Nunca se confirma sola en ese caso.
 

@@ -3077,11 +3077,13 @@ export type Database = {
           channel: Database["public"]["Enums"]["booking_channel"] | null
           created_at: string
           ends_on: string
+          expires_at: string | null
           external_uid: string | null
           feed_id: string | null
           id: string
           org_id: string
           property_id: string
+          quote_id: string | null
           reason: string | null
           source: string
           starts_on: string
@@ -3094,11 +3096,13 @@ export type Database = {
           channel?: Database["public"]["Enums"]["booking_channel"] | null
           created_at?: string
           ends_on: string
+          expires_at?: string | null
           external_uid?: string | null
           feed_id?: string | null
           id?: string
           org_id: string
           property_id: string
+          quote_id?: string | null
           reason?: string | null
           source: string
           starts_on: string
@@ -3110,11 +3114,13 @@ export type Database = {
           channel?: Database["public"]["Enums"]["booking_channel"] | null
           created_at?: string
           ends_on?: string
+          expires_at?: string | null
           external_uid?: string | null
           feed_id?: string | null
           id?: string
           org_id?: string
           property_id?: string
+          quote_id?: string | null
           reason?: string | null
           source?: string
           starts_on?: string
@@ -3142,6 +3148,13 @@ export type Database = {
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_blocks_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
             referencedColumns: ["id"]
           },
           {
@@ -4809,14 +4822,17 @@ export type Database = {
           expired_at: string | null
           extras: NonNullable<Json>
           guest_id: string | null
+          hold_count: number
           id: string
           items: NonNullable<Json>
           language: string
           mp_order_id: string | null
+          mp_past_order_ids: string[]
           opportunity_id: string | null
           org_id: string
           paid_at: string | null
           payment_link: string | null
+          payment_link_expires_at: string | null
           payment_options: NonNullable<Json>
           property_id: string
           status: string
@@ -4836,14 +4852,17 @@ export type Database = {
           expired_at?: string | null
           extras?: NonNullable<Json>
           guest_id?: string | null
+          hold_count?: number
           id?: string
           items?: NonNullable<Json>
           language?: string
           mp_order_id?: string | null
+          mp_past_order_ids?: string[]
           opportunity_id?: string | null
           org_id: string
           paid_at?: string | null
           payment_link?: string | null
+          payment_link_expires_at?: string | null
           payment_options?: NonNullable<Json>
           property_id: string
           status?: string
@@ -4862,14 +4881,17 @@ export type Database = {
           expired_at?: string | null
           extras?: NonNullable<Json>
           guest_id?: string | null
+          hold_count?: number
           id?: string
           items?: NonNullable<Json>
           language?: string
           mp_order_id?: string | null
+          mp_past_order_ids?: string[]
           opportunity_id?: string | null
           org_id?: string
           paid_at?: string | null
           payment_link?: string | null
+          payment_link_expires_at?: string | null
           payment_options?: NonNullable<Json>
           property_id?: string
           status?: string
@@ -6267,6 +6289,15 @@ export type Database = {
         Returns: boolean
       }
       has_property_access: { Args: { target: string }; Returns: boolean }
+      hold_inventory: {
+        Args: {
+          p_max_holds?: number
+          p_minutes: number
+          p_quote_id: string
+          p_replaces?: string
+        }
+        Returns: Json
+      }
       inventory_free: {
         Args: {
           p_channel?: Database["public"]["Enums"]["booking_channel"]

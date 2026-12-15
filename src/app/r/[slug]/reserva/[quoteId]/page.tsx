@@ -25,9 +25,14 @@ import {
   createDepositLink,
   isMercadoPagoMock,
 } from "@/integrations/mercadopago/checkout";
+import { activeHold, HOLD_MINUTES } from "@/domain/pms/hold";
 import { createServiceClient } from "@/lib/supabase/service";
-import { simulateWebDepositAction, stopRemindersAction } from "../../actions";
-import { Refresh } from "../../client";
+import {
+  holdAgainAction,
+  simulateWebDepositAction,
+  stopRemindersAction,
+} from "../../actions";
+import { Countdown, Refresh } from "../../client";
 import {
   Benefit,
   getWebProperty,
@@ -242,6 +247,23 @@ async function status(
       </State>
     );
 
+  const rejected = estado === "rechazado" && (
+    <p className="text-destructive">{t.rejected}</p>
+  );
+  const hold = await activeHold(db, q.id);
+  if (hold) {
+    const left = (Date.parse(hold.expiresAt) - Date.now()) / 1000;
+    return (
+      <State title={t.payTitle} testId="pay">
+        {rejected}
+        <Countdown seconds={Math.max(0, Math.ceil(left))} label={t.holdTime} />
+        <p>{t.payText(HOLD_MINUTES)}</p>
+        {await payButton(p, q, lang, deposit)}
+      </State>
+    );
+  }
+
+  // No pagó en los 15 minutos, o volvió más tarde: se guarda de nuevo solo si la persona lo pide.
   const free = await previewQuote(db, {
     propertyId: p.id,
     unitTypeId: i.unit_type_id,
@@ -262,9 +284,46 @@ async function status(
       </State>
     );
 
-  let pay: ReactNode;
-  if (isMercadoPagoMock()) {
-    pay = (
+  return (
+    <State title={t.holdAgainTitle} testId="hold-again">
+      {rejected}
+      {estado === "limite" ? (
+        <>
+          <p>{t.holdLimit}</p>
+          <Help property={p} lang={lang} />
+        </>
+      ) : (
+        <>
+          <p>
+            {t.holdAgainText(
+              HOLD_MINUTES,
+              q.valid_until
+                ? dateTimeText(lang, q.valid_until, p.timezone)
+                : "",
+            )}
+          </p>
+          <form action={holdAgainAction}>
+            <input type="hidden" name="quoteId" value={q.id} />
+            <button type="submit" className={`${primaryButton} w-full`}>
+              {t.holdAgain(HOLD_MINUTES)}
+            </button>
+          </form>
+        </>
+      )}
+    </State>
+  );
+}
+
+/** El botón de pago. Solo existe mientras la fecha está guardada: el link vence a la misma hora. */
+async function payButton(
+  p: WebProperty,
+  q: Quote,
+  lang: Lang,
+  deposit: string,
+): Promise<ReactNode> {
+  const t = TEXTS[lang];
+  if (isMercadoPagoMock())
+    return (
       <form action={simulateWebDepositAction} className="space-y-2">
         <input type="hidden" name="quoteId" value={q.id} />
         <button
@@ -277,36 +336,25 @@ async function status(
         <p className="text-xs text-muted-foreground">{t.simulated}</p>
       </form>
     );
-  } else {
-    const link = await createDepositLink(db, q.id).catch((err: unknown) => {
+  const link = await createDepositLink(createServiceClient(), q.id).catch(
+    (err: unknown) => {
       Sentry.captureException(err);
       return null;
-    });
-    pay = link ? (
-      <a
-        href={link.url}
-        className={`${primaryButton} w-full`}
-        data-testid="pay-deposit"
-      >
-        {t.pay(deposit)}
-      </a>
-    ) : (
-      <>
-        <p data-testid="no-online-pay">{t.noOnlinePay}</p>
-        <Help property={p} lang={lang} />
-      </>
-    );
-  }
-  return (
-    <State title={t.payTitle} testId="pay">
-      {estado === "rechazado" && (
-        <p className="text-destructive">{t.rejected}</p>
-      )}
-      {q.valid_until && (
-        <p>{t.payText(dateTimeText(lang, q.valid_until, p.timezone))}</p>
-      )}
-      {pay}
-    </State>
+    },
+  );
+  return link ? (
+    <a
+      href={link.url}
+      className={`${primaryButton} w-full`}
+      data-testid="pay-deposit"
+    >
+      {t.pay(deposit)}
+    </a>
+  ) : (
+    <>
+      <p data-testid="no-online-pay">{t.noOnlinePay}</p>
+      <Help property={p} lang={lang} />
+    </>
   );
 }
 

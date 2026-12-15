@@ -42,6 +42,7 @@ export async function searchStay(
   req: StayRequest,
   today: string,
   now = new Date(),
+  holdQuoteId?: string | null,
 ): Promise<{ types: TypeResult[]; alternatives: { checkIn: string; checkOut: string }[] }> {
   const from = addDays(req.checkIn, -AROUND_DAYS);
   const data = await loadStayData(
@@ -50,6 +51,7 @@ export async function searchStay(
     from < today ? today : from,
     addDays(req.checkOut, AROUND_DAYS),
     WEB_CHANNEL,
+    holdQuoteId,
   );
   const types = searchTypes(data, req, today, now);
   const any = types.some((t) => t.plans.length || t.unverified);

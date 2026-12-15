@@ -7,6 +7,7 @@ import { previewQuote } from "@/domain/booking/load";
 import { WEB_CHANNEL } from "@/domain/booking-engine/search";
 import { langFrom } from "@/domain/booking-engine/settings";
 import { TEXTS } from "@/domain/booking-engine/texts";
+import { activeHold } from "@/domain/pms/hold";
 import { markContact, requestContact, type ContactChannel } from "@/domain/contact";
 import { track } from "@/domain/events/track";
 import { cancelFollowups } from "@/domain/sales/followups";
@@ -50,7 +51,7 @@ async function load(db: Db, now: Date, opts: { propertyId?: string; followupId?:
 }
 type Row = Awaited<ReturnType<typeof load>>[number];
 
-async function remind(db: Db, f: Row, now: Date): Promise<AbandonedOutcome> {
+async function remind(db: Db, f: Row, now: Date, forced = false): Promise<AbandonedOutcome> {
   const set = async (patch: Database["public"]["Tables"]["quote_followups"]["Update"]) => {
     const { error } = await db.from("quote_followups").update(patch).eq("id", f.id);
     if (error) throw new Error(`recordatorio ${f.id}: ${error.message}`);
@@ -67,6 +68,12 @@ async function remind(db: Db, f: Row, now: Date): Promise<AbandonedOutcome> {
     return "cancelled";
   }
   const i = items.data;
+  // Volvió y está pagando ahora: no se lo interrumpe, se mira de nuevo cuando venza la fecha guardada.
+  const hold = forced ? null : await activeHold(db, f.quote_id, now);
+  if (hold) {
+    await set({ due_at: new Date(Date.parse(hold.expiresAt) + 60_000).toISOString() });
+    return "rescheduled";
+  }
 
   await track(db, {
     orgId: f.org_id,
@@ -135,6 +142,7 @@ async function remind(db: Db, f: Row, now: Date): Promise<AbandonedOutcome> {
     channel: WEB_CHANNEL,
     today: toLocalDateString(now, f.properties.timezone),
     now,
+    holdQuoteId: f.quote_id,
   });
   if (!free.ok || !free.verified) return skip("no_longer_available");
 
@@ -208,7 +216,7 @@ export async function runAbandonedBookings(
   const out: Record<AbandonedOutcome, number> = { sent: 0, rescheduled: 0, skipped: 0, cancelled: 0, failed: 0 };
   for (const f of await load(db, now, opts)) {
     try {
-      out[await remind(db, f, now)]++;
+      out[await remind(db, f, now, !!opts.followupId)]++;
     } catch (err) {
       out.failed++;
       console.error("Recordatorio de reserva web falló", f.id, err instanceof Error ? err.message : err);

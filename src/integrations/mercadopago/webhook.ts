@@ -89,11 +89,13 @@ export async function processMercadoPagoNotification(
     return { status: "ignored", reason: `tipo ${type ?? "desconocido"}` };
   if (!dataId) return { status: "ignored", reason: "sin data.id" };
 
-  const { data: quote } = await db
-    .from("quotes")
-    .select("id, org_id, property_id, currency")
-    .in("mp_order_id", [dataId, dataId.toUpperCase()])
-    .maybeSingle();
+  const ids = [...new Set([dataId, dataId.toUpperCase()])];
+  const find = () =>
+    db.from("quotes").select("id, org_id, property_id, currency");
+  // Si no es la orden actual, puede ser la de un link anterior de la misma reserva web.
+  const quote =
+    (await find().in("mp_order_id", ids).maybeSingle()).data ??
+    (await find().overlaps("mp_past_order_ids", ids).maybeSingle()).data;
   if (!quote) return { status: "ignored", reason: "orden sin cotización" };
 
   const gateway = await mercadoPagoFor(db, quote.property_id, deps);

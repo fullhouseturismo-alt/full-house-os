@@ -97,12 +97,17 @@ test("los pasos del día 10", async ({ page, context }, info) => {
   await test.step("dejar otra sin pagar y generar su único recordatorio", async () => {
     await web.getByRole("banner").getByRole("link", { name: h.name }).click();
     await book(web, unpaid, ana, tel);
+    await expect(web.getByText("Te guardamos la fecha por")).toBeVisible();
+    await expect(web.getByRole("timer")).toHaveText(/^(15:00|14:\d\d)$/);
     await menu(page, "Reservas web");
     const row = page
       .getByTestId("web-booking")
       .filter({ hasText: ana })
       .filter({ hasText: "Sin pagar" });
     await expect(row).toBeVisible();
+    await expect(row).toContainText(
+      "Está pagando: la fecha queda guardada hasta el",
+    );
     await row
       .getByRole("button", { name: "Generar el recordatorio ahora" })
       .click();

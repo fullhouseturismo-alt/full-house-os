@@ -152,8 +152,8 @@ payment_price_rules id, org_id, property_id, method (cash | transfer | debit | c
 policies            id, org_id, property_id, topic (children | pets | cancellation | checkin | checkout | deposit | smoking | parking | other),
                     text, structured jsonb (ej. {"min_age": 15}), unique (property_id, topic)
 inventory_blocks    id, org_id, property_id, unit_type_id, unit_id null, starts_on date, ends_on date,
-                    source (ical | pxsol | manual | maintenance | owner_use | channel_buffer), channel booking_channel null,
-                    reason, external_uid, feed_id
+                    source (ical | pxsol | manual | maintenance | owner_use | channel_buffer | web_hold), channel booking_channel null,
+                    reason, external_uid, feed_id, expires_at y quote_id (solo web_hold: fecha guardada mientras se paga; vencida no cuenta)
 ical_feeds          id, org_id, property_id, unit_id null, unit_type_id, direction (import | export), url, export_token,
                     last_synced_at, last_error
 knowledge_items     id, org_id, property_id, topic, title, content, updated_at   (base de conocimiento del vendedor)
@@ -241,7 +241,7 @@ opportunities  id, org_id, property_id, guest_id, conversation_id, stage, check_
                qualified_at, quoted_at, won_at, lost_at, objections text[], score_reasons jsonb, extracted_at
 quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, subtotal_cents, total_cents, deposit_cents, currency,
                valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
-               created_by_type (ai | human | web), mp_order_id, payment_link, paid_at, expired_at,
+               created_by_type (ai | human | web), mp_order_id, payment_link, payment_link_expires_at, mp_past_order_ids text[], hold_count, paid_at, expired_at,
                language (es | en | pt), extras jsonb (reserva web, fuera de total_cents), attribution jsonb (origen de la visita)
 quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d | web_2h), due_at,
                status (scheduled | sent | cancelled | skipped | failed), channel contact_channel, cancel_reason

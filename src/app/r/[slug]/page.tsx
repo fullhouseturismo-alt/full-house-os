@@ -23,6 +23,7 @@ import {
 import { appUrl } from "@/integrations/mercadopago";
 import { photoUrl } from "@/lib/photos";
 import { createServiceClient } from "@/lib/supabase/service";
+import { ownQuoteId } from "@/lib/web-hold";
 import { SearchForm } from "./client";
 import {
   Benefit,
@@ -91,9 +92,10 @@ export default async function BookingPage({
   const keep = { ...carry, marco: frame ? "1" : null };
   const db = createServiceClient();
   const req = stayRequest(s);
+  const holdQuoteId = await ownQuoteId();
   const [types, found] = await Promise.all([
     loadUnitTypes(db, p.id),
-    req ? searchStay(db, p.id, req, p.today) : null,
+    req ? searchStay(db, p.id, req, p.today, undefined, holdQuoteId) : null,
   ]);
   const results = new Map(found?.types.map((r) => [r.unitTypeId, r]));
   const plans = (u: UnitTypeCard) => results.get(u.id)?.plans ?? [];

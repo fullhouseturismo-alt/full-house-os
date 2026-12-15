@@ -225,7 +225,19 @@ async function findClashes(db: Db, b: IncomingBlock): Promise<Clash[]> {
     p_check_in: b.startsOn,
     p_check_out: b.endsOn,
   });
-  if (typeof free === "number" && free < 0) {
+  // Los lugares guardados para pagar en la web no son ventas: si esa persona paga, decide el candado.
+  const { count: held } =
+    typeof free === "number" && free < 0
+      ? await db
+          .from("inventory_blocks")
+          .select("id", { count: "exact", head: true })
+          .eq("unit_type_id", b.unitTypeId)
+          .eq("source", "web_hold")
+          .gt("expires_at", new Date().toISOString())
+          .lt("starts_on", b.endsOn)
+          .gt("ends_on", b.startsOn)
+      : { count: 0 };
+  if (typeof free === "number" && free + (held ?? 0) < 0) {
     const { data: rs } = await db
       .from("reservations")
       .select("id")

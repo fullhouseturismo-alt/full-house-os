@@ -99,6 +99,9 @@ export async function loadIcalExport(
         .from("inventory_blocks")
         .select("id, unit_id, starts_on, ends_on, feed_id")
         .eq("unit_type_id", feed.unit_type_id)
+        // Las plataformas leen este calendario cada varias horas: una fecha guardada 15 minutos para
+        // pagar quedaría cerrada mucho más que eso.
+        .neq("source", "web_hold")
         .or(
           singleUnit
             ? `unit_id.eq.${feed.unit_id},unit_id.is.null`

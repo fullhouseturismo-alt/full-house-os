@@ -128,6 +128,8 @@ export type AriPushOptions = {
   ratePlanIds?: string[];
   /** Solo estas fechas dentro de from..to (por ejemplo, un rango filtrado por día de la semana). */
   dates?: string[];
+  /** No mandarlo antes de esta hora (por ejemplo, cuando vence una fecha guardada en la web). */
+  notBefore?: Date;
 };
 
 /**
@@ -160,7 +162,10 @@ export async function enqueueAriPush(
         ...(plans.length ? { rate_plan_ids: plans } : {}),
         ...(dates ? { dates } : {}),
       } as NonNullable<Json>,
-      dedup_key: `ari:${propertyId}:${scope}:${types.join(",")}:${plans.join(",")}:${from}:${to}:${dates ? textHash(dates.join(",")) : ""}:${Math.floor(Date.now() / 5000)}`,
+      dedup_key: `ari:${propertyId}:${scope}:${types.join(",")}:${plans.join(",")}:${from}:${to}:${dates ? textHash(dates.join(",")) : ""}:${opts.notBefore ? `at${opts.notBefore.getTime()}` : Math.floor(Date.now() / 5000)}`,
+      ...(opts.notBefore
+        ? { next_attempt_at: opts.notBefore.toISOString() }
+        : {}),
     },
     { onConflict: "dedup_key", ignoreDuplicates: true },
   );

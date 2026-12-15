@@ -1,13 +1,15 @@
 // La web de reservas como la usa un huésped, en celular y en compu: reservar y pagar la seña, fecha
-// que se ocupa mientras paga, pago rechazado, reserva sin terminar, inglés, marco en la web del
+// guardada 15 minutos, fecha que se ocupa cuando ya venció, pago rechazado, reserva sin terminar, inglés, marco en la web del
 // hotel y velocidad con conexión 4G. Usa un alojamiento propio y lo borra al final.
 import { expect, test, type Page } from "@playwright/test";
 import { createReservation } from "@/domain/pms/inventory";
-import { adminClient } from "./helpers";
+import { deleteTestUsers } from "../helpers/supabase";
+import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
 import {
   createWebHotel,
   createWebQuote,
   deleteWebHotel,
+  expireHold,
   type WebHotel,
 } from "../helpers/web-hotel";
 
@@ -33,7 +35,12 @@ async function fillGuest(page: Page, name: string) {
   await page
     .getByLabel("Email", { exact: true })
     .fill(`${name.toLowerCase()}-${h.run}@example.com`);
-  await page.getByLabel("Teléfono").fill("+54 9 351 555 1234");
+  // Un teléfono por persona: con el mismo, el sistema las junta en una sola ficha.
+  const digits = [...name].reduce(
+    (n, c) => (n * 31 + c.charCodeAt(0)) % 9000,
+    7,
+  );
+  await page.getByLabel("Teléfono").fill(`+54 9 351 555 ${1000 + digits}`);
 }
 
 const noOverflow = async (page: Page) =>
@@ -117,6 +124,107 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   });
 });
 
+test("guarda la fecha 15 minutos: nadie más la ve libre, se libera sola y se puede volver a guardar", async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(150_000);
+  const from = info.project.name === "celular" ? 60 : 64;
+  const name = info.project.name === "celular" ? "Guardacelu" : "Guardacompu";
+  await page.goto(`/r/${h.slug}`);
+  await search(page, from);
+  await page.getByRole("link", { name: /Elegir/ }).click();
+  await fillGuest(page, name);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  const timer = page.getByRole("timer");
+  await expect(timer).toHaveText(/^(15:00|14:\d\d)$/);
+  const first = await timer.textContent();
+  await expect(timer).not.toHaveText(first!);
+  await expect(page.getByTestId("pay")).toContainText("la fecha se libera");
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("fecha-guardada.png"),
+    fullPage: true,
+  });
+  const payUrl = page.url();
+  const quoteId = payUrl.match(/reserva\/([0-9a-f-]{36})/)![1]!;
+  const dates = `/r/${h.slug}?in=${h.day(from)}&out=${h.day(from + 2)}&adults=2`;
+
+  // Otra persona no la encuentra libre.
+  const other = await browser.newContext({ viewport: page.viewportSize() });
+  const visitor = await other.newPage();
+  await visitor.goto(new URL(dates, payUrl).href);
+  await expect(visitor.getByTestId("no-room")).toBeVisible();
+  await other.close();
+  // A quien la tiene guardada no le figura ocupada si vuelve atrás, y puede corregir y seguir.
+  await page.goto(dates);
+  await page.getByRole("link", { name: /Elegir/ }).click();
+  await fillGuest(page, name);
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByTestId("pay")).toBeVisible();
+  const again = page.url().match(/reserva\/([0-9a-f-]{36})/)![1]!;
+  expect(again).not.toBe(quoteId);
+
+  // El hotel lo ve en el panel: en las reservas web y en el calendario.
+  const admin1 = await createAgencyAdmin(admin);
+  const panel = await browser.newContext({ viewport: page.viewportSize() });
+  try {
+    const staff = await panel.newPage();
+    await loginAs(staff, admin1);
+    const option = staff
+      .getByLabel("Alojamiento")
+      .locator("option", { hasText: h.name });
+    await staff
+      .getByLabel("Alojamiento")
+      .selectOption((await option.getAttribute("value"))!);
+    const open = staff.getByRole("button", { name: "Abrir menú" });
+    if (await open.isVisible()) await open.click();
+    await staff
+      .getByRole("link", { name: "Reservas web", exact: true })
+      .click();
+    await expect(
+      staff
+        .getByTestId("web-booking")
+        .filter({ hasText: name })
+        .getByTestId("hold-until"),
+    ).toHaveCount(1, { timeout: 20_000 });
+    await staff.goto(
+      new URL(`/calendario?desde=${h.day(from - 1)}&dias=7`, payUrl).href,
+    );
+    await staff
+      .getByRole("button", { name: /^Pagando en la web en Arroyo 1/ })
+      .click();
+    await expect(staff.getByTestId("block-detail")).toContainText(
+      "se libera sola",
+    );
+    await staff.screenshot({ path: info.outputPath("calendario.png") });
+  } finally {
+    await panel.close();
+    await deleteTestUsers(admin, [admin1]);
+  }
+
+  // Cuando llega a cero la página cambia sola.
+  await admin
+    .from("inventory_blocks")
+    .update({ expires_at: new Date(Date.now() + 12_000).toISOString() })
+    .eq("quote_id", again);
+  await page.reload();
+  await expect(page.getByTestId("hold")).toBeVisible();
+  await expect(page.getByTestId("hold-again")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByTestId("simulate-deposit")).toHaveCount(0);
+  await noOverflow(page);
+  await page.screenshot({
+    path: info.outputPath("fecha-liberada.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Guardar la fecha 15 minutos" })
+    .click();
+  await expect(page.getByRole("timer")).toHaveText(/^(15:00|14:\d\d)$/);
+  await page.getByTestId("simulate-deposit").click();
+  await expect(page.getByTestId("confirmed")).toBeVisible({ timeout: 20_000 });
+});
+
 test("si otro se queda con la fecha, lo dice claro y no deja pagar", async ({
   page,
 }, info) => {
@@ -124,6 +232,7 @@ test("si otro se queda con la fecha, lo dice claro y no deja pagar", async ({
   const quoteId = await createWebQuote(admin, h, from);
   await page.goto(`/r/${h.slug}/reserva/${quoteId}`);
   await expect(page.getByTestId("pay")).toBeVisible();
+  await expireHold(admin, quoteId);
   const taken = await createReservation(
     admin,
     {
@@ -137,7 +246,7 @@ test("si otro se queda con la fecha, lo dice claro y no deja pagar", async ({
     { source: "system" },
   );
   expect(taken.ok).toBe(true);
-  // Pagó con la página ya abierta: no hay doble venta y se le explica qué pasa con su plata.
+  // Pagó fuera de tiempo, con la página todavía abierta: no hay doble venta y se le explica qué pasa con su plata.
   await page.getByTestId("simulate-deposit").click();
   await expect(page.getByTestId("paid-no-room")).toBeVisible();
   const { count } = await admin

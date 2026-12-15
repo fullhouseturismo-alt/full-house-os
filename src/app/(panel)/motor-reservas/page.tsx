@@ -176,6 +176,12 @@ export default async function MotorReservasPage() {
                 <p className="text-muted-foreground">
                   Empezó el {formatDateTime(b.createdAt)}. Origen: {b.origin}.
                 </p>
+                {!b.paid && b.holdUntil && (
+                  <p data-testid="hold-until">
+                    Está pagando: la fecha queda guardada hasta el{" "}
+                    {formatDateTime(b.holdUntil)} y después se libera sola.
+                  </p>
+                )}
                 {b.reservationId && (
                   <Link
                     href={`/reservas/${b.reservationId}`}

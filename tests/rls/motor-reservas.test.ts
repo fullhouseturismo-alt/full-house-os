@@ -31,6 +31,7 @@ import {
 import {
   createWebHotel,
   deleteWebHotel,
+  expireHold,
   NIGHT_CENTS,
   type WebHotel,
 } from "../helpers/web-hotel";
@@ -131,7 +132,7 @@ describe("reserva web", () => {
       },
     });
     const quoteId = await start(i);
-    // Todavía no ocupa lugar.
+    // Todavía no es una reserva: solo tiene la fecha guardada (ver fecha-guardada.test.ts).
     expect(
       (await db.from("reservations").select("id").eq("quote_id", quoteId)).data,
     ).toEqual([]);
@@ -204,9 +205,11 @@ describe("reserva web", () => {
     ).toHaveLength(1);
   });
 
-  it("si la fecha se ocupa mientras paga no hay doble venta: guarda el pago, avisa y alerta", async () => {
+  it("si se le vence el tiempo y la fecha se ocupa no hay doble venta: guarda el pago, avisa y alerta", async () => {
     const first = await start(await input(a, 10));
+    await expireHold(db, first);
     const second = await start(await input(a, 11));
+    await expireHold(db, second);
     expect((await pay(first)).status).toBe("confirmed");
     const told: string[] = [];
     const out = await pay(second, {
@@ -375,6 +378,7 @@ describe("reserva sin terminar", () => {
         },
       }),
     );
+    await expireHold(db, taken);
     for (const r of [
       { from: 10, guestId: null },
       { from: 40, guestId: await gid(other) },

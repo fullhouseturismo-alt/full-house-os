@@ -304,10 +304,10 @@ test("los pasos del día 9, clic por clic", async ({
     ).toBeVisible({ timeout: 30_000 });
     await expect(p.locator("body")).not.toContainText(guest);
     await p.getByRole("button", { name: "Marcar lista" }).first().click();
-    await expect(p.getByRole("button", { name: "Marcar lista" })).toHaveCount(
-      0,
-      { timeout: 20_000 },
-    );
+    // El botón cambia de texto mientras guarda: se espera a que desaparezca el formulario entero.
+    await expect(p.getByTestId("set-clean")).toHaveCount(0, {
+      timeout: 20_000,
+    });
     await other.close();
     await menu("Recepción");
     await expect(page.getByText(/Recién listas/)).toBeVisible();

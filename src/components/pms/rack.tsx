@@ -60,6 +60,8 @@ export type RackBlock = {
   endsOn: string;
   source: string;
   reason: string | null;
+  /** Fecha guardada en la web mientras pagan: hasta cuándo. */
+  heldUntil: string | null;
   removable: boolean;
 };
 
@@ -559,8 +561,9 @@ export function Rack({
                   {BLOCK_SOURCE_LABEL[selectedBlock.source] ?? "Bloqueo"}
                 </SheetTitle>
                 <SheetDescription>
-                  Del {shortDate(selectedBlock.startsOn)}. Vuelve a estar
-                  disponible el {shortDate(selectedBlock.endsOn)}.
+                  {selectedBlock.heldUntil
+                    ? `Del ${shortDate(selectedBlock.startsOn)} al ${shortDate(selectedBlock.endsOn)}.`
+                    : `Del ${shortDate(selectedBlock.startsOn)}. Vuelve a estar disponible el ${shortDate(selectedBlock.endsOn)}.`}
                 </SheetDescription>
               </SheetHeader>
               {selectedBlock.reason && (
@@ -574,7 +577,12 @@ export function Rack({
                   {blockError}
                 </p>
               )}
-              {selectedBlock.removable ? (
+              {selectedBlock.heldUntil ? (
+                <p className="text-sm">
+                  Una persona está pagando la seña en tu web de reservas. Si no
+                  paga, la fecha se libera sola el {selectedBlock.heldUntil}.
+                </p>
+              ) : selectedBlock.removable ? (
                 <Button
                   variant="destructive"
                   data-testid="block-remove"

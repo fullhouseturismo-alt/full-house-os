@@ -200,3 +200,15 @@ export async function createWebQuote(db: Db, h: WebHotel, from = 10) {
   if (!r.ok) throw new Error(r.error);
   return r.quoteId;
 }
+
+/** Como si hubieran pasado los 15 minutos para pagar. */
+export async function expireHold(db: Db, quoteId: string) {
+  const rows = await must(
+    db
+      .from("inventory_blocks")
+      .update({ expires_at: new Date(Date.now() - 60_000).toISOString() })
+      .eq("quote_id", quoteId)
+      .select("id"),
+  );
+  if (rows.length !== 1) throw new Error("no había fecha guardada");
+}

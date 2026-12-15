@@ -1,8 +1,9 @@
 // Link de pago de la seña con Mercado Pago Checkout Pro (API de Orders). En modo real crea una
 // orden con la seña como único ítem, external_reference = id de la cotización y vencimiento igual
-// a la validez de la cotización; guarda el link y el id de la orden en la cotización. En modo
+// a la validez de la cotización (en una reserva web, a los 15 minutos que se guarda la fecha); guarda el link y el id de la orden en la cotización. En modo
 // simulado el link es la página propia /r/pago/{quoteId}.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { activeHold } from "@/domain/pms/hold";
 import type { Database } from "@/lib/supabase/database.types";
 import type { ClientOptions } from "./client";
 import { appUrl, mercadoPagoFor, mpMode } from "./index";
@@ -23,7 +24,10 @@ export type PaymentLink = {
   simulated: boolean;
 };
 
-/** Crea (o reutiliza) el link de seña de una cotización vigente. */
+/**
+ * Crea (o reutiliza) el link de seña de una cotización vigente. En una reserva web el link vale lo
+ * mismo que la fecha guardada: sin fecha guardada no hay link.
+ */
 export async function createDepositLink(
   db: Db,
   quoteId: string,
@@ -32,21 +36,29 @@ export async function createDepositLink(
   const { data: quote } = await db
     .from("quotes")
     .select(
-      "id, property_id, valid_until, payment_link, mp_order_id, status, deposit_cents, currency, items, created_by_type, properties(name, slug)",
+      "id, property_id, valid_until, payment_link, payment_link_expires_at, mp_order_id, mp_past_order_ids, status, deposit_cents, currency, items, created_by_type, properties(name, slug)",
     )
     .eq("id", quoteId)
     .maybeSingle();
   if (!quote || quote.status === "paid" || quote.status === "expired")
     return null;
-  const expiresAt =
-    quote.valid_until ?? new Date(Date.now() + 48 * 3_600_000).toISOString();
+  const web = quote.created_by_type === "web";
+  const expiresAt = web
+    ? (await activeHold(db, quote.id))?.expiresAt
+    : (quote.valid_until ??
+      new Date(Date.now() + 48 * 3_600_000).toISOString());
+  if (!expiresAt) return null;
   if (new Date(expiresAt).getTime() <= Date.now()) return null;
 
   const gateway = await mercadoPagoFor(db, quote.property_id, opts);
   const simulated = gateway.kind === "mock";
   const storedIsMock =
     !quote.mp_order_id || quote.mp_order_id.startsWith("MOCK-");
-  if (quote.payment_link && storedIsMock === simulated)
+  const sameHold =
+    !web ||
+    (!!quote.payment_link_expires_at &&
+      Date.parse(quote.payment_link_expires_at) === Date.parse(expiresAt));
+  if (quote.payment_link && storedIsMock === simulated && sameHold)
     return { url: quote.payment_link, expiresAt, simulated };
 
   const deposit = Number(quote.deposit_cents);
@@ -63,7 +75,7 @@ export async function createDepositLink(
       ? ` ${items.check_in} al ${items.check_out}`
       : "";
   const back =
-    quote.created_by_type === "web" && quote.properties
+    web && quote.properties
       ? `${appUrl()}/r/${quote.properties.slug}/reserva/${quote.id}`
       : `${appUrl()}/r/pago/${quote.id}`;
   const order = await gateway.createOrder({
@@ -75,14 +87,22 @@ export async function createDepositLink(
     successUrl: `${back}?estado=aprobado`,
     failureUrl: `${back}?estado=rechazado`,
     pendingUrl: `${back}?estado=pendiente`,
-    idempotencySeed: `deposit:${quote.id}:${deposit}`,
+    idempotencySeed: `deposit:${quote.id}:${deposit}${web ? `:${Date.parse(expiresAt)}` : ""}`,
   });
   const url = order.checkout_url;
   if (!url)
     throw new MercadoPagoError("Mercado Pago no devolvió el link de pago");
   await db
     .from("quotes")
-    .update({ payment_link: url, mp_order_id: order.id })
+    .update({
+      payment_link: url,
+      payment_link_expires_at: expiresAt,
+      mp_order_id: order.id,
+      // Un pago que entra tarde por un link anterior se tiene que reconocer igual.
+      mp_past_order_ids: [
+        ...new Set([...quote.mp_past_order_ids, quote.mp_order_id ?? ""]),
+      ].filter((o) => o && o !== order.id),
+    })
     .eq("id", quote.id);
   return { url, expiresAt, simulated };
 }

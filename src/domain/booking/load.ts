@@ -12,6 +12,7 @@ import {
   type RatePlanInfo,
   type StayQuote,
 } from "./quote";
+import { activeHold } from "@/domain/pms/hold";
 import { addDays, type StayRequest } from "./stay";
 
 type Db = SupabaseClient<Database>;
@@ -23,6 +24,7 @@ export type { RatePlanInfo } from "./quote";
  * Datos del cotizador entre `from` y `to` (el día `to` incluido, para restricciones de salida).
  * Trae las restricciones de todos los canales: el filtro por canal lo hace el cotizador. Con
  * canal, la disponibilidad tiene en cuenta los bloqueos de cupo de ese canal (channel_buffer).
+ * `holdQuoteId`: reserva web a medias de quien mira; la fecha que tiene guardada no le juega en contra.
  */
 export async function loadStayData(
   db: Db,
@@ -30,8 +32,9 @@ export async function loadStayData(
   from: string,
   to: string,
   channel?: Channel | null,
+  holdQuoteId?: string | null,
 ): Promise<QuoteData> {
-  const [types, avail, restr, rates, plans, channelAdj, payRules] =
+  const [types, avail, restr, rates, plans, channelAdj, payRules, hold] =
     await Promise.all([
       db
         .from("unit_types")
@@ -88,7 +91,12 @@ export async function loadStayData(
         .select("method, adjustment_pct")
         .eq("property_id", propertyId)
         .order("method"),
+      holdQuoteId ? activeHold(db, holdQuoteId) : null,
     ]);
+  const own = (typeId: string, night: string) =>
+    hold?.unitTypeId === typeId && night >= hold.startsOn && night < hold.endsOn
+      ? 1
+      : 0;
   if (avail.error) throw new Error(`availability: ${errorText(avail.error)}`);
   for (const r of [types, restr, rates, plans])
     if (r.error) throw new Error(`cotizador: ${errorText(r.error)}`);
@@ -103,7 +111,7 @@ export async function loadStayData(
     nights: (avail.data ?? []).map((n) => ({
       unitTypeId: n.unit_type_id,
       night: n.night,
-      available: n.available,
+      available: n.available + own(n.unit_type_id, n.night),
       verified: n.verified,
     })),
     restrictions: (restr.data ?? []).map((r) => ({
@@ -155,6 +163,8 @@ export type PreviewInput = StayRequest & {
   today?: string;
   validHours?: number;
   now?: Date;
+  /** Reserva web a medias de quien pide: su propia fecha guardada no cuenta como ocupada. */
+  holdQuoteId?: string | null;
 };
 
 /** Cotiza sin guardar (panel y motor de reservas). Lee la disponibilidad en el momento. */
@@ -168,6 +178,7 @@ export async function previewQuote(
     input.checkIn,
     input.checkOut,
     input.channel,
+    input.holdQuoteId,
   );
   const now = input.now ?? new Date();
   return quoteStay(data, {

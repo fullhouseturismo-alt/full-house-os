@@ -13,6 +13,7 @@ import { loadWebOffers, WEB_CHANNEL } from "@/domain/booking-engine/search";
 import { hotelText } from "@/domain/booking-engine/settings";
 import { dayText, moneyText, TEXTS } from "@/domain/booking-engine/texts";
 import { createServiceClient } from "@/lib/supabase/service";
+import { ownQuoteId } from "@/lib/web-hold";
 import { GuestForm } from "../client";
 import {
   Benefit,
@@ -51,6 +52,7 @@ export default async function GuestPage({
   if (!req || !ids.success) redirect(back);
   const { type, plan } = ids.data;
   const db = createServiceClient();
+  const holdQuoteId = await ownQuoteId();
   const [q, offers, policy] = await Promise.all([
     previewQuote(db, {
       ...req,
@@ -59,6 +61,7 @@ export default async function GuestPage({
       ratePlanId: plan,
       channel: WEB_CHANNEL,
       today: p.today,
+      holdQuoteId,
     }),
     loadWebOffers(db, p.id, p.currency),
     db

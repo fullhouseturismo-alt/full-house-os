@@ -81,12 +81,18 @@ export function idempotencyKey(seed: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/** Duración ISO 8601 desde ahora hasta `until` (mínimo 30 minutos). */
+/** Duración ISO 8601 desde ahora hasta `until`. Con menos de una hora va al segundo, para no pasarse. */
 export function isoDurationUntil(until: Date, now: Date = new Date()): string {
-  const minutes = Math.max(
-    30,
-    Math.ceil((until.getTime() - now.getTime()) / 60_000),
+  const seconds = Math.max(
+    1,
+    Math.floor((until.getTime() - now.getTime()) / 1000),
   );
+  if (seconds < 3600) {
+    const s = seconds % 60;
+    const min = Math.floor(seconds / 60);
+    return `PT${min ? `${min}M` : ""}${s ? `${s}S` : ""}`;
+  }
+  const minutes = Math.ceil(seconds / 60);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `PT${h ? `${h}H` : ""}${m ? `${m}M` : ""}`;

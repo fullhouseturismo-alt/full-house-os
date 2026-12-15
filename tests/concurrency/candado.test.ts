@@ -7,6 +7,7 @@ import {
   createReservation,
   moveReservation,
 } from "@/domain/pms/inventory";
+import { holdForQuote } from "@/domain/pms/hold";
 import { adminClient, runId } from "../helpers/supabase";
 
 const db = adminClient();
@@ -258,5 +259,94 @@ describe("candado contra la doble venta", () => {
       actor,
     );
     expect(blocked).toMatchObject({ ok: false, error: "sin_lugar" });
+  });
+
+  it("10 personas guardando la fecha en la web y 10 reservas a la vez por la última unidad: pasa una", async () => {
+    const { data: quotes, error } = await db
+      .from("quotes")
+      .insert(
+        Array.from({ length: 10 }, () => ({
+          org_id: org,
+          property_id: prop,
+          status: "sent",
+          created_by_type: "web",
+          items: {
+            unit_type_id: typeB,
+            check_in: "2030-09-01",
+            check_out: "2030-09-04",
+          },
+        })),
+      )
+      .select("id");
+    if (error) throw error;
+    const book = (quoteId?: string) =>
+      createReservation(
+        db,
+        {
+          propertyId: prop,
+          unitTypeId: typeB,
+          checkIn: "2030-09-02",
+          checkOut: "2030-09-05",
+          channel: "direct_phone",
+          quoteId,
+          isDemo: true,
+        },
+        actor,
+      );
+    const results = await Promise.all(
+      quotes.flatMap((q) => [holdForQuote(db, q.id), book()]),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(
+      results.filter((r) => !r.ok && r.error === "sin_lugar"),
+    ).toHaveLength(19);
+  });
+
+  it("vence justo cuando paga y otra persona la pide: queda una sola reserva", async () => {
+    for (let i = 0; i < 5; i++) {
+      const from = `2030-10-${String(1 + i * 4).padStart(2, "0")}`;
+      const to = `2030-10-${String(3 + i * 4).padStart(2, "0")}`;
+      const { data: q, error } = await db
+        .from("quotes")
+        .insert({
+          org_id: org,
+          property_id: prop,
+          status: "sent",
+          created_by_type: "web",
+          items: { unit_type_id: typeB, check_in: from, check_out: to },
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      expect((await holdForQuote(db, q.id)).ok).toBe(true);
+      await db
+        .from("inventory_blocks")
+        .update({ expires_at: new Date().toISOString() })
+        .eq("quote_id", q.id);
+      const r = {
+        propertyId: prop,
+        unitTypeId: typeB,
+        checkIn: from,
+        checkOut: to,
+        isDemo: true,
+      };
+      const results = await Promise.all([
+        createReservation(
+          db,
+          { ...r, channel: "direct_web", quoteId: q.id, status: "confirmed" },
+          actor,
+        ),
+        createReservation(db, { ...r, channel: "direct_phone" }, actor),
+        holdForQuote(db, q.id),
+      ]);
+      expect(results.filter((x) => x.ok).length).toBeGreaterThanOrEqual(1);
+      const { count } = await db
+        .from("reservation_units")
+        .select("id", { count: "exact", head: true })
+        .eq("unit_id", units[2]!)
+        .eq("active", true)
+        .overlaps("stay", `[${from},${to})`);
+      expect(count).toBeLessThanOrEqual(1);
+    }
   });
 });
