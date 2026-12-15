@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Día en curso:** 10 terminado. La web de reservas anda en la demo, en tres idiomas, con seña, extras y un solo recordatorio si no se termina. El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluido el recordatorio de las 2 horas, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 10 terminado. La web de reservas anda en la demo, en tres idiomas, con seña, extras, la fecha guardada 15 minutos mientras se paga y un solo recordatorio si no se termina. El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
 - **Próximo comando:** `/siguiente` (día 11: circuito cerrado de conversiones)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
@@ -334,6 +334,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 15/12/2026: fecha guardada 15 minutos mientras se paga en la web (decisión de Matías). Cierra y reabre en Channex, se libera sola, el link de Mercado Pago vence a la misma hora y un pago tardío pasa por el segundo chequeo. 881 tests y 6 de concurrencia en verde. Punta a punta en celular y compu: 103 de 104 en la corrida completa; la que falló era una prueba del día 9 que no esperaba a que se guardara la limpieza, ya corregida y repetida. Recorrido en la app publicada. Commit `e6f7e7e`.
 
 - 15/12/2026: día 10 cerrado. Motor de reservas web en tres idiomas con el mismo cotizador y candado, seña, extras, beneficio por reservar directo, origen de la visita, botón y marco para la web del hotel, dominio propio, un solo recordatorio y pantalla Reservas web. Encontrado y arreglado en las pruebas: en un celular lento se perdían los datos elegidos antes de que cargara la página. 871 tests, 4 de concurrencia, 102 punta a punta, y 18 contra la app publicada (abre en 0,5 s con 4G). Commit `42387eb`.
 
