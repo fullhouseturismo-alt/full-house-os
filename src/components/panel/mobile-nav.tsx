@@ -12,9 +12,11 @@ import { SidebarBrand, SidebarNav } from "./sidebar";
 
 export function MobileNav({
   isAgency,
+  onlyOps,
   footer,
 }: {
   isAgency: boolean;
+  onlyOps: boolean;
   footer: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -34,7 +36,11 @@ export function MobileNav({
         <SheetTitle className="sr-only">Menú</SheetTitle>
         <SidebarBrand />
         <div className="mt-6">
-          <SidebarNav isAgency={isAgency} onNavigate={() => setOpen(false)} />
+          <SidebarNav
+            isAgency={isAgency}
+            onlyOps={onlyOps}
+            onNavigate={() => setOpen(false)}
+          />
         </div>
         <div className="mt-6 border-t border-sidebar-border pt-4">{footer}</div>
       </SheetContent>

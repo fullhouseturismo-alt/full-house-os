@@ -7,16 +7,21 @@ import { NAV } from "./nav";
 
 export function SidebarNav({
   isAgency,
+  onlyOps = false,
   onNavigate,
 }: {
   isAgency: boolean;
+  /** Limpieza y mantenimiento: ven solo su pantalla. */
+  onlyOps?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Módulos" className="flex flex-col gap-5">
       {NAV.map((group) => {
-        const items = group.items.filter((i) => !i.agencyOnly || isAgency);
+        const items = group.items.filter((i) =>
+          onlyOps ? i.href === "/operaciones" : !i.agencyOnly || isAgency,
+        );
         if (items.length === 0) return null;
         return (
           <div key={group.label}>

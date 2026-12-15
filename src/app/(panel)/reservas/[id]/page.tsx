@@ -109,6 +109,11 @@ export default async function ReservaPage({
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            {r.status !== "cancelled" && (
+              <ButtonLink href={`/recepcion/${r.id}`}>
+                Cuenta y check-in
+              </ButtonLink>
+            )}
             <ButtonLink
               href={`/calendario?desde=${r.check_in}`}
               variant="outline"

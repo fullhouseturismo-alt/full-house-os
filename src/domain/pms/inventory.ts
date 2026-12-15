@@ -346,8 +346,21 @@ export function cancelReservation(
   });
 }
 
-export function markNoShow(db: Db, reservationId: string, actor: Actor) {
-  return setStatus(db, reservationId, "no_show", actor);
+/** Libera las noches y cierra la cuenta: la seña queda retenida y no se cobra nada más. */
+export async function markNoShow(
+  db: Db,
+  reservationId: string,
+  actor: Actor,
+): Promise<Result<null>> {
+  const r = await setStatus(db, reservationId, "no_show", actor);
+  if (!r.ok) return r;
+  const { error } = await db.rpc("settle_no_show", {
+    p_reservation_id: reservationId,
+    p_user: actor.userId ?? undefined,
+  });
+  if (error)
+    return { ok: false, error: "desconocido", detail: error.message };
+  return r;
 }
 
 /** Pasa una reserva tentativa a confirmada (seña o garantía). No cambia el inventario. */

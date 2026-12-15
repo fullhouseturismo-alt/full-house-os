@@ -902,6 +902,14 @@ async function updateAmounts(
   reservationId: string,
   base: Record<string, unknown>,
 ) {
+  // Lo cargado en la cuenta durante la estadía no lo conoce la OTA: se suma a lo que ella manda.
+  const { data: row, error: readError } = await db
+    .from("reservations")
+    .select("folio_extras_cents")
+    .eq("id", reservationId)
+    .single();
+  if (readError) throw readError;
+  const local = Number(row.folio_extras_cents);
   const { error } = await db
     .from("reservations")
     .update({
@@ -910,8 +918,8 @@ async function updateAmounts(
       children_ages: base.children_ages as number[] | null,
       rate_plan_id: base.rate_plan_id as string | null,
       room_revenue_cents: base.room_revenue_cents as number,
-      extras_revenue_cents: base.extras_revenue_cents as number,
-      total_cents: base.total_cents as number,
+      extras_revenue_cents: (base.extras_revenue_cents as number) + local,
+      total_cents: (base.total_cents as number) + local,
       ota_commission_pct: base.ota_commission_pct as number,
       external_ref: base.external_ref as string,
     })

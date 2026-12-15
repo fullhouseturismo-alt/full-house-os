@@ -1018,12 +1018,15 @@ export type Database = {
           amount_cents: number
           cash_session_id: string
           created_at: string
+          created_by: string | null
+          currency: string
           description: string | null
           id: string
           kind: string
           method: string
           org_id: string
           payment_id: string | null
+          request_ref: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1031,24 +1034,30 @@ export type Database = {
           amount_cents: number
           cash_session_id: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description?: string | null
           id?: string
           kind: string
           method: string
           org_id: string
           payment_id?: string | null
+          request_ref?: string | null
           updated_at?: string
         }
         Update: {
           amount_cents?: number
           cash_session_id?: string
           created_at?: string
+          created_by?: string | null
+          currency?: string
           description?: string | null
           id?: string
           kind?: string
           method?: string
           org_id?: string
           payment_id?: string | null
+          request_ref?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1081,6 +1090,7 @@ export type Database = {
           closed_by: string | null
           counted: NonNullable<Json>
           created_at: string
+          currency: string
           difference_cents: number | null
           expected: NonNullable<Json>
           id: string
@@ -1098,6 +1108,7 @@ export type Database = {
           closed_by?: string | null
           counted?: NonNullable<Json>
           created_at?: string
+          currency?: string
           difference_cents?: number | null
           expected?: NonNullable<Json>
           id?: string
@@ -1114,6 +1125,7 @@ export type Database = {
           closed_by?: string | null
           counted?: NonNullable<Json>
           created_at?: string
+          currency?: string
           difference_cents?: number | null
           expected?: NonNullable<Json>
           id?: string
@@ -1854,6 +1866,64 @@ export type Database = {
           },
         ]
       }
+      daily_closes: {
+        Row: {
+          created_at: string
+          date: string
+          email_status: string | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          org_id: string
+          property_id: string
+          report: NonNullable<Json>
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          date: string
+          email_status?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          org_id: string
+          property_id: string
+          report?: NonNullable<Json>
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          email_status?: string | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          org_id?: string
+          property_id?: string
+          report?: NonNullable<Json>
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_closes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_closes_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_campaigns: {
         Row: {
           content: NonNullable<Json>
@@ -2432,6 +2502,7 @@ export type Database = {
           guest_id: string | null
           id: string
           kind: string
+          label: string | null
           org_id: string
           property_id: string
           reservation_id: string | null
@@ -2446,6 +2517,7 @@ export type Database = {
           guest_id?: string | null
           id?: string
           kind?: string
+          label?: string | null
           org_id: string
           property_id: string
           reservation_id?: string | null
@@ -2459,6 +2531,7 @@ export type Database = {
           guest_id?: string | null
           id?: string
           kind?: string
+          label?: string | null
           org_id?: string
           property_id?: string
           reservation_id?: string | null
@@ -2561,6 +2634,7 @@ export type Database = {
           document_number_encrypted: string | null
           document_photo_path: string | null
           document_type: string | null
+          extra: NonNullable<Json>
           first_name: string
           guest_id: string | null
           id: string
@@ -2571,6 +2645,7 @@ export type Database = {
           property_id: string
           reservation_id: string
           retain_until: string | null
+          rules_accepted_at: string | null
           signature_path: string | null
           updated_at: string
           vehicle_plate: string | null
@@ -2585,6 +2660,7 @@ export type Database = {
           document_number_encrypted?: string | null
           document_photo_path?: string | null
           document_type?: string | null
+          extra?: NonNullable<Json>
           first_name: string
           guest_id?: string | null
           id?: string
@@ -2595,6 +2671,7 @@ export type Database = {
           property_id: string
           reservation_id: string
           retain_until?: string | null
+          rules_accepted_at?: string | null
           signature_path?: string | null
           updated_at?: string
           vehicle_plate?: string | null
@@ -2608,6 +2685,7 @@ export type Database = {
           document_number_encrypted?: string | null
           document_photo_path?: string | null
           document_type?: string | null
+          extra?: NonNullable<Json>
           first_name?: string
           guest_id?: string | null
           id?: string
@@ -2618,6 +2696,7 @@ export type Database = {
           property_id?: string
           reservation_id?: string
           retain_until?: string | null
+          rules_accepted_at?: string | null
           signature_path?: string | null
           updated_at?: string
           vehicle_plate?: string | null
@@ -3070,13 +3149,17 @@ export type Database = {
           cae: string | null
           cae_due_date: string | null
           created_at: string
+          created_by: string | null
+          customer_doc_type: number | null
           customer_name: string | null
           customer_tax_condition: string | null
           customer_tax_id: string | null
           environment: string
+          error: string | null
           folio_id: string | null
           id: string
           invoice_type: Database["public"]["Enums"]["invoice_type"]
+          issued_at: string | null
           net_cents: number
           number: number | null
           org_id: string
@@ -3085,7 +3168,11 @@ export type Database = {
           property_id: string
           raw: Json | null
           related_invoice_id: string | null
+          request_id: string | null
           reservation_id: string | null
+          service_from: string | null
+          service_to: string | null
+          simulated: boolean
           status: string
           total_cents: number
           updated_at: string
@@ -3096,13 +3183,17 @@ export type Database = {
           cae?: string | null
           cae_due_date?: string | null
           created_at?: string
+          created_by?: string | null
+          customer_doc_type?: number | null
           customer_name?: string | null
           customer_tax_condition?: string | null
           customer_tax_id?: string | null
           environment?: string
+          error?: string | null
           folio_id?: string | null
           id?: string
           invoice_type: Database["public"]["Enums"]["invoice_type"]
+          issued_at?: string | null
           net_cents?: number
           number?: number | null
           org_id: string
@@ -3111,7 +3202,11 @@ export type Database = {
           property_id: string
           raw?: Json | null
           related_invoice_id?: string | null
+          request_id?: string | null
           reservation_id?: string | null
+          service_from?: string | null
+          service_to?: string | null
+          simulated?: boolean
           status?: string
           total_cents?: number
           updated_at?: string
@@ -3121,13 +3216,17 @@ export type Database = {
           cae?: string | null
           cae_due_date?: string | null
           created_at?: string
+          created_by?: string | null
+          customer_doc_type?: number | null
           customer_name?: string | null
           customer_tax_condition?: string | null
           customer_tax_id?: string | null
           environment?: string
+          error?: string | null
           folio_id?: string | null
           id?: string
           invoice_type?: Database["public"]["Enums"]["invoice_type"]
+          issued_at?: string | null
           net_cents?: number
           number?: number | null
           org_id?: string
@@ -3136,7 +3235,11 @@ export type Database = {
           property_id?: string
           raw?: Json | null
           related_invoice_id?: string | null
+          request_id?: string | null
           reservation_id?: string | null
+          service_from?: string | null
+          service_to?: string | null
+          simulated?: boolean
           status?: string
           total_cents?: number
           updated_at?: string
@@ -5044,17 +5147,21 @@ export type Database = {
           channex_booking_id: string | null
           check_in: string
           check_out: string
+          checked_in_at: string | null
+          checked_out_at: string | null
           children: number
           children_ages: number[] | null
           created_at: string
           currency: string
           external_ref: string | null
           extras_revenue_cents: number
+          folio_extras_cents: number
           group_id: string | null
           guest_id: string | null
           guest_token: string
           id: string
           is_demo: boolean
+          key_info: string | null
           nights: number | null
           opportunity_id: string | null
           org_id: string
@@ -5081,17 +5188,21 @@ export type Database = {
           channex_booking_id?: string | null
           check_in: string
           check_out: string
+          checked_in_at?: string | null
+          checked_out_at?: string | null
           children?: number
           children_ages?: number[] | null
           created_at?: string
           currency?: string
           external_ref?: string | null
           extras_revenue_cents?: number
+          folio_extras_cents?: number
           group_id?: string | null
           guest_id?: string | null
           guest_token?: string
           id?: string
           is_demo?: boolean
+          key_info?: string | null
           nights?: never
           opportunity_id?: string | null
           org_id: string
@@ -5117,17 +5228,21 @@ export type Database = {
           channex_booking_id?: string | null
           check_in?: string
           check_out?: string
+          checked_in_at?: string | null
+          checked_out_at?: string | null
           children?: number
           children_ages?: number[] | null
           created_at?: string
           currency?: string
           external_ref?: string | null
           extras_revenue_cents?: number
+          folio_extras_cents?: number
           group_id?: string | null
           guest_id?: string | null
           guest_token?: string
           id?: string
           is_demo?: boolean
+          key_info?: string | null
           nights?: never
           opportunity_id?: string | null
           org_id?: string
@@ -5972,6 +6087,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_cash_movement: {
+        Args: {
+          p_amount_cents: number
+          p_description: string
+          p_kind: string
+          p_ref: string
+          p_session_id: string
+          p_user?: string
+        }
+        Returns: string
+      }
       ai_spend_micros: {
         Args: { p_property_id: string; p_since: string }
         Returns: number
@@ -6008,6 +6134,39 @@ export type Database = {
         Args: { p_org: string; p_property: string }
         Returns: boolean
       }
+      can_view_guest_docs: {
+        Args: { p_org: string; p_property: string }
+        Returns: boolean
+      }
+      cash_session_expected: { Args: { p_session_id: string }; Returns: Json }
+      check_in_reservation: {
+        Args: {
+          p_allow_dirty?: boolean
+          p_key_info?: string
+          p_reservation_id: string
+          p_today: string
+          p_user?: string
+        }
+        Returns: undefined
+      }
+      check_out_reservation: {
+        Args: {
+          p_allow_balance?: boolean
+          p_reason?: string
+          p_reservation_id: string
+          p_user?: string
+        }
+        Returns: number
+      }
+      close_cash_session: {
+        Args: {
+          p_counted: Json
+          p_notes?: string
+          p_session_id: string
+          p_user?: string
+        }
+        Returns: number
+      }
       create_client_property: {
         Args: {
           p_access_level?: Database["public"]["Enums"]["agency_access_level"]
@@ -6020,6 +6179,45 @@ export type Database = {
         }
         Returns: string
       }
+      draft_invoice: {
+        Args: {
+          p_data: Json
+          p_request_id: string
+          p_reservation_id: string
+          p_user?: string
+        }
+        Returns: string
+      }
+      ensure_main_folio: { Args: { p_reservation_id: string }; Returns: string }
+      folio_charge: {
+        Args: {
+          p_date?: string
+          p_description: string
+          p_folio_id?: string
+          p_kind: string
+          p_quantity: number
+          p_reason?: string
+          p_ref: string
+          p_reservation_id: string
+          p_unit_price_cents: number
+          p_user?: string
+        }
+        Returns: string
+      }
+      folio_payment: {
+        Args: {
+          p_amount_cents: number
+          p_detail?: string
+          p_folio_id?: string
+          p_method: string
+          p_ref: string
+          p_refund?: boolean
+          p_reservation_id: string
+          p_user?: string
+        }
+        Returns: string
+      }
+      guest_docs_key: { Args: Record<PropertyKey, never>; Returns: string }
       has_direct_role: {
         Args: {
           roles: Database["public"]["Enums"]["member_role"][]
@@ -6065,6 +6263,30 @@ export type Database = {
         }
         Returns: undefined
       }
+      my_property_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      open_cash_session: {
+        Args: {
+          p_opening_cents: number
+          p_property_id: string
+          p_user?: string
+        }
+        Returns: string
+      }
+      open_guest_file: {
+        Args: { p_id: string; p_kind: string }
+        Returns: string
+      }
+      post_room_nights: {
+        Args: { p_reservation_id: string; p_until: string; p_user?: string }
+        Returns: number
+      }
+      read_guest_documents: {
+        Args: { p_ids: string[]; p_purpose: string }
+        Returns: {
+          document_number: string
+          registration_id: string
+        }[]
+      }
       read_secret: { Args: { p_id: string }; Returns: string }
       refresh_kpi_daily: {
         Args: { p_from: string; p_property_id: string; p_to: string }
@@ -6105,6 +6327,42 @@ export type Database = {
           replies: number
           responder: Database["public"]["Enums"]["sender_type"]
         }[]
+      }
+      save_guest_registrations: {
+        Args: {
+          p_arrival_time?: string
+          p_people: Json
+          p_reservation_id: string
+          p_retain_until: string
+          p_rules_accepted?: boolean
+          p_user?: string
+          p_via: string
+        }
+        Returns: string[]
+      }
+      set_unit_housekeeping: {
+        Args: {
+          p_notes?: string
+          p_status: Database["public"]["Enums"]["housekeeping_status"]
+          p_unit_id: string
+          p_user?: string
+        }
+        Returns: boolean
+      }
+      settle_no_show: {
+        Args: { p_reservation_id: string; p_user?: string }
+        Returns: undefined
+      }
+      split_folio: {
+        Args: {
+          p_amount_cents?: number
+          p_item_ids?: string[]
+          p_label: string
+          p_ref: string
+          p_reservation_id: string
+          p_user?: string
+        }
+        Returns: string
       }
       store_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }

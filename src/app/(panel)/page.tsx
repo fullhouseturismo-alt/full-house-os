@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -10,11 +11,13 @@ import {
 } from "@/components/ui/card";
 import { getPanelContext } from "@/lib/auth";
 import { formatLongDate } from "@/lib/dates";
+import { onlyOps } from "@/lib/ops";
 
 export const metadata: Metadata = { title: "Inicio" };
 
 export default async function InicioPage() {
   const ctx = await getPanelContext();
+  if (ctx.properties.length > 0 && onlyOps(ctx)) redirect("/operaciones");
   const hoy = formatLongDate(new Date());
 
   return (

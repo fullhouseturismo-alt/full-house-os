@@ -38,6 +38,7 @@ export const ORG_TABLES = [
   "invoices",
   "guest_registrations",
   "housekeeping_logs",
+  "daily_closes",
   "attributions",
   "channel_connections",
   "channel_mappings",
@@ -310,6 +311,7 @@ export async function buildFixture(
     last_name: "Pérez",
   });
   await add("housekeeping_logs", { ...P, unit_id: unit, to_status: "clean" });
+  await add("daily_closes", { ...P, date: today, status: "done" });
   await add("attributions", {
     ...P,
     reservation_id: reservation,
