@@ -22,7 +22,7 @@ argument-hint: "[A|B]"
 6b. Si el día tocó instrucciones o herramientas del vendedor: al cierre (y solo ahí) corré la suite completa `npm run evals`. Antes, decile a Matías cuánto va a costar (`npm run evals:costo`); el tope es USD 3 por corrida. En el medio del día, solo la suite o los casos que hagan falta.
 7. Al final, cumplí la "Definición de terminado" de `CLAUDE.md` y actualizá `PROGRESS.md`:
    - tildá el día si quedó completo, o dejá en "Estado actual" exactamente qué falta,
-   - "Para probar" con los pasos del día,
+   - "Para probar" con los pasos del día, ya recorridos clic por clic en la app publicada (regla de `CLAUDE.md`),
    - "Decisiones pendientes",
    - una línea en "Historial" con fecha, frente (si aplica) y hash del commit.
    - Si trabajaste en un frente: con `npm run check` en verde, pasá la rama a `main` (`git switch main`, `git pull`, `git merge frente-x`, `git push`) y volvé a la rama del frente. Si hay conflictos, explicale a Matías qué chocó y resolvelo antes de seguir.

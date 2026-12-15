@@ -110,6 +110,7 @@ Una tarea está terminada solo si:
 - [ ] Todo error que encuentre Matías queda cubierto con una prueba que repite su recorrido.
 - [ ] `PROGRESS.md` actualizado: Hecho, Para probar (pasos para Matías) y Decisiones pendientes.
 - [ ] `.env.example` y `docs/` actualizados si cambió algo.
+- [ ] Los pasos de "Para probar" se recorrieron en la app publicada, clic por clic, antes de pasárselos a Matías.
 - [ ] Commit con mensaje claro en castellano.
 
 ## Cómo trabajar
@@ -127,6 +128,11 @@ Una tarea está terminada solo si:
 - Si algo depende de una aprobación externa que no salió, implementá el adaptador con modo simulado (`*_MODE=mock`), dejá el plan B andando, anotalo en `PROGRESS.md` y seguí.
 - Nunca toques la base de producción. A producción se llega solo con `/desplegar`.
 - **Regla permanente de Matías (15/12/2026):** nada se da por terminado sin probarlo en celular y en compu. Vale para pantallas nuevas, arreglos y cambios chicos, sin que haga falta recordarlo. `npm run e2e` corre siempre los dos tamaños: no se corre uno solo para cerrar una tarea.
+- **Pasos de prueba, siempre recorridos (regla permanente de Matías, 15/12/2026):** antes de pasarle pasos para probar, recorrelos vos con Playwright en la app publicada, en celular y en compu, entrando por el menú como entra él (no por URL directa) y con un usuario con su mismo rol (administrador de Full House).
+  - Escribí el camino exacto de clics, con los nombres de los botones, pestañas y campos tal como aparecen en pantalla. Nunca de memoria ni leyendo el código.
+  - Antes, mirá cómo está la demo en ese momento (qué ya está cargado, abierto o hecho) para no pedirle algo que no le va a aparecer.
+  - El recorrido queda como prueba en `tests/e2e/recorrido-dia-XX.spec.ts`, en un alojamiento descartable: no le toca la demo. Si un botón cambia de nombre, la prueba falla y se corrigen los pasos.
+  - Si un paso no se puede recorrer (por ejemplo, abrir un email), decíselo en ese mismo paso.
 - Commits chicos y frecuentes: son los puntos de restauración.
 - Si un comando o test falla dos veces por lo mismo, pará, explicá el problema en criollo y proponé dos caminos.
 - Si un comando pide respuestas interactivas (login, asistentes de instalación), buscá sus opciones no interactivas. Si no hay, pedile a Matías que lo corra en una terminal aparte, con el comando exacto para copiar y qué responder en cada pregunta.

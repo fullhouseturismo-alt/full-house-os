@@ -109,22 +109,20 @@ En el celular y en la compu, en Complejo Sierras Demo:
 
 ### Día 9
 
-Todo en **Complejo Sierras Demo**. La factura dice "sin validez fiscal": es de prueba.
+Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-9.spec.ts`). En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
 
-1. **Reserva para hoy:** Reservas → Nueva reserva → tu nombre y teléfono → llegada hoy, salida mañana → una cabaña → Crear reserva. En el detalle tocá **Cuenta y check-in**.
-2. **Check-in online desde tu celular:** en "Pasajeros" tocá **Copiar link de check-in online**, mandátelo y completalo con datos inventados, firmando con el dedo. Al volver a la estadía aparecen los pasajeros. El número de documento no se ve hasta tocar **Ver números de documento**.
-3. **Caja:** Caja y facturación → poné 20.000 → **Abrir caja**.
-4. **Check-in en el mostrador:** Recepción → tu nombre → llave → **Hacer el check-in**. Si la cabaña figura sucia, te avisa y hay que tildar que la entregás igual.
-5. **Consumo del bar:** **Cargar consumo o extra** → "Cerveza", cantidad 2, precio 5.000. El saldo sube 10.000.
-6. **Cobro en dos partes:** en **Cobrar**, una parte con Mercado Pago y el resto en efectivo. El saldo queda en cero.
-7. **Datos fiscales de prueba:** Caja y facturación → Facturas → Cargar los datos → razón social inventada, CUIT 20-11111111-2, Responsable inscripto, punto de venta 3 → Guardar.
-8. **Factura y check-out:** en la estadía, **Emitir factura** → **Ver PDF**. Después **Hacer el check-out**. La cabaña pasa sola a limpieza.
-9. **Cerrar la caja:** poné lo que "contaste" en cada medio. Probá con 500 de menos en efectivo: pide una nota. Cerrala y abrí el turno en "Turnos anteriores".
-10. **Limpieza:** en una terminal, cambiando el email por uno tuyo que no uses en el panel (sirve tuemail+limpieza@gmail.com):
-    `node --env-file=.env.local scripts/usuario-demo.mjs tuemail+limpieza@gmail.com limpieza`
-    Entrá desde el celular con ese email: se ve solo "Limpieza y mantenimiento", sin nombres de huéspedes. Tocá **Marcar lista** en una cabaña y mirá en Recepción el aviso "Recién listas".
-11. **Cierre diario:** Caja y facturación → Cierres diarios → **Hacer el cierre de ayer**. En la demo van a aparecer avisos de reservas viejas sin check-in: es normal.
-12. **Ficha para el municipio:** Recepción → Ficha de pasajeros → **Excel** y **PDF**.
+1. **Reserva para hoy:** menú **Reservas** → **Nueva reserva** → en "Buscar existente" escribí un nombre inventado → **Cargar como nuevo** → "Llegada" hoy, "Salida" mañana → "Tipo de unidad" → en "Unidad" elegí una libre → si "Total ($)" está vacío, poné un monto → **Crear reserva** → **Cuenta y check-in**.
+2. **Check-in online:** en esa misma pantalla, tarjeta "Pasajeros" → **Copiar link de check-in online** (pasa a decir "Link copiado"). Abrilo en el celular, completá los datos inventados, firmá donde dice "Firmá con el dedo" → **Terminar el check-in**. Dice "Listo, ya tenemos tus datos.". Recargá la estadía: aparecen los nombres. Los números de documento no los ves vos: los ve solo el personal del hotel.
+3. **Cobrar la seña:** en la tarjeta "Cuenta", recuadro **Cobrar** → "Monto" → "Medio de pago": Mercado Pago → **Registrar cobro**. Arriba pasa de "Sin seña" a "Confirmada".
+4. **Check-in en el mostrador:** en la tarjeta "Check-in" → "Llave o código" → **Hacer el check-in**. (También se llega desde menú **Recepción**, lista "Llegadas", tocando el nombre.)
+5. **Consumo del bar:** en "Cuenta", tocá **Cargar consumo o extra** → "Qué": Cerveza, "Cantidad": 2, "Precio por unidad": 5.000 → **Cargar en la cuenta**.
+6. **Cobrar el resto:** en **Cobrar** ya aparece lo que falta → "Medio de pago": Efectivo → **Registrar cobro**. La caja de la demo ya está abierta, no hay que abrirla.
+7. **Factura:** en la misma pantalla, tarjeta "Factura" → tocá **Emitir factura (faltan $ ...)** para desplegarla → botón **Emitir factura** → **Ver PDF**. Los datos fiscales de la demo ya están cargados.
+8. **Check-out:** tarjeta "Check-out" → **Hacer el check-out** → **Sí, confirmar**. Arriba dice "Se fue".
+9. **Cerrar la caja:** menú **Caja y facturación** → tarjeta "Cerrar la caja" → completá cada medio con lo que dice la columna "Registrado", pero 500 menos en "Efectivo" → **Cerrar caja** → **Sí, confirmar**. Pide el motivo: completá "Nota (obligatoria si no coincide)" → **Cerrar caja** → **Sí, confirmar**. En "Turnos anteriores" tocá el primero: abre "Reporte del turno". Para abrir una nueva: "Efectivo con el que arranca el turno" → **Abrir caja**.
+10. **Limpieza:** en la compu corré `node --env-file=.env.local scripts/usuario-demo.mjs tuemail+limpieza@gmail.com limpieza` con un email tuyo que no uses en el panel. En el celular: ☰ → **Salir** → poné ese email → **Mandame el link** → abrí el email y tocá el link. Entra directo a "Limpieza y mantenimiento", sin nombres de huéspedes → **Marcar lista** en la cabaña del check-out. En la compu, con tu usuario: menú **Recepción** → arriba dice "Recién listas".
+11. **Cierre diario:** menú **Caja y facturación** → pestaña **Cierres diarios** → **Hacer el cierre de ayer** → **Sí, confirmar**. Aparece "Cierre del ...". En la demo trae avisos de reservas viejas: es normal.
+12. **Ficha para el municipio:** menú **Recepción** → pestaña **Ficha de pasajeros** → **Excel** y **PDF**. Con tu usuario salen sin el número de documento.
 
 ### Consultas de más de 1000 filas (14/12)
 
@@ -319,6 +317,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 15/12/2026: pasos de prueba del día 9 recorridos en la app publicada y reescritos con los nombres exactos. Regla nueva: no se pasan pasos sin haberlos recorrido.
 
 - 15/12/2026: arreglos del día 9 que encontró Matías (cobro que no confirmaba, link de check-in escondido, "Cargar como nuevo") y regla de probar todo en celular y en compu, con control automático. Commit `a59454c`.
 
