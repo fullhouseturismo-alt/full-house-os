@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 9 terminado. Recepción, check-in online, ficha de pasajeros, cuenta, caja por turno, cierre diario, factura, limpieza y mantenimiento andando en la demo. La factura es **simulada** (falta la cuenta de Afip SDK) y el reporte del cierre se ve en el panel pero no sale por email (falta un dominio verificado en Resend). Channex: falta mandar el formulario de certificación (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluido el cierre de las 3:00 y el borrado de fichas vencidas, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 10 terminado. La web de reservas anda en la demo, en tres idiomas, con seña, extras y un solo recordatorio si no se termina. El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluido el recordatorio de las 2 horas, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 10: motor de reservas web)
+- **Próximo comando:** `/siguiente` (día 11: circuito cerrado de conversiones)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 15/12/2026
@@ -98,6 +98,17 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 10
+
+Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-10.spec.ts`). En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
+
+1. **Abrir la página:** menú **Reservas web** → tarjeta "Tu página" → **Abrir mi web de reservas**. Se abre en otra pestaña.
+2. **Reservar:** "Llegada" 8/3/2027, "Salida" 11/3/2027 → **Ver disponibilidad** → en Cabaña Arroyo, **Elegir** → si querés, sumá un extra → completá "Nombre", "Apellido", "Email" y "Teléfono" → **Continuar al pago de la seña** → **Simular el pago de $ ...**. Dice "Tu reserva está confirmada". No se cobra nada.
+3. **Verla en el hotel:** volvé a la pestaña del panel y recargá. En "Reservas que empezaron en la web" aparece "Confirmada" → **Ver la reserva**.
+4. **Dejar una sin pagar:** en la pestaña de la web, tocá el nombre del complejo (arriba a la izquierda) y repetí el paso 2 con otras fechas, por ejemplo del 1/3/2027 al 4/3/2027, pero pará cuando aparezca "Falta un paso: la seña".
+5. **El recordatorio:** panel → menú **Reservas web** → en la que dice "Sin pagar", **Generar el recordatorio ahora** → **Ver el mensaje**. El botón desaparece: es uno solo. Solo se genera entre las 10 y las 20.30 (domingos desde las 11); fuera de ese horario queda programado. El email no llega a ninguna casilla todavía, se lee ahí.
+6. **En inglés:** en la pestaña de la web, tocá **EN** arriba a la derecha.
 
 ### Arreglos del día 9 (15/12, encontrados por Matías)
 
@@ -259,6 +270,10 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Fecha mientras se paga (día 10):** la web no bloquea la fecha mientras el huésped paga. Si justo se ocupa, el pago queda registrado, se le avisa y el hotel tiene una tarea urgente. La otra opción es reservarla unos 15 minutos, pero saca lugar de venta con gente que no termina. Sugiero dejarlo así.
+- **Extras en la seña:** hoy los extras se pagan en el hotel y la seña es solo del alojamiento. ¿Lo dejamos así?
+- **Fotos y beneficio reales:** la demo usa ilustraciones hechas por nosotros, no fotos, y "salida tardía" como ejemplo. Para el piloto hacen falta sus fotos y que elija su regalo por reservar directo.
+
 - **Descuentos y devoluciones en recepción:** hoy los hace solo el dueño o encargado. ¿Lo dejamos así o recepción puede hasta cierto monto?
 - **Plazo de guarda de las fichas:** quedó en 12 meses y cada hotel lo cambia. Hay que confirmar el plazo legal de cada localidad.
 - **Cuenta de Afip SDK:** hace falta para probar contra ARCA de verdad (homologación). Sin ella la factura sigue simulada. La guía para el contador está en `docs/GUIA-CONTADOR-ARCA.md`.
@@ -317,6 +332,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Historial
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
+
+- 15/12/2026: día 10 cerrado. Motor de reservas web en tres idiomas con el mismo cotizador y candado, seña, extras, beneficio por reservar directo, origen de la visita, botón y marco para la web del hotel, dominio propio, un solo recordatorio y pantalla Reservas web. Encontrado y arreglado en las pruebas: en un celular lento se perdían los datos elegidos antes de que cargara la página. 871 tests, 4 de concurrencia, 102 punta a punta, y 18 contra la app publicada (abre en 0,5 s con 4G). Commit `42387eb`.
 
 - 15/12/2026: pasos de prueba del día 9 recorridos en la app publicada y reescritos con los nombres exactos. Regla nueva: no se pasan pasos sin haberlos recorrido.
 

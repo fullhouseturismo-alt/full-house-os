@@ -95,7 +95,7 @@ test("los pasos del día 10", async ({ page, context }, info) => {
   });
 
   await test.step("dejar otra sin pagar y generar su único recordatorio", async () => {
-    await web.goto(`/r/${h.slug}`);
+    await web.getByRole("banner").getByRole("link", { name: h.name }).click();
     await book(web, unpaid, ana, tel);
     await menu(page, "Reservas web");
     const row = page
@@ -138,7 +138,7 @@ test("los pasos del día 10", async ({ page, context }, info) => {
   });
 
   await test.step("verla en inglés", async () => {
-    await web.goto(`/r/${h.slug}`);
+    await web.getByRole("banner").getByRole("link", { name: h.name }).click();
     await web.getByRole("link", { name: "English" }).click();
     await expect(
       web.getByRole("button", { name: "Check availability" }),
