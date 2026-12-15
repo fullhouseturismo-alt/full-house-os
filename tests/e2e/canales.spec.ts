@@ -3,7 +3,12 @@
 // Necesita la demo cargada ("Complejo Sierras Demo"). Borra lo que crea.
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -14,11 +19,7 @@ let propertyId: string;
 let unitId: string;
 
 async function selectDemo(page: Page) {
-  const switcher = page.getByLabel("Alojamiento");
-  const value = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(value!);
+  await pickProperty(page, "Complejo Sierras Demo");
 }
 
 async function noHorizontalScroll(page: Page) {

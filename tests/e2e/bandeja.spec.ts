@@ -5,7 +5,12 @@ import { expect, test } from "@playwright/test";
 import { processWhatsAppPayload } from "@/integrations/whatsapp/process";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
 import { textPayload } from "../helpers/whatsapp-payloads";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 const admin = adminClient();
 const PID = "simulado-complejo-sierras";
@@ -49,11 +54,7 @@ test("un mensaje simulado entra a la bandeja, llega otro en vivo y se responde",
   const name = `QA Bandeja ${info.project.name}`;
 
   await loginAs(page, user);
-  const switcher = page.getByLabel("Alojamiento");
-  const demoValue = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(demoValue!);
+  await pickProperty(page, "Complejo Sierras Demo");
 
   await page.goto("/bandeja");
   await expect(page.getByTestId("realtime-status")).toHaveAttribute(
@@ -108,12 +109,10 @@ test("un mensaje simulado entra a la bandeja, llega otro en vivo y se responde",
     "Somos 2 adultos y un perro",
     { timeout: 3_000 },
   );
-  test
-    .info()
-    .annotations.push({
-      type: "demora",
-      description: `${Date.now() - started} ms`,
-    });
+  test.info().annotations.push({
+    type: "demora",
+    description: `${Date.now() - started} ms`,
+  });
 
   // 3. Respuesta desde el panel.
   await page
@@ -155,12 +154,18 @@ test("un mensaje simulado entra a la bandeja, llega otro en vivo y se responde",
 
   // 5. Filtros: ya respondida, no está en "Sin responder"; sí en "Mías".
   if (isMobile) await page.getByRole("link", { name: "Volver" }).click();
-  await page.getByTestId("inbox-filters").getByRole("link", { name: "Sin responder" }).click();
+  await page
+    .getByTestId("inbox-filters")
+    .getByRole("link", { name: "Sin responder" })
+    .click();
   await expect(page).toHaveURL(/f=sin-responder/);
   await expect(
     page.getByTestId("conversation-list").getByText(name),
   ).toHaveCount(0);
-  await page.getByTestId("inbox-filters").getByRole("link", { name: "Mías" }).click();
+  await page
+    .getByTestId("inbox-filters")
+    .getByRole("link", { name: "Mías" })
+    .click();
   await expect(
     page.getByTestId("conversation-list").getByText(name),
   ).toBeVisible();
@@ -168,12 +173,7 @@ test("un mensaje simulado entra a la bandeja, llega otro en vivo y se responde",
 
 test("con la ventana cerrada solo deja mandar plantillas", async ({ page }) => {
   await loginAs(page, user);
-  const switcher = page.getByLabel("Alojamiento");
-  await switcher.selectOption(
-    (await switcher
-      .locator("option", { hasText: "Complejo Sierras Demo" })
-      .getAttribute("value"))!,
-  );
+  await pickProperty(page, "Complejo Sierras Demo");
   const { data: prop } = await admin
     .from("properties")
     .select("id")

@@ -24,6 +24,10 @@ export const readExtras = (v: unknown) => Extras.safeParse(v).data ?? [];
 export const extrasTotal = (v: unknown) =>
   readExtras(v).reduce((s, e) => s + e.quantity * e.unit_price_cents, 0);
 
+/** Lo que se pagó de extras junto con la seña. */
+export const prepaidExtras = (v: unknown) =>
+  extrasTotal(readExtras(v).filter((e) => e.with_deposit));
+
 export async function bookExtras(
   db: Db,
   q: {
@@ -122,7 +126,7 @@ export async function bookExtras(
     type: "request",
     title: `Preparar para ${guestName ?? "el huésped"}: ${extras.map((e) => `${e.quantity} x ${e.name}`).join(", ")}`.slice(0, 200),
     details: `Lo eligió al reservar por la web. Ya está cargado en su cuenta. ${extras
-      .map((e) => `${e.name}: ${e.with_deposit ? "entró en la seña" : "se paga en el hotel"}`)
+      .map((e) => `${e.name}: ${e.with_deposit ? "ya está pago, se cobró con la seña" : "se paga en el hotel"}`)
       .join(". ")}.`,
     due_at: `${checkIn}T15:00:00Z`,
     origin: "system",

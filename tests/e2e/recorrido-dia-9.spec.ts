@@ -9,7 +9,12 @@ import {
   runId,
   type TestUser,
 } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -141,7 +146,7 @@ test("los pasos del día 9, clic por clic", async ({
 
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await loginAs(page, matias);
-  await page.getByLabel("Alojamiento").selectOption({ label: hotel });
+  await pickProperty(page, hotel);
   await expect(
     page.getByText("Estás viendo datos de demostración"),
   ).toBeVisible();

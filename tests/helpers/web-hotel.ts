@@ -29,6 +29,7 @@ async function must<T>(p: PromiseLike<{ data: T; error: unknown }>) {
 export const NIGHT_CENTS = 100_000_00;
 
 export async function createWebHotel(db: Db): Promise<WebHotel> {
+  await sweepWebHotels(db);
   const run = runId();
   const name = `Cabañas Web ${run}`;
   const slug = `e2e-web-${run}`;
@@ -175,10 +176,24 @@ export async function createWebHotel(db: Db): Promise<WebHotel> {
 }
 
 export async function deleteWebHotel(db: Db, h: WebHotel | undefined) {
-  if (h)
-    await must(
-      db.from("organizations").delete().eq("id", h.orgId).select("id"),
-    );
+  if (!h) return;
+  // Si la página todavía está guardando algo, el borrado puede chocar: se insiste.
+  for (let left = 3; ; left--) {
+    const { error } = await db.from("organizations").delete().eq("id", h.orgId);
+    if (!error) return;
+    if (left === 0) throw error;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+}
+
+/** Borra los hoteles descartables que dejó una corrida cortada (más de 2 horas). */
+async function sweepWebHotels(db: Db) {
+  await db
+    .from("organizations")
+    .delete()
+    .eq("is_demo", true)
+    .like("slug", "e2e-web-%")
+    .lt("created_at", new Date(Date.now() - 2 * 3_600_000).toISOString());
 }
 
 /** Una reserva empezada y sin pagar, para mirar la página del pago. */

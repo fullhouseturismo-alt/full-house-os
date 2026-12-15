@@ -35,7 +35,7 @@ describe("extras en la seña", () => {
     ).toBe(true);
   });
 
-  it("todos suman al total y solo los de la seña suben la seña", () => {
+  it("todos suman al total y los de la seña se cobran enteros por adelantado", () => {
     expect(
       webTotals(200_000_00, 30, [
         { quantity: 2, unitCents: 14_000_00, withDeposit: true },
@@ -43,8 +43,8 @@ describe("extras en la seña", () => {
       ]),
     ).toEqual({
       totalCents: 248_000_00,
-      depositCents: 68_400_00,
-      balanceCents: 179_600_00,
+      depositCents: 88_000_00,
+      balanceCents: 160_000_00,
     });
     expect(webTotals(200_000_00, 30, [])).toEqual({
       totalCents: 200_000_00,

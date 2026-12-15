@@ -1,7 +1,12 @@
 // Login de prueba para Playwright: crea un usuario .test, inicia sesión con la API
 // y entra por /auth/callback como si viniera del link mágico.
-import type { Page } from "@playwright/test";
-import { adminClient, createTestUser, type Db, type TestUser } from "../helpers/supabase";
+import { expect, type Page } from "@playwright/test";
+import {
+  adminClient,
+  createTestUser,
+  type Db,
+  type TestUser,
+} from "../helpers/supabase";
 
 export async function createAgencyAdmin(admin: Db): Promise<TestUser> {
   const user = await createTestUser(admin, "e2e");
@@ -32,6 +37,27 @@ export async function loginAs(page: Page, user: TestUser) {
   });
   await page.goto(`/auth/callback#${hash.toString()}`);
   await page.waitForURL((url) => url.pathname === "/");
+}
+
+/** Elige el alojamiento y espera a que quede guardado: si se cambia de página antes, abre otro. */
+export async function pickProperty(page: Page, name: string) {
+  const switcher = page.getByLabel("Alojamiento");
+  const value = (await switcher
+    .locator("option", { hasText: name })
+    .getAttribute("value"))!;
+  await expect(async () => {
+    if ((await switcher.inputValue()) !== value) {
+      const saved = page.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" &&
+          Boolean(r.request().headers()["next-action"]),
+        { timeout: 10_000 },
+      );
+      await Promise.all([saved, switcher.selectOption(value)]);
+    }
+    await expect(switcher).toBeEnabled();
+    await expect(switcher).toHaveValue(value);
+  }).toPass({ timeout: 40_000 });
 }
 
 export { adminClient };

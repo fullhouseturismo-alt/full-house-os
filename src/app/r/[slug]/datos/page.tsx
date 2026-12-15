@@ -121,6 +121,8 @@ export default async function GuestPage({
               <p className="text-xs text-muted-foreground">
                 <span className="font-medium">{t.cancellation}:</span>{" "}
                 {tr(cancellation)}
+                {offers.some((o) => o.withDeposit) &&
+                  ` ${t.cancellationExtras}`}
               </p>
             )}
           </>

@@ -13,7 +13,7 @@ import {
   type StayQuote,
 } from "./quote";
 import { activeHold } from "@/domain/pms/hold";
-import { addDays, depositCents, type StayRequest } from "./stay";
+import { addDays, type StayRequest } from "./stay";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -198,7 +198,7 @@ export type QuoteInput = PreviewInput & {
   web?: {
     language: string;
     extras: NonNullable<Json>;
-    /** Extras que se cobran con la seña: se suman al alojamiento para calcularla. */
+    /** Extras que se cobran con la seña: se suman enteros a la del alojamiento. */
     depositExtrasCents: number;
     attribution: NonNullable<Json>;
     items: Record<string, Json>;
@@ -242,9 +242,7 @@ export async function createQuote(
       return { ok: false, reason: "no_rate", detail: q.reason };
     return { ok: false, reason: "unavailable", detail: q.reason };
   }
-  const deposit = input.web
-    ? depositCents(q.totalCents + input.web.depositExtrasCents, q.depositPct)
-    : q.depositCents;
+  const deposit = q.depositCents + (input.web?.depositExtrasCents ?? 0);
   const items = {
     unit_type_id: q.unitTypeId,
     unit_type: q.unitType,

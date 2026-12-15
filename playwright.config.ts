@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 60_000,
+  // La compu cargada tarda; la velocidad real la mide la prueba de 4G de motor-reservas.
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   // De a uno: el servidor de desarrollo compila cada página la primera vez y en paralelo se corta por tiempo.
   workers: 1,

@@ -2,7 +2,7 @@
 // Solo mira la demo, no cambia nada.
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestUsers, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import { adminClient, createAgencyAdmin, loginAs, pickProperty } from "./helpers";
 import {
   createWebHotel,
   createWebQuote,
@@ -86,11 +86,7 @@ const of = (access: string) =>
 test("las pantallas del panel", async ({ page }) => {
   test.setTimeout(300_000);
   await loginAs(page, user);
-  const switcher = page.getByLabel("Alojamiento");
-  const demo = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(demo!);
+  await pickProperty(page, "Complejo Sierras Demo");
   await expect(
     page.getByText("Estás viendo datos de demostración"),
   ).toBeVisible();

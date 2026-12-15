@@ -16,7 +16,8 @@ import {
   type StartInput,
 } from "@/domain/booking-engine/start";
 import { settleDeposit, type DepositNotices } from "@/domain/pms/deposit";
-import { createReservation } from "@/domain/pms/inventory";
+import { cancelReservation, createReservation } from "@/domain/pms/inventory";
+import { prepaidExtras } from "@/domain/booking-engine/confirm";
 import { depositNotices } from "@/integrations/deposit-notices";
 import { localToUtc } from "@/lib/dates";
 import { runAbandonedBookings } from "@/trigger/abandoned-bookings";
@@ -152,8 +153,8 @@ describe("reserva web", () => {
       created_by_type: "web",
       status: "sent",
       total_cents: NIGHT_CENTS * 2,
-      // 30% de alojamiento más desayunos. El vino se paga en el hotel y no cuenta.
-      deposit_cents: 68_400_00,
+      // 30% del alojamiento más los desayunos enteros. El vino se paga en el hotel y no cuenta.
+      deposit_cents: 88_000_00,
     });
     expect(q!.extras).toMatchObject([
       { offer_id: a.offers.breakfast, with_deposit: true },
@@ -169,7 +170,7 @@ describe("reserva web", () => {
     ]);
     expect(consents!.every((c) => c.granted && c.text_shown)).toBe(true);
 
-    expect((await pay(quoteId, undefined, 68_400_00)).status).toBe("confirmed");
+    expect((await pay(quoteId, undefined, 88_000_00)).status).toBe("confirmed");
     const { data: r } = await db
       .from("reservations")
       .select("*, reservation_units(unit_id)")
@@ -178,10 +179,10 @@ describe("reserva web", () => {
     expect(r).toMatchObject({
       status: "confirmed",
       channel: "direct_web",
-      paid_cents: 68_400_00,
+      paid_cents: 88_000_00,
       room_revenue_cents: NIGHT_CENTS * 2,
       total_cents: NIGHT_CENTS * 2 + 48_000_00,
-      balance_cents: 179_600_00,
+      balance_cents: 160_000_00,
     });
     expect(r!.reservation_units).toHaveLength(1);
     expect(r!.special_requests).toContain("desayuno para dos");
@@ -195,7 +196,9 @@ describe("reserva web", () => {
       .select("details")
       .eq("source_ref", `web-extras:${quoteId}`)
       .single();
-    expect(prep!.details).toContain("Desayuno serrano: entró en la seña");
+    expect(prep!.details).toContain(
+      "Desayuno serrano: ya está pago, se cobró con la seña",
+    );
     expect(prep!.details).toContain("Vino de bienvenida: se paga en el hotel");
     const { data: ev } = await db
       .from("events")
@@ -225,6 +228,36 @@ describe("reserva web", () => {
     ).toHaveLength(1);
   });
 
+  it("si cancela, no queda nada para preparar y la plata de los extras sigue registrada", async () => {
+    const quoteId = await start(
+      await input(a, 60, {
+        extras: [{ offerId: a.offers.breakfast, quantity: 1 }],
+      }),
+    );
+    expect((await pay(quoteId, undefined, 74_000_00)).status).toBe("confirmed");
+    const { data: r } = await db
+      .from("reservations")
+      .select("id, quotes(extras)")
+      .eq("quote_id", quoteId)
+      .single();
+    expect(prepaidExtras(r!.quotes!.extras)).toBe(14_000_00);
+    const c = await cancelReservation(db, r!.id, "Cambió de planes", {
+      source: "system",
+    });
+    expect(c.ok).toBe(true);
+    const { data: after } = await db
+      .from("reservations")
+      .select("status, paid_cents, orders(status), tasks(status)")
+      .eq("id", r!.id)
+      .single();
+    expect(after).toEqual({
+      status: "cancelled",
+      paid_cents: 74_000_00,
+      orders: [{ status: "cancelled" }],
+      tasks: [{ status: "cancelled" }],
+    });
+  });
+
   it("el hotel decide por extra, y lo ya empezado no cambia", async () => {
     const extras = [
       { offerId: b.offers.breakfast, quantity: 1 },
@@ -244,8 +277,8 @@ describe("reserva web", () => {
     await set(b.offers.breakfast, true);
     await set(b.offers.wine, false);
     const after = await start(await input(b, 74, { extras }));
-    expect(await deposit(before)).toBe(64_200_00);
-    expect(await deposit(after)).toBe(66_000_00);
+    expect(await deposit(before)).toBe(74_000_00);
+    expect(await deposit(after)).toBe(80_000_00);
     await set(b.offers.breakfast, null);
     await set(b.offers.wine, null);
     // Sin recordatorios pendientes para las pruebas que siguen.

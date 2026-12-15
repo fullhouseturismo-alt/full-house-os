@@ -3,7 +3,12 @@
 // Necesita la demo cargada (con supabase/seed/seguimientos.ts).
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 const admin = adminClient();
 let user: TestUser;
@@ -37,11 +42,7 @@ test.afterAll(async () => {
 });
 
 async function selectDemo(page: Page) {
-  const switcher = page.getByLabel("Alojamiento");
-  const value = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(value!);
+  await pickProperty(page, "Complejo Sierras Demo");
 }
 
 async function noHorizontalScroll(page: Page) {

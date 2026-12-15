@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { processWhatsAppPayload } from "@/integrations/whatsapp/process";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
 import { textPayload } from "../helpers/whatsapp-payloads";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import { adminClient, createAgencyAdmin, loginAs, pickProperty } from "./helpers";
 
 const admin = adminClient();
 let user: TestUser;
@@ -51,12 +51,7 @@ test("la consulta entra como nueva, se mueve y se pierde con motivo", async ({
   );
 
   await loginAs(page, user);
-  const switcher = page.getByLabel("Alojamiento");
-  await switcher.selectOption(
-    (await switcher
-      .locator("option", { hasText: "Complejo Sierras Demo" })
-      .getAttribute("value"))!,
-  );
+  await pickProperty(page, "Complejo Sierras Demo");
   await page.goto("/pipeline");
   const card = page.getByTestId("pipeline-card").filter({ hasText: name });
   await expect(

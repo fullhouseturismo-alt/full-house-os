@@ -3,7 +3,12 @@
 // el mismo teléfono escrito distinto no crea otra ficha. Después se revisa la ficha 360.
 import { expect, test } from "@playwright/test";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 const admin = adminClient();
 let user: TestUser;
@@ -137,11 +142,7 @@ test("la ficha de un huésped de la demo muestra reservas y la lista filtra", as
   page,
 }, info) => {
   await loginAs(page, user);
-  const switcher = page.getByLabel("Alojamiento");
-  const demoValue = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(demoValue!);
+  await pickProperty(page, "Complejo Sierras Demo");
   await page.goto("/huespedes?filtro=con-estadias");
   await expect(
     page.getByTestId("guest-list").locator("tbody tr").first(),

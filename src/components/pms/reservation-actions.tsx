@@ -28,6 +28,8 @@ export function ReservationActions({
   typeId,
   types,
   policy,
+  paid,
+  prepaidExtras,
   today,
 }: {
   reservationId: string;
@@ -38,6 +40,9 @@ export function ReservationActions({
   typeId: string;
   types: UnitOption[];
   policy: string | null;
+  /** Lo cobrado hasta hoy y cuánto de eso son extras pagados con la seña. */
+  paid: string | null;
+  prepaidExtras: string | null;
   today: string;
 }) {
   const [reason, setReason] = useState("");
@@ -130,6 +135,15 @@ export function ReservationActions({
             {policy ??
               "Este plan no tiene política de cancelación cargada. Revisá qué se acordó con el huésped."}
           </p>
+          {paid && (
+            <p className="text-sm" data-testid="cancel-paid">
+              Pagó {paid}
+              {prepaidExtras &&
+                `, con ${prepaidExtras} de extras. Los extras siguen la misma política que la seña`}
+              . Si corresponde devolver, hacelo antes de cancelar desde Cuenta y
+              check-in, en Devolver plata.
+            </p>
+          )}
           <form
             className="space-y-2"
             onSubmit={(e) => {

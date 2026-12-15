@@ -9,7 +9,12 @@ import {
   deleteWebHotel,
   type WebHotel,
 } from "../helpers/web-hotel";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -60,12 +65,7 @@ test("los pasos del día 10", async ({ page, context }, info) => {
 
   await test.step("entrar y abrir la web de reservas desde el menú", async () => {
     await loginAs(page, matias);
-    const option = page
-      .getByLabel("Alojamiento")
-      .locator("option", { hasText: h.name });
-    await page
-      .getByLabel("Alojamiento")
-      .selectOption((await option.getAttribute("value"))!);
+    await pickProperty(page, h.name);
     await menu(page, "Reservas web");
     await expect(page.getByText("Publicada", { exact: true })).toBeVisible({
       timeout: 20_000,
@@ -158,12 +158,7 @@ test("los extras: con la seña o en el hotel", async ({ page }, info) => {
   test.setTimeout(120_000);
   const from = info.project.name === "celular" ? 30 : 34;
   await loginAs(page, matias);
-  const switcher = page.getByLabel("Alojamiento");
-  await switcher.selectOption(
-    (await switcher
-      .locator("option", { hasText: h.name })
-      .getAttribute("value"))!,
-  );
+  await pickProperty(page, h.name);
   await menu(page, "Reservas web");
   const form = page.getByTestId("engine-extras");
   const how = form.getByLabel("Cómo se cobra Desayuno serrano");
@@ -194,7 +189,7 @@ test("los extras: con la seña o en el hotel", async ({ page }, info) => {
       .getByLabel("Cómo se cobra Vino de bienvenida")
       .locator("option:checked"),
   ).toHaveText("Se paga en el hotel");
-  await expect(await depositWith()).toContainText("64.200");
+  await expect(await depositWith()).toContainText("74.000");
   await form.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("extras-panel.png") });
   await web.screenshot({
@@ -210,15 +205,65 @@ test("los extras: con la seña o en el hotel", async ({ page }, info) => {
   ).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 });
 
+test("cancelar: los extras siguen la política de la seña", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const phone = info.project.name === "celular";
+  const name = phone ? "Cancelacelu" : "Cancelacompu";
+  const from = phone ? 40 : 44;
+  await loginAs(page, matias);
+  const web = await page.context().newPage();
+  await web.goto(new URL(`/r/${h.slug}`, page.url()).href);
+  await web.getByLabel("Llegada").fill(h.day(from));
+  await web.getByLabel("Salida").fill(h.day(from + 2));
+  await web.getByRole("button", { name: "Ver disponibilidad" }).click();
+  await web.getByRole("link", { name: "Elegir Cabaña Arroyo" }).click();
+  await web.getByLabel("Cantidad de Desayuno serrano").selectOption("1");
+  await expect(web.getByTestId("summary")).toContainText(
+    "Los extras pagos siguen la misma política que la seña.",
+  );
+  await web.getByLabel("Nombre", { exact: true }).fill(name);
+  await web.getByLabel("Apellido").fill("Prueba");
+  await web
+    .getByLabel("Email", { exact: true })
+    .fill(`${name.toLowerCase()}-${h.run}@example.com`);
+  await web
+    .getByLabel("Teléfono")
+    .fill(phone ? "+54 9 351 555 7001" : "+54 9 351 555 7002");
+  await web
+    .getByRole("button", { name: "Continuar al pago de la seña" })
+    .click();
+  await web.getByRole("button", { name: /^Simular/ }).click();
+  await expect(web.getByTestId("confirmed")).toBeVisible({ timeout: 20_000 });
+
+  await pickProperty(page, h.name);
+  await menu(page, "Reservas web");
+  await page
+    .getByTestId("web-booking")
+    .filter({ hasText: name })
+    .getByRole("link", { name: "Ver la reserva" })
+    .click({ timeout: 20_000 });
+  const paid = page.getByTestId("cancel-paid");
+  await expect(paid).toContainText("74.000", { timeout: 20_000 });
+  await expect(paid).toContainText("14.000 de extras");
+  await expect(paid).toContainText("la misma política que la seña");
+  await paid.scrollIntoViewIfNeeded();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  await page.screenshot({ path: info.outputPath("cancelar.png") });
+  await page.getByLabel("Motivo").fill("Cambió de planes");
+  await page.getByRole("button", { name: "Cancelar reserva" }).click();
+  await expect(page.getByTestId("res-status-badge")).toHaveText("Cancelada", {
+    timeout: 20_000,
+  });
+});
+
 test("configurar, subir una foto y despublicar", async ({ page }) => {
   test.setTimeout(120_000);
   await loginAs(page, matias);
-  const switcher = page.getByLabel("Alojamiento");
-  await switcher.selectOption(
-    (await switcher
-      .locator("option", { hasText: h.name })
-      .getAttribute("value"))!,
-  );
+  await pickProperty(page, h.name);
   await menu(page, "Reservas web");
   const settings = page.getByTestId("engine-settings");
   await settings

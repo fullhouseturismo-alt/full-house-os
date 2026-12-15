@@ -4,7 +4,12 @@ import { expect, test } from "@playwright/test";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import type { Json } from "@/lib/supabase/database.types";
 import { deleteTestUsers, runId, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 const admin = adminClient();
 let user: TestUser;
@@ -50,11 +55,7 @@ test.afterAll(async () => {
 });
 
 async function selectDemo(page: import("@playwright/test").Page) {
-  const switcher = page.getByLabel("Alojamiento");
-  const value = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(value!);
+  await pickProperty(page, "Complejo Sierras Demo");
 }
 
 test("la pantalla Asistente guarda configuración e información", async ({
@@ -185,7 +186,10 @@ test("un borrador del vendedor se edita y se manda, otro se descarta", async ({
     .eq("conversation_id", r.conversationId)
     .eq("direction", "out")
     .order("sent_at");
-  expect(rows!.map((m) => m.draft_status).sort()).toEqual(["edited", "rejected"]);
+  expect(rows!.map((m) => m.draft_status).sort()).toEqual([
+    "edited",
+    "rejected",
+  ]);
   const edited = rows!.find((m) => m.draft_status === "edited")!;
   expect((edited.meta as { original_body: string }).original_body).toBe(
     "Hola! Para qué fechas y cuántas personas serían?",

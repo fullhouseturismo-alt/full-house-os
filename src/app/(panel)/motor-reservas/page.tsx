@@ -406,8 +406,9 @@ export default async function MotorReservasPage() {
               >
                 <p className="text-sm text-muted-foreground">
                   Todos se suman al total de la reserva. Los que van con la seña
-                  también cuentan para calcularla. Si no elegís, van con la seña
-                  los que hay que preparar antes. Vale para las reservas nuevas.
+                  se cobran completos por adelantado, además del porcentaje del
+                  alojamiento. Si no elegís, van con la seña los que hay que
+                  preparar antes. Vale para las reservas nuevas.
                 </p>
                 <ul className="divide-y divide-border">
                   {offers.map((o) => (

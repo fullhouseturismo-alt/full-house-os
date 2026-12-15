@@ -1,5 +1,5 @@
-// Extras de una reserva web: cuáles se cobran con la seña y cuáles se pagan en el hotel. La seña se
-// calcula sobre el alojamiento más los que se cobran con ella. Sin llamadas externas: lo usan el
+// Extras de una reserva web: cuáles se cobran con la seña y cuáles se pagan en el hotel. La seña es el
+// porcentaje del alojamiento más el 100% de los extras que se cobran con ella. Sin llamadas externas: lo usan el
 // servidor y la página, así los dos dan el mismo número.
 import { depositCents } from "@/domain/booking/stay";
 import type { Database } from "@/lib/supabase/database.types";
@@ -38,10 +38,9 @@ export function webTotals(
   const sum = (list: PricedExtra[]) =>
     list.reduce((s, e) => s + e.quantity * e.unitCents, 0);
   const totalCents = lodgingCents + sum(extras);
-  const deposit = depositCents(
-    lodgingCents + sum(extras.filter((e) => e.withDeposit)),
-    depositPct,
-  );
+  const deposit =
+    depositCents(lodgingCents, depositPct) +
+    sum(extras.filter((e) => e.withDeposit));
   return {
     totalCents,
     depositCents: deposit,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { prepaidExtras } from "@/domain/booking-engine/confirm";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
 import { ConfidenceBadge } from "@/components/metrics/confidence-badge";
@@ -31,7 +32,7 @@ export default async function ReservaPage({
   const { data: r } = await supabase
     .from("reservations")
     .select(
-      "id, property_id, unit_type_id, check_in, check_out, nights, adults, children, children_ages, status, channel, ota_commission_pct, total_cents, paid_cents, balance_cents, currency, external_ref, special_requests, cancel_reason, is_demo, created_at, group_id, guests(id, display_name, phone_e164, email), unit_types(name), rate_plans(name, cancellation_policy), reservation_groups(name), reservation_units(unit_id)",
+      "id, property_id, unit_type_id, check_in, check_out, nights, adults, children, children_ages, status, channel, ota_commission_pct, total_cents, paid_cents, balance_cents, currency, external_ref, special_requests, cancel_reason, is_demo, created_at, group_id, guests(id, display_name, phone_e164, email), unit_types(name), rate_plans(name, cancellation_policy), reservation_groups(name), reservation_units(unit_id), quotes(extras)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -79,6 +80,7 @@ export default async function ReservaPage({
       .map((u) => ({ id: u.id, name: u.name })),
   }));
   const guestName = r.guests?.display_name ?? "Sin nombre";
+  const prepaid = Math.min(prepaidExtras(r.quotes?.extras), r.paid_cents);
   const commission = isOtaChannel(r.channel)
     ? Math.round((r.total_cents * Number(r.ota_commission_pct)) / 100)
     : 0;
@@ -300,6 +302,8 @@ export default async function ReservaPage({
             typeId={r.unit_type_id}
             types={types}
             policy={policy}
+            paid={r.paid_cents > 0 ? formatMoney(r.paid_cents, currency) : null}
+            prepaidExtras={prepaid > 0 ? formatMoney(prepaid, currency) : null}
             today={toLocalDateString(new Date())}
           />
         </aside>

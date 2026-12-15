@@ -111,8 +111,9 @@ Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/recorr
    - **Si no pagás:** dejá esa pestaña abierta. A los 15 minutos cambia sola a "Tus fechas siguen libres" → **Guardar la fecha 15 minutos** y vuelve la cuenta.
 5. **El recordatorio:** panel → menú **Reservas web** → en la que dice "Sin pagar", **Generar el recordatorio ahora** → **Ver el mensaje**. El botón desaparece: es uno solo. Solo se genera entre las 10 y las 20.30 (domingos desde las 11); fuera de ese horario queda programado. El email no llega a ninguna casilla todavía, se lee ahí.
 6. **En inglés:** en la pestaña de la web, tocá **EN** arriba a la derecha.
-7. **Extras con la seña:** en la web, "Llegada" 8/3/2027, "Salida" 11/3/2027 → **Ver disponibilidad** → en Cabaña Arroyo, **Elegir** → en "Desayuno serrano" poné 1. El "Total" y la "Seña para reservar" suben en el momento. Dice "Entra en la seña".
+7. **Extras con la seña:** en la web, "Llegada" 8/3/2027, "Salida" 11/3/2027 → **Ver disponibilidad** → en Cabaña Arroyo, **Elegir** → en "Desayuno serrano" poné 1. El "Total" y la "Seña para reservar" suben en el momento. La seña sube lo mismo que cuesta el extra. Dice "Se paga completo con la seña".
 8. **Extras en el hotel:** panel → menú **Reservas web** → tarjeta "Cómo se cobran los extras" → en "Desayuno serrano" elegí **Se paga en el hotel** → **Guardar extras**. Repetí el paso 7: el total sube igual, pero la seña no. Después volvelo a **Se cobra con la seña** → **Guardar extras**.
+9. **Cancelar una con extras:** hacé una reserva con "Desayuno serrano" y tocá **Simular el pago de $ ...** → panel → menú **Reservas web** → **Ver la reserva** → tarjeta "Cancelar": dice cuánto pagó y cuánto de eso son extras → completá "Motivo" → **Cancelar reserva**.
 
 ### Arreglos del día 9 (15/12, encontrados por Matías)
 
@@ -275,7 +276,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Decisiones pendientes
 
 - **Resuelta: fecha mientras se paga.** Matías eligió el 15/12 guardarla 15 minutos, cerrarla en Channex mientras dura, que se libere sola y que el link de Mercado Pago venza a la misma hora. Ya está hecho.
-- **Resuelta: extras en la seña.** Matías eligió el 15/12 que entren al total y que la seña se calcule sobre ese total, con la opción "Se paga en el hotel" por extra. Ya está hecho. Para confirmar: comida incluye desayuno y kit de asado, que por defecto van con la seña.
+- **Resuelta: extras en la seña.** Matías eligió el 15/12 que entren al total y que los que van con la seña se cobren al 100% por adelantado, además del porcentaje del alojamiento. Cada extra se puede pasar a "Se paga en el hotel". Ya está hecho. Si el huésped cancela, siguen la misma política que la seña. Para confirmar: comida incluye desayuno y kit de asado, que por defecto van con la seña.
 - **Fotos y beneficio reales:** la demo usa ilustraciones hechas por nosotros, no fotos, y "salida tardía" como ejemplo. Para el piloto hacen falta sus fotos y que elija su regalo por reservar directo.
 
 - **Descuentos y devoluciones en recepción:** hoy los hace solo el dueño o encargado. ¿Lo dejamos así o recepción puede hasta cierto monto?

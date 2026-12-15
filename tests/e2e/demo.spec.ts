@@ -2,7 +2,12 @@
 // de datos de demostración. Necesita la demo cargada (npm run db:seed).
 import { expect, test } from "@playwright/test";
 import { deleteTestUsers, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  pickProperty,
+} from "./helpers";
 
 const admin = adminClient();
 let user: TestUser;
@@ -26,11 +31,7 @@ test("Full House recorre la demo: huéspedes, reservas y conversaciones", async 
       fullPage: true,
     });
 
-  const switcher = page.getByLabel("Alojamiento");
-  const demoValue = await switcher
-    .locator("option", { hasText: "Complejo Sierras Demo" })
-    .getAttribute("value");
-  await switcher.selectOption(demoValue!);
+  await pickProperty(page, "Complejo Sierras Demo");
   await expect(page.getByRole("note")).toContainText("datos de demostración");
 
   await page.goto("/huespedes");

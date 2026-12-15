@@ -346,16 +346,36 @@ async function setStatus(
   return { ok: true, value: null };
 }
 
-export function cancelReservation(
+export async function cancelReservation(
   db: Db,
   reservationId: string,
   reason: string,
   actor: Actor,
-) {
-  return setStatus(db, reservationId, "cancelled", actor, {
+): Promise<Result<null>> {
+  const r = await setStatus(db, reservationId, "cancelled", actor, {
     cancel_reason: reason,
     cancelled_at: new Date().toISOString(),
   });
+  if (!r.ok) return r;
+  // Que nadie prepare extras para quien no viene. La plata la devuelve o retiene una persona, con la
+  // misma política que la seña. Las noches ya quedaron libres: si esto falla, se avisa y se sigue.
+  const [orders, tasks] = await Promise.all([
+    db
+      .from("orders")
+      .update({ status: "cancelled" })
+      .eq("reservation_id", reservationId)
+      .in("status", ["requested", "confirmed"]),
+    db
+      .from("tasks")
+      .update({ status: "cancelled" })
+      .eq("reservation_id", reservationId)
+      .like("source_ref", "web-extras:%")
+      .in("status", ["open", "in_progress"]),
+  ]);
+  const failed = orders.error ?? tasks.error;
+  if (failed)
+    console.error("extras de la reserva cancelada", reservationId, failed);
+  return r;
 }
 
 /** Libera las noches y cierra la cuenta: la seña queda retenida y no se cobra nada más. */
