@@ -320,6 +320,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 15/12/2026: arreglos del día 9 que encontró Matías (cobro que no confirmaba, link de check-in escondido, "Cargar como nuevo") y regla de probar todo en celular y en compu, con control automático. Commit `a59454c`.
+
 - 15/12/2026: día 9 cerrado. Recepción, check-in online, ficha de pasajeros con documento cifrado, cuenta, caja por turno, cierre diario, factura (simulada hasta tener Afip SDK), limpieza y mantenimiento. Auditoría de seguridad con sus arreglos y tests. `npm run check`, candado y 76 pruebas de punta a punta en verde. Commits `8884c86` y `cc80d86`.
 
 - 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests, 4 de concurrencia. Commit `931e08e`.
