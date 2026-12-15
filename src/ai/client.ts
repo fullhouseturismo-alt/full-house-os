@@ -79,13 +79,15 @@ export async function aiSpendThisMonth(
   const start = new Date();
   start.setUTCDate(1);
   start.setUTCHours(0, 0, 0, 0);
-  const { data } = await db
-    .from("ai_runs")
-    .select("cost_micros")
-    .eq("property_id", propertyId)
-    .gte("created_at", start.toISOString())
-    .limit(50_000);
-  return (data ?? []).reduce((s, r) => s + Number(r.cost_micros), 0);
+  // Se suma en la base: traer las filas se cortaba en 1000 y el gasto salía corto.
+  const { data, error } = await db.rpc("ai_spend_micros", {
+    p_property_id: propertyId,
+    p_since: start.toISOString(),
+  });
+  // Si la suma falla no se frena al vendedor (igual que antes), pero queda registrado.
+  if (error)
+    console.error(`[ai] no se pudo sumar el gasto del mes: ${error.message}`);
+  return Number(data ?? 0);
 }
 
 /** true si queda presupuesto. Sin tope cargado, no corta. */

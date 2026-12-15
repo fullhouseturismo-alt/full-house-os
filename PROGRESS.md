@@ -99,6 +99,13 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Consultas de más de 1000 filas (14/12)
+
+No cambia nada a la vista: las pantallas muestran lo mismo, pero ahora leen todo aunque haya muchos datos.
+
+1. Entrá a Calendario, Tarifas y Plata en la mesa: tienen que cargar como siempre, sin el cartel "No se pudieron leer todos los datos".
+2. En el chat de prueba del vendedor, pedí una cotización y la fecha más cercana: tienen que responder igual que antes.
+
 ### Certificación de Channex (14/12)
 
 1. **Respuestas del formulario:** abrí `docs/CHANNEX-CERTIFICACION.md` y revisá las respuestas en inglés de las preguntas 12 a 14. Si algo no te cierra, avisame antes de mandar.
@@ -228,7 +235,6 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 ## Decisiones pendientes
 
 - **Mandar el formulario de certificación de Channex:** las pruebas están hechas y las respuestas en `docs/CHANNEX-CERTIFICACION.md`. Lo mandás vos con tu nombre, email y empresa (yo no cargo tus datos en sitios de afuera). Después Channex pide una videollamada compartiendo pantalla: ¿quién la atiende?
-- **Otras consultas con el tope de 1000 filas:** el mismo error que tenía el envío a Channex puede estar en el presupuesto de IA, el cotizador, el calendario y Plata en la mesa (consultas que piden más de 1000 filas). Te propongo revisarlas en una tarea aparte.
 - **Estadía mínima "de paso":** a Channex le mandamos la mínima por día de llegada; la que se mide en cualquier noche de la estadía (`min_stay_through`) no la soportamos todavía. Va de la mano con la decisión del día 7 sobre fines de semana largos.
 - **Tareas en segundo plano en la nube:** los envíos a Channex, la lectura de reservas y los iCal corren con Trigger.dev, que hoy anda solo cuando está abierto `npm run trigger:dev` en la compu. Para que corra solo hay que publicar las tareas en Trigger.dev (`trigger deploy`); te lo propongo para el día 19 o antes si querés probar sin la compu prendida.
 - **Pxsol:** queda simulado hasta tener un hotel piloto con el módulo de API de Pxsol (USD 50 por mes del lado del hotel).
@@ -283,6 +289,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
 - 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests, 4 de concurrencia. Commit `931e08e`.
+- 14/12/2026: consultas que se cortaban en 1000 filas. El gasto de IA del mes ahora se suma en la base (función ai_spend_micros); cotizador, resumen de precios del vendedor, calendario, tarifas, Plata en la mesa, exportación iCal y revisión semanal leen por páginas. 806 tests, 4 de concurrencia. Commit pendiente.
 - 14/12/2026: día 8. Channex (API v1) en staging con propiedad, tipos, planes, ARI y reserva de Booking CRS de punta a punta; register_ota_overbooking; iCal importar y exportar; Pxsol simulado; pantallas de canales y migración. 784 tests, 4 de concurrencia, 16 punta a punta (canales y PMS). Commit `e9ac701`.
 - 12/12/2026: día 7. Candado (reserve_inventory, move_reservation, block_unit), cotizador completo, tarifas por rango, calendario, reservas, importador, seña con Mercado Pago (Orders) y transferencias. 688 tests, 4 de concurrencia y 10 punta a punta del PMS. Commit `ea80a17`.
 - 12/12/2026: día 6 cerrado. Tono aprobado por Matías (umbral 3,0); instrucciones 2026-12-12.7 piden la seña en cada cierre, derivan pedidos de datos de otros huéspedes y preguntan la edad de los chicos. 9 de 10 casos fallidos corregidos (USD 0,47). Commit `01e9e19`.

@@ -14,6 +14,7 @@ import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
 import { getPanelContext } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -51,22 +52,28 @@ export default async function PlataEnLaMesaPage({
 
   const supabase = await createClient();
   const [quotesRes, followupsRes] = await Promise.all([
-    supabase
-      .from("quotes")
-      .select(
-        "id, opportunity_id, status, total_cents, currency, created_at, valid_until, expired_at, paid_at, guests(display_name, phone_e164), opportunities(conversation_id, lost_reason, objections, is_demo, conversations(last_inbound_at))",
-      )
-      .eq("property_id", property.id)
-      .gte("created_at", lookback)
-      .in("status", ["sent", "expired", "paid", "accepted"])
-      .order("created_at", { ascending: false })
-      .limit(3000),
-    supabase
-      .from("quote_followups")
-      .select("quote_id, status, sent_at")
-      .eq("property_id", property.id)
-      .gte("created_at", lookback)
-      .limit(9000),
+    fetchAllPages((a, b) =>
+      supabase
+        .from("quotes")
+        .select(
+          "id, opportunity_id, status, total_cents, currency, created_at, valid_until, expired_at, paid_at, guests(display_name, phone_e164), opportunities(conversation_id, lost_reason, objections, is_demo, conversations(last_inbound_at))",
+        )
+        .eq("property_id", property.id)
+        .gte("created_at", lookback)
+        .in("status", ["sent", "expired", "paid", "accepted"])
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(a, b),
+    ),
+    fetchAllPages((a, b) =>
+      supabase
+        .from("quote_followups")
+        .select("quote_id, status, sent_at")
+        .eq("property_id", property.id)
+        .gte("created_at", lookback)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
 
   const quotes: QuoteFact[] = (quotesRes.data ?? []).map((q) => ({
@@ -100,7 +107,7 @@ export default async function PlataEnLaMesaPage({
       .map((f) => f.quote_id),
   ).size;
   const maxReason = Math.max(1, ...report.reasons.map((r) => r.count));
-  const loadError = quotesRes.error ?? followupsRes.error;
+  const loadError = Boolean(quotesRes.error ?? followupsRes.error);
 
   return (
     <div className="mx-auto max-w-6xl">

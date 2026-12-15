@@ -556,19 +556,40 @@ describe("lectura por páginas (Supabase corta en 1000 filas)", () => {
     });
     expect(out.data).toHaveLength(2345);
     expect(out.data.at(-1)).toBe(2344);
-    expect(pedidos).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
+    expect(pedidos).toEqual([
+      [0, 999],
+      [1000, 1999],
+      [2000, 2999],
+    ]);
   });
 
   it("con exactamente 1000 filas pide una página más y corta", async () => {
     const { fetchAllPages } = await import("@/domain/channels/channex-push");
     const rows = Array.from({ length: 1000 }, (_, i) => i);
-    const out = await fetchAllPages(async (a, b) => ({ data: rows.slice(a, b + 1), error: null }));
+    const out = await fetchAllPages(async (a, b) => ({
+      data: rows.slice(a, b + 1),
+      error: null,
+    }));
     expect(out.data).toHaveLength(1000);
   });
 
   it("devuelve el error si una página falla", async () => {
     const { fetchAllPages } = await import("@/domain/channels/channex-push");
-    const out = await fetchAllPages(async () => ({ data: null, error: new Error("caída") }));
+    const out = await fetchAllPages(async () => ({
+      data: null,
+      error: new Error("caída"),
+    }));
     expect(out.error).toBeInstanceOf(Error);
+  });
+});
+
+describe("texto de error de una lectura por páginas", () => {
+  it("toma el mensaje de un error de Supabase, de un Error o de cualquier valor", async () => {
+    const { errorText } = await import("@/lib/supabase/pages");
+    expect(errorText({ message: "fila inválida", code: "22P02" })).toBe(
+      "fila inválida",
+    );
+    expect(errorText(new Error("caída"))).toBe("caída");
+    expect(errorText("timeout")).toBe("timeout");
   });
 });

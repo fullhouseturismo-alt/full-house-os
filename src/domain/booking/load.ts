@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { toLocalDateString } from "@/lib/dates";
+import { errorText, fetchAllPages } from "@/lib/supabase/pages";
 import {
   quoteStay,
   type QuoteData,
@@ -37,30 +38,40 @@ export async function loadStayData(
         .select("id, name, max_adults, max_children, max_occupancy")
         .eq("property_id", propertyId)
         .order("sort_order"),
-      db.rpc("availability", {
-        p_property_id: propertyId,
-        p_check_in: from,
-        p_check_out: addDays(to, 1),
-        ...(channel ? { p_channel: channel } : {}),
-      }),
-      db
-        .from("restrictions")
-        .select(
-          "unit_type_id, rate_plan_id, channel, date, closed, closed_to_arrival, closed_to_departure, min_nights, max_nights, min_advance_days, max_advance_days",
-        )
-        .eq("property_id", propertyId)
-        .gte("date", from)
-        .lte("date", to)
-        .limit(10_000),
-      db
-        .from("rates")
-        .select(
-          "unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents, extra_child_cents",
-        )
-        .eq("property_id", propertyId)
-        .gte("date", from)
-        .lte("date", to)
-        .limit(10_000),
+      fetchAllPages((a, b) =>
+        db
+          .rpc("availability", {
+            p_property_id: propertyId,
+            p_check_in: from,
+            p_check_out: addDays(to, 1),
+            ...(channel ? { p_channel: channel } : {}),
+          })
+          .range(a, b),
+      ),
+      fetchAllPages((a, b) =>
+        db
+          .from("restrictions")
+          .select(
+            "unit_type_id, rate_plan_id, channel, date, closed, closed_to_arrival, closed_to_departure, min_nights, max_nights, min_advance_days, max_advance_days",
+          )
+          .eq("property_id", propertyId)
+          .gte("date", from)
+          .lte("date", to)
+          .order("id")
+          .range(a, b),
+      ),
+      fetchAllPages((a, b) =>
+        db
+          .from("rates")
+          .select(
+            "unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents, extra_child_cents",
+          )
+          .eq("property_id", propertyId)
+          .gte("date", from)
+          .lte("date", to)
+          .order("id")
+          .range(a, b),
+      ),
       db
         .from("rate_plans")
         .select("id, name, deposit_pct, includes, refundable")
@@ -78,9 +89,9 @@ export async function loadStayData(
         .eq("property_id", propertyId)
         .order("method"),
     ]);
-  if (avail.error) throw new Error(`availability: ${avail.error.message}`);
+  if (avail.error) throw new Error(`availability: ${errorText(avail.error)}`);
   for (const r of [types, restr, rates, plans])
-    if (r.error) throw new Error(`cotizador: ${r.error.message}`);
+    if (r.error) throw new Error(`cotizador: ${errorText(r.error)}`);
   return {
     unitTypes: (types.data ?? []).map((t) => ({
       id: t.id,

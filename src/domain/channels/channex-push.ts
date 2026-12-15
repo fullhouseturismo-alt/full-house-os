@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatInTimeZone } from "date-fns-tz";
 import { track } from "@/domain/events/track";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import {
   addDays,
@@ -22,6 +23,9 @@ import {
   type RatePlanTarget,
 } from "./channex-ari";
 import { UUID_RE, type ChannexPort } from "./channex-port";
+
+// Lo usan también los tests de certificación.
+export { fetchAllPages };
 
 type Db = SupabaseClient<Database>;
 
@@ -378,20 +382,6 @@ export async function pushAri(
       properties: { provider: "channex", kind: req.kind, error: outcome.error },
     });
   return outcome;
-}
-
-/** Supabase devuelve como máximo 1000 filas por pedido: esto trae todas las páginas. */
-const PAGE_SIZE = 1000;
-export async function fetchAllPages<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-): Promise<{ data: T[]; error: unknown }> {
-  const all: T[] = [];
-  for (let start = 0; ; start += PAGE_SIZE) {
-    const { data, error } = await page(start, start + PAGE_SIZE - 1);
-    if (error) return { data: all, error };
-    all.push(...(data ?? []));
-    if (!data || data.length < PAGE_SIZE) return { data: all, error: null };
-  }
 }
 
 /** Sincronización completa: todos los tipos, de hoy a FULL_SYNC_DAYS días. */

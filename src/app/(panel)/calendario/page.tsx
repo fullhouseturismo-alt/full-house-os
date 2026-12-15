@@ -14,6 +14,7 @@ import { BLOCK_SOURCES } from "@/domain/pms/blocks";
 import { addDays, calendarWindow } from "@/domain/pms/calendar";
 import { getPanelContext } from "@/lib/auth";
 import { toLocalDateString } from "@/lib/dates";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -65,24 +66,31 @@ export default async function CalendarioPage({
       .eq("property_id", current.id)
       .eq("active", true)
       .order("name"),
-    supabase
-      .from("reservations")
-      .select(
-        "id, unit_type_id, check_in, check_out, status, channel, adults, children, total_cents, currency, guests(display_name), reservation_units(unit_id)",
-      )
-      .eq("property_id", current.id)
-      .in("status", [...VISIBLE])
-      .lt("check_in", end)
-      .gt("check_out", start)
-      .order("check_in")
-      .limit(2000),
-    supabase
-      .from("inventory_blocks")
-      .select("id, unit_id, unit_type_id, starts_on, ends_on, source, reason")
-      .eq("property_id", current.id)
-      .not("unit_id", "is", null)
-      .lt("starts_on", end)
-      .gt("ends_on", start),
+    fetchAllPages((a, b) =>
+      supabase
+        .from("reservations")
+        .select(
+          "id, unit_type_id, check_in, check_out, status, channel, adults, children, total_cents, currency, guests(display_name), reservation_units(unit_id)",
+        )
+        .eq("property_id", current.id)
+        .in("status", [...VISIBLE])
+        .lt("check_in", end)
+        .gt("check_out", start)
+        .order("check_in")
+        .order("id")
+        .range(a, b),
+    ),
+    fetchAllPages((a, b) =>
+      supabase
+        .from("inventory_blocks")
+        .select("id, unit_id, unit_type_id, starts_on, ends_on, source, reason")
+        .eq("property_id", current.id)
+        .not("unit_id", "is", null)
+        .lt("starts_on", end)
+        .gt("ends_on", start)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
 
   const allTypes = typesRes.data ?? [];

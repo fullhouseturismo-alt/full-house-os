@@ -9,6 +9,7 @@ import { addDays, isIsoDate } from "@/domain/pms/calendar";
 import { getPanelContext } from "@/lib/auth";
 import { toLocalDateString } from "@/lib/dates";
 import { canManage } from "@/lib/permissions";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -59,13 +60,17 @@ export default async function TarifasPage({
 
   const [ratesRes, restrRes] = await Promise.all([
     plan
-      ? supabase
-          .from("rates")
-          .select("unit_type_id, date, price_cents")
-          .eq("property_id", current.id)
-          .eq("rate_plan_id", plan.id)
-          .gte("date", start)
-          .lte("date", end)
+      ? fetchAllPages((a, b) =>
+          supabase
+            .from("rates")
+            .select("unit_type_id, date, price_cents")
+            .eq("property_id", current.id)
+            .eq("rate_plan_id", plan.id)
+            .gte("date", start)
+            .lte("date", end)
+            .order("id")
+            .range(a, b),
+        )
       : Promise.resolve({
           data: [] as {
             unit_type_id: string;
@@ -73,15 +78,19 @@ export default async function TarifasPage({
             price_cents: number;
           }[],
         }),
-    supabase
-      .from("restrictions")
-      .select(
-        "unit_type_id, rate_plan_id, date, min_nights, closed, closed_to_arrival, closed_to_departure",
-      )
-      .eq("property_id", current.id)
-      .is("channel", null)
-      .gte("date", start)
-      .lte("date", end),
+    fetchAllPages((a, b) =>
+      supabase
+        .from("restrictions")
+        .select(
+          "unit_type_id, rate_plan_id, date, min_nights, closed, closed_to_arrival, closed_to_departure",
+        )
+        .eq("property_id", current.id)
+        .is("channel", null)
+        .gte("date", start)
+        .lte("date", end)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
 
   const cells: RateCell[] = [];

@@ -3,6 +3,7 @@
 // para aprobar en la pantalla Asistente. Nada se aplica solo.
 import { logger, schedules } from "@trigger.dev/sdk";
 import { runWeeklyReview } from "@/ai/learning/weekly-review";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export const weeklyBotReviewTask = schedules.task({
@@ -14,11 +15,14 @@ export const weeklyBotReviewTask = schedules.task({
   maxDuration: 900,
   run: async (payload) => {
     const db = createServiceClient();
-    const { data: properties } = await db
-      .from("properties")
-      .select("id, org_id")
-      .order("created_at")
-      .limit(1000);
+    const { data: properties } = await fetchAllPages((a, b) =>
+      db
+        .from("properties")
+        .select("id, org_id")
+        .order("created_at")
+        .order("id")
+        .range(a, b),
+    );
     const results: Record<string, string> = {};
     for (const p of properties ?? []) {
       const outcome = await runWeeklyReview(db, p, { now: payload.timestamp });

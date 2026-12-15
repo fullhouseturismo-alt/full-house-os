@@ -5972,6 +5972,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ai_spend_micros: {
+        Args: { p_property_id: string; p_since: string }
+        Returns: number
+      }
       availability: {
         Args: {
           p_channel?: Database["public"]["Enums"]["booking_channel"]

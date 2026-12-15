@@ -31,6 +31,7 @@ import { notifyManager } from "@/integrations/notify-manager";
 import { markReadWithTyping } from "@/integrations/whatsapp/client";
 import { CONVERSATION_CHANNEL, OPPORTUNITY_STAGE } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import type { Database } from "@/lib/supabase/database.types";
 import { filterReply } from "./filter";
 import {
@@ -153,13 +154,16 @@ export async function loadFacts(
         .eq("property_id", property.id)
         .eq("active", true)
         .order("name"),
-      db
-        .from("rates")
-        .select("unit_type_id, price_cents")
-        .eq("property_id", property.id)
-        .gte("date", today)
-        .lte("date", until)
-        .limit(5000),
+      fetchAllPages((a, b) =>
+        db
+          .from("rates")
+          .select("unit_type_id, price_cents")
+          .eq("property_id", property.id)
+          .gte("date", today)
+          .lte("date", until)
+          .order("id")
+          .range(a, b),
+      ),
       db
         .from("payment_price_rules")
         .select("method, adjustment_pct")
