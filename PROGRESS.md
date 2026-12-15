@@ -337,6 +337,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 15/12/2026: extras en la seña (decisión de Matías). Entran al total, la seña se calcula sobre ese total y cada extra se puede pasar a "Se paga en el hotel". 885 tests, 6 de concurrencia, 106 punta a punta en celular y compu, y 22 contra la app publicada. Commit `fe027cf`.
+
 - 15/12/2026: fecha guardada 15 minutos mientras se paga en la web (decisión de Matías). Cierra y reabre en Channex, se libera sola, el link de Mercado Pago vence a la misma hora y un pago tardío pasa por el segundo chequeo. 881 tests y 6 de concurrencia en verde. Punta a punta en celular y compu: 103 de 104 en la corrida completa; la que falló era una prueba del día 9 que no esperaba a que se guardara la limpieza, ya corregida y repetida. Recorrido en la app publicada. Commit `e6f7e7e`.
 
 - 15/12/2026: día 10 cerrado. Motor de reservas web en tres idiomas con el mismo cotizador y candado, seña, extras, beneficio por reservar directo, origen de la visita, botón y marco para la web del hotel, dominio propio, un solo recordatorio y pantalla Reservas web. Encontrado y arreglado en las pruebas: en un celular lento se perdían los datos elegidos antes de que cargara la página. 871 tests, 4 de concurrencia, 102 punta a punta, y 18 contra la app publicada (abre en 0,5 s con 4G). Commit `42387eb`.
