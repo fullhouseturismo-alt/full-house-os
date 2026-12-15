@@ -70,7 +70,9 @@ export async function createProperty(
 
   const data = parsed.data;
   const supabase = await createClient();
-  const base = slugify(data.name) || "alojamiento";
+  const name = slugify(data.name);
+  // /r/pago es la página de las señas: ningún alojamiento puede ocupar esa dirección.
+  const base = !name || name === "pago" ? "alojamiento" : name;
   let newId: string | null = null;
 
   for (const slug of [base, `${base}-${randomSuffix()}`]) {

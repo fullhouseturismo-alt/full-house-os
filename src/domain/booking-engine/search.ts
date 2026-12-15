@@ -1,0 +1,124 @@
+// Búsqueda de la web de reservas: para las fechas y personas pedidas arma qué se puede reservar, con
+// precio total y seña, y si no hay lugar las fechas más cercanas. Usa el mismo cotizador que el
+// vendedor y el calendario, con el canal "web directa".
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadStayData } from "@/domain/booking/load";
+import { quoteStay, type QuoteData, type QuoteFailure, type StayQuote } from "@/domain/booking/quote";
+import { addDays, nearestAlternatives, type StayRequest } from "@/domain/booking/stay";
+import type { Database } from "@/lib/supabase/database.types";
+
+type Db = SupabaseClient<Database>;
+export const WEB_CHANNEL = "direct_web" as const;
+const AROUND_DAYS = 14;
+
+export type TypeResult = {
+  unitTypeId: string;
+  plans: StayQuote[];
+  failure: QuoteFailure | null;
+  /** Hay lugar según lo último que sabemos, pero la fuente no está confirmada: no se vende sola. */
+  unverified: boolean;
+};
+
+/** Un resultado por tipo de unidad, con todos los planes que se pueden vender. Sin base. */
+export function searchTypes(data: QuoteData, req: StayRequest, today: string, now: Date): TypeResult[] {
+  return data.unitTypes.map((t) => {
+    const all = data.ratePlans
+      .filter((p) => data.rates.some((r) => r.ratePlanId === p.id && r.unitTypeId === t.id))
+      .map((p) => quoteStay(data, { ...req, unitTypeId: t.id, ratePlanId: p.id, channel: WEB_CHANNEL, today, now }));
+    const ok = all.filter((q): q is StayQuote => q.ok && q.totalCents > 0 && q.depositCents > 0);
+    const plans = ok.filter((q) => q.verified);
+    return {
+      unitTypeId: t.id,
+      plans,
+      failure: ok.length ? null : (all.find((q): q is QuoteFailure => !q.ok) ?? { ok: false, reason: "no_rate" }),
+      unverified: ok.length > 0 && plans.length === 0,
+    };
+  });
+}
+
+export async function searchStay(
+  db: Db,
+  propertyId: string,
+  req: StayRequest,
+  today: string,
+  now = new Date(),
+): Promise<{ types: TypeResult[]; alternatives: { checkIn: string; checkOut: string }[] }> {
+  const from = addDays(req.checkIn, -AROUND_DAYS);
+  const data = await loadStayData(
+    db,
+    propertyId,
+    from < today ? today : from,
+    addDays(req.checkOut, AROUND_DAYS),
+    WEB_CHANNEL,
+  );
+  const types = searchTypes(data, req, today, now);
+  const any = types.some((t) => t.plans.length || t.unverified);
+  return {
+    types,
+    alternatives: any
+      ? []
+      : nearestAlternatives(data, req, today, AROUND_DAYS, 3, { channel: WEB_CHANNEL })
+          .filter((a) => a.options.some((o) => o.verified))
+          .map(({ checkIn, checkOut }) => ({ checkIn, checkOut })),
+  };
+}
+
+export type UnitTypeCard = {
+  id: string;
+  name: string;
+  description: string | null;
+  maxOccupancy: number;
+  amenities: string[];
+  photos: string[];
+};
+
+export async function loadUnitTypes(db: Db, propertyId: string): Promise<UnitTypeCard[]> {
+  const { data, error } = await db
+    .from("unit_types")
+    .select("id, name, description, max_occupancy, amenities, photos, units(id)")
+    .eq("property_id", propertyId)
+    .eq("units.active", true)
+    .order("sort_order");
+  if (error) throw new Error(`tipos de unidad: ${error.message}`);
+  return (data ?? [])
+    .filter((t) => t.units.length > 0)
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description,
+      maxOccupancy: t.max_occupancy,
+      amenities: Array.isArray(t.amenities) ? t.amenities.filter((a): a is string => typeof a === "string") : [],
+      photos: t.photos,
+    }));
+}
+
+export const PRE_ARRIVAL = ["booking", "pre_arrival_7d", "pre_arrival_72h", "pre_arrival_24h"] as const;
+export type WebOffer = {
+  id: string;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  window: (typeof PRE_ARRIVAL)[number];
+};
+
+/** Extras que se pueden sumar antes de llegar, en la moneda del alojamiento. */
+export async function loadWebOffers(db: Db, propertyId: string, currency: string): Promise<WebOffer[]> {
+  const { data, error } = await db
+    .from("offers")
+    .select("id, name, description, price_cents, windows")
+    .eq("property_id", propertyId)
+    .eq("active", true)
+    .eq("currency", currency)
+    .gt("price_cents", 0)
+    .overlaps("windows", [...PRE_ARRIVAL])
+    .order("price_cents")
+    .limit(8);
+  if (error) throw new Error(`extras: ${error.message}`);
+  return (data ?? []).map((o) => ({
+    id: o.id,
+    name: o.name,
+    description: o.description,
+    priceCents: Number(o.price_cents),
+    window: PRE_ARRIVAL.find((w) => o.windows.includes(w)) ?? "booking",
+  }));
+}

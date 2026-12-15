@@ -182,7 +182,14 @@ export type QuoteInput = PreviewInput & {
   currency: string;
   guestId?: string | null;
   opportunityId?: string | null;
-  createdByType: "ai" | "human";
+  createdByType: "ai" | "human" | "web";
+  /** Solo reservas web: idioma, extras, origen de la visita y datos que viajan con la cotización. */
+  web?: {
+    language: string;
+    extras: NonNullable<Json>;
+    attribution: NonNullable<Json>;
+    items: Record<string, Json>;
+  };
 };
 
 export type QuoteResult =
@@ -235,6 +242,7 @@ export async function createQuote(
     children_ages: input.childrenAges ?? [],
     channel_adjustment_pct: q.channelAdjustmentPct,
     nightly: q.nightly,
+    ...input.web?.items,
   };
   const { data: row, error } = await db
     .from("quotes")
@@ -253,6 +261,13 @@ export async function createQuote(
       valid_until: q.validUntil,
       status: "sent",
       created_by_type: input.createdByType,
+      ...(input.web
+        ? {
+            language: input.web.language,
+            extras: input.web.extras,
+            attribution: input.web.attribution,
+          }
+        : {}),
     })
     .select("id")
     .single();

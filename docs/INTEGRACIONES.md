@@ -198,6 +198,7 @@ Despegar: Channex lo conecta por su programa de marca blanca. Para un hotel real
 - Baja con un clic: encabezados `List-Unsubscribe` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` en todo email de marketing (lo exigen Gmail y Yahoo para remitentes masivos).
 - Plantillas con React Email.
 - **Implementado** (día 9): envío por la API REST en `src/integrations/resend/`, usado por el reporte del cierre diario. Necesita `RESEND_MODE=live`, `RESEND_API_KEY` y `RESEND_FROM` con dominio verificado; si falta algo, queda simulado y el reporte se ve igual en el panel.
+- **Día 10:** confirmación, seña sin lugar y recordatorio de la reserva web (`src/integrations/web-booking-emails.ts`), en el idioma del huésped. Simulados hasta tener dominio: el texto del recordatorio se lee en Reservas web.
 
 ## Meta: públicos personalizados para retargeting
 
@@ -244,6 +245,12 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 - Cookies propias del dominio del hotel por 90 días: `fhos_aid` (visitante anónimo), `fhos_attr` (UTM e IDs de clic, último toque) y `fhos_rc` (código ref). Si llega un `fbclid` arma `fbc` como `fb.1.<milisegundos>.<fbclid>`; el client id de GA sale de `_ga`.
 - Suma `ref:XXXX` al texto de todo link a wa.me o api.whatsapp.com y manda `whatsapp_click`. Expone `window.FHOS.track()` e `identify()`.
 - `/api/track` acepta solo los eventos web permitidos, hasta 16 KB, con límite de 120 pedidos por minuto por IP. El límite vive en memoria de cada instancia de Vercel: frena abusos simples, no es global.
+
+### Web de reservas (día 10)
+
+- `/r/[slug]` carga `t.js` y manda `booking_engine_view`. Desde la web del hotel, `t.js` y `reservas.js` pasan el visitante (`fhos_aid`), los UTM y los IDs de clic, así la reserva conserva el anuncio.
+- `booking_started` y la seña usan el mismo `event_id` en el píxel y en el servidor: `booking_started:<cotización>` (`InitiateCheckout`) y `deposit:<cotización>` (`Purchase`). El envío a Meta queda en `outbox` (`meta_capi_web`) y lo despacha el circuito del día 11. La demo no encola nada.
+- El píxel se carga solo si el hotel puso su ID.
 
 ## Bandeja: WhatsApp, Instagram, chat web y audios (día 4)
 

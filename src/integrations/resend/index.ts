@@ -2,6 +2,11 @@
 // informa "simulado". La clave de idempotencia evita mandar dos veces el mismo email en 24 horas.
 export type EmailResult = { status: "sent"; id: string } | { status: "simulated" } | { status: "failed"; error: string };
 
+/** true si los emails no salen de verdad (sin dominio verificado o sin clave). */
+export function isEmailSimulated(): boolean {
+  return process.env.RESEND_MODE !== "live" || !process.env.RESEND_API_KEY || !process.env.RESEND_FROM;
+}
+
 export async function sendEmail(e: { to: string[]; subject: string; html: string; idempotencyKey: string }): Promise<EmailResult> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM;

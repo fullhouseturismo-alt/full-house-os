@@ -77,7 +77,7 @@ export const NAV: NavGroup[] = [
         href: "/operaciones",
         icon: Wrench,
       },
-      { label: "Reservas web", href: "/motor-reservas", icon: Globe, day: 10 },
+      { label: "Reservas web", href: "/motor-reservas", icon: Globe },
     ],
   },
   {

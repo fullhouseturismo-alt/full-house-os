@@ -32,7 +32,7 @@ export async function createDepositLink(
   const { data: quote } = await db
     .from("quotes")
     .select(
-      "id, property_id, valid_until, payment_link, mp_order_id, status, deposit_cents, currency, items, properties(name)",
+      "id, property_id, valid_until, payment_link, mp_order_id, status, deposit_cents, currency, items, created_by_type, properties(name, slug)",
     )
     .eq("id", quoteId)
     .maybeSingle();
@@ -62,7 +62,10 @@ export async function createDepositLink(
     typeof items.check_in === "string" && typeof items.check_out === "string"
       ? ` ${items.check_in} al ${items.check_out}`
       : "";
-  const back = `${appUrl()}/r/pago/${quote.id}`;
+  const back =
+    quote.created_by_type === "web" && quote.properties
+      ? `${appUrl()}/r/${quote.properties.slug}/reserva/${quote.id}`
+      : `${appUrl()}/r/pago/${quote.id}`;
   const order = await gateway.createOrder({
     externalReference: quote.id,
     title: `Seña ${hotel}${dates}`,

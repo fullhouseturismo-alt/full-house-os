@@ -4800,15 +4800,18 @@ export type Database = {
       }
       quotes: {
         Row: {
+          attribution: NonNullable<Json>
           availability_verified: boolean
           created_at: string
           created_by_type: string
           currency: string
           deposit_cents: number
           expired_at: string | null
+          extras: NonNullable<Json>
           guest_id: string | null
           id: string
           items: NonNullable<Json>
+          language: string
           mp_order_id: string | null
           opportunity_id: string | null
           org_id: string
@@ -4824,15 +4827,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attribution?: NonNullable<Json>
           availability_verified?: boolean
           created_at?: string
           created_by_type?: string
           currency?: string
           deposit_cents?: number
           expired_at?: string | null
+          extras?: NonNullable<Json>
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
+          language?: string
           mp_order_id?: string | null
           opportunity_id?: string | null
           org_id: string
@@ -4847,15 +4853,18 @@ export type Database = {
           valid_until?: string | null
         }
         Update: {
+          attribution?: NonNullable<Json>
           availability_verified?: boolean
           created_at?: string
           created_by_type?: string
           currency?: string
           deposit_cents?: number
           expired_at?: string | null
+          extras?: NonNullable<Json>
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
+          language?: string
           mp_order_id?: string | null
           opportunity_id?: string | null
           org_id?: string

@@ -241,10 +241,11 @@ opportunities  id, org_id, property_id, guest_id, conversation_id, stage, check_
                qualified_at, quoted_at, won_at, lost_at, objections text[], score_reasons jsonb, extracted_at
 quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, subtotal_cents, total_cents, deposit_cents, currency,
                valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
-               created_by_type (ai | human), mp_order_id, payment_link, paid_at, expired_at
-quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d), due_at,
+               created_by_type (ai | human | web), mp_order_id, payment_link, paid_at, expired_at,
+               language (es | en | pt), extras jsonb (reserva web, fuera de total_cents), attribution jsonb (origen de la visita)
+quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d | web_2h), due_at,
                status (scheduled | sent | cancelled | skipped | failed), channel contact_channel, cancel_reason
-               (guest_replied | paid | opted_out | quote_expired | lost | human_took_over | manual), skip_reason, body,
+               (guest_replied | paid | opted_out | quote_expired | lost | human_took_over | manual | replaced), skip_reason, body,
                message_id, contact_log_id, sent_at, is_demo; unique (quote_id, step)
 ```
 

@@ -3,7 +3,7 @@
 // muestra el estado y, si todavía no pagó, el botón para ir a pagar.
 // El id de la cotización es un uuid imposible de adivinar; no muestra datos del huésped.
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
 import { formatMoney } from "@/lib/money";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -21,10 +21,15 @@ export default async function PagoPage({ params, searchParams }: PageProps<"/r/p
   const db = createServiceClient();
   const { data: q } = await db
     .from("quotes")
-    .select("total_cents, deposit_cents, currency, items, valid_until, status, payment_link, properties(name)")
+    .select("total_cents, deposit_cents, currency, items, valid_until, status, payment_link, created_by_type, properties(name, slug)")
     .eq("id", quoteId)
     .maybeSingle();
   if (!q) notFound();
+  // Las reservas que empezaron en la web del hotel se terminan ahí, con su marca y en su idioma.
+  if (q.created_by_type === "web" && q.properties)
+    redirect(
+      `/r/${q.properties.slug}/reserva/${quoteId}${typeof estado === "string" ? `?estado=${encodeURIComponent(estado)}` : ""}`,
+    );
   const items = (q.items ?? {}) as Record<string, unknown>;
   const currency = q.currency === "USD" ? "USD" : "ARS";
   return (

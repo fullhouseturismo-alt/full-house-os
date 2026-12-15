@@ -1,5 +1,6 @@
 // Renueva la sesión de Supabase en cada pedido y protege el panel:
 // sin sesión, toda ruta del panel redirige a /login.
+import { hotelDomain } from "@/lib/hotel-domain";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicEnv } from "@/lib/env";
@@ -11,6 +12,13 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 export async function updateSession(request: NextRequest) {
+  // reservas.hotel.com abre directo su web de reservas.
+  const domain = hotelDomain(request.headers.get("host") ?? "");
+  if (domain && request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = `/r/dominio--${domain}`;
+    return NextResponse.rewrite(url);
+  }
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

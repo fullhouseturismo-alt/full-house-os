@@ -7,6 +7,10 @@ export type Ids = {
   guest: string;
   token: string;
   quote: string;
+  webQuote: string;
+  slug: string;
+  /** Fechas, unidad y tarifa del hotel de prueba. */
+  webSearch: string;
 };
 
 type Screen = { access: "panel" | "public"; url: (ids: Ids) => string };
@@ -35,6 +39,7 @@ export const SCREENS: Record<string, Screen> = {
   "/consola": panel("/consola"),
   "/huespedes": panel("/huespedes"),
   "/huespedes/[id]": panel((i) => `/huespedes/${i.guest}`),
+  "/motor-reservas": panel("/motor-reservas"),
   "/operaciones": panel("/operaciones"),
   "/pipeline": panel("/pipeline"),
   "/plata-en-la-mesa": panel("/plata-en-la-mesa"),
@@ -53,5 +58,10 @@ export const SCREENS: Record<string, Screen> = {
   "/login": open("/login"),
   "/g/[token]": open((i) => `/g/${i.token}`),
   "/g/[token]/checkin": open((i) => `/g/${i.token}/checkin`),
+  "/r/[slug]": open((i) => `/r/${i.slug}`),
+  "/r/[slug]/datos": open((i) => `/r/${i.slug}/datos?${i.webSearch}`),
+  "/r/[slug]/reserva/[quoteId]": open(
+    (i) => `/r/${i.slug}/reserva/${i.webQuote}`,
+  ),
   "/r/pago/[quoteId]": open((i) => `/r/pago/${i.quote}`),
 };

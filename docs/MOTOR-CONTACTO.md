@@ -95,6 +95,10 @@ Cada llamada queda en `contact_log` con decisión, canal, costo estimado, valor 
 
 **Versión provisoria (día 6, `src/domain/contact/`):** misma firma, más `propertyId` y `conversationId` opcional. Ya cumple bajas, consentimiento por canal, horario (reprograma), topes de 1 por semana, 3 por mes y 1 WhatsApp de marketing por mes contados en `contact_log`, silencio de alojado y la escalera conversación abierta, email, plantilla de marketing. Todavía no calcula valor esperado (`expectedValue` va en null), ni presión de contacto, invitación a escribir o retargeting: eso llega el día 14. Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es una respuesta en esa conversación (escalón 1): no cuesta plantilla y no suma a los topes de marketing, pero respeta bajas, horario y silencios.
 
+## Reserva web abandonada (día 10)
+
+Un solo recordatorio, 2 horas después de dejar los datos sin pagar (`quote_followups.step = 'web_2h'`, tarea `quote-followups`). Pasa por `requestContact()` como `relationship`: es sobre algo que la persona dejó a medias y el formulario se lo avisa, así que no gasta el tope de marketing, pero respeta horario y bajas. Va por email; por WhatsApp solo con consentimiento y una charla abierta. No sale si ya pagó, si reservó después por otro lado, si la fecha se ocupó, si empezó otra reserva (vale la última) o si recibió uno en los últimos 7 días.
+
 ## Tablas
 
 - `contact_policies`: topes, horario, silencios, umbral, precios por canal, modo (aprobación o automático) por fuente.

@@ -205,6 +205,15 @@ async function main() {
           punto_venta: 1,
           ambiente: "homologation",
         },
+        // Las ilustraciones se suben aparte: scripts/demo-web-reservas.mjs
+        booking_engine: {
+          enabled: true,
+          color: "#1f4d3a",
+          tagline:
+            "Cabañas con parrilla propia y vista a las sierras, a 2 km del centro.",
+          benefit: "salida tardía hasta las 14, sin cargo",
+          whatsapp: "+5493515550000",
+        },
       },
     },
   ]);

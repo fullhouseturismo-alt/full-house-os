@@ -5,6 +5,7 @@
 // pago, crea tarea urgente y alerta, y le escribe al huésped con cuidado.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { bookExtras, readExtras } from "@/domain/booking-engine/confirm";
 import { track } from "@/domain/events/track";
 import { stageChange } from "@/domain/sales/stage";
 import { markQuotePaid } from "@/domain/sales/quotes";
@@ -34,6 +35,13 @@ export type DepositNotices = {
     kind: "deposit" | "overbooking";
     text: string;
   }) => Promise<void>;
+  /** Reserva hecha en la web: no hay conversación, el aviso va por email en el idioma del huésped. */
+  booking?: (n: {
+    quoteId: string;
+    kind: "confirmed" | "no_room";
+    amountCents: number;
+    guestLink: string | null;
+  }) => Promise<{ sent: boolean }>;
 };
 
 export type DepositInput = {
@@ -95,8 +103,18 @@ const QuoteItems = z
     adults: z.number().int().min(0).nullish(),
     children: z.number().int().min(0).nullish(),
     children_ages: z.array(z.number().int()).nullish(),
+    special_requests: z.string().nullish(),
   })
   .loose();
+
+/** Visita que originó la reserva web: une la venta con su anuncio. */
+const Visit = z
+  .object({
+    anonymous_id: z.string().nullish(),
+    utm: z.record(z.string(), z.string()).catch({}),
+    click_ids: z.record(z.string(), z.string()).catch({}),
+  })
+  .catch({ utm: {}, click_ids: {} });
 
 const CHANNEL_BY_CONVERSATION: Record<ConvChannel, Channel> = {
   whatsapp: "direct_whatsapp",
@@ -135,7 +153,7 @@ async function loadQuote(db: Db, quoteId: string) {
   const { data } = await db
     .from("quotes")
     .select(
-      "id, org_id, property_id, guest_id, opportunity_id, status, items, total_cents, deposit_cents, currency, properties(name), guests(first_name, display_name), opportunities(id, stage, qualified_at, quoted_at, conversation_id, conversations(id, channel))",
+      "id, org_id, property_id, guest_id, opportunity_id, status, items, total_cents, deposit_cents, currency, created_by_type, extras, attribution, properties(name), guests(first_name, display_name), opportunities(id, stage, qualified_at, quoted_at, conversation_id, conversations(id, channel))",
     )
     .eq("id", quoteId)
     .maybeSingle();
@@ -295,6 +313,7 @@ async function reserve(
       children: items.children ?? 0,
       childrenAges: items.children_ages?.length ? items.children_ages : null,
       totalCents: Number(q.total_cents),
+      specialRequests: items.special_requests ?? null,
       // El pago se suma después, por un solo camino: apply_quote_payment.
       paidCents: 0,
       currency: q.currency === "USD" ? "USD" : "ARS",
@@ -378,6 +397,8 @@ export async function settleDeposit(
   const guestName = q.guests?.first_name ?? q.guests?.display_name ?? null;
   const stay = `${items.data.unit_type ?? "tu unidad"}, del ${shortDate(items.data.check_in)} al ${shortDate(items.data.check_out)}`;
   const amountText = money(input.amountCents, currency);
+  const web = q.created_by_type === "web";
+  const visit = web ? Visit.parse(q.attribution) : null;
 
   // Pagó: la cotización queda paga (con o sin lugar) y se cortan los seguimientos.
   await markQuotePaid(db, q.id, {
@@ -437,6 +458,13 @@ export async function settleDeposit(
       kind: "overbooking",
       text: `URGENTE: ${guestName ?? "Un huésped"} pagó la seña (${amountText}) para ${stay} y ya no hay lugar. La reserva no se confirmó. Revisá la tarea en el panel y escribile.`,
     });
+    if (web)
+      await notices.booking?.({
+        quoteId: q.id,
+        kind: "no_room",
+        amountCents: input.amountCents,
+        guestLink: null,
+      });
     if (conversationId)
       await notices.guest({
         orgId: q.org_id,
@@ -459,6 +487,25 @@ export async function settleDeposit(
   });
   if (applyError) throw applyError;
   await postPaymentToFolio(db, q, input, paymentId, reservationId);
+  if (web)
+    // La reserva ya está confirmada y cobrada: si fallan los extras, se avisa y se sigue.
+    await bookExtras(db, q, reservationId, items.data.check_in, guestName).catch(
+      async (err: unknown) => {
+        console.error("extras de la reserva web", q.id, err);
+        await db.from("tasks").insert({
+          org_id: q.org_id,
+          property_id: q.property_id,
+          reservation_id: reservationId,
+          type: "request",
+          priority: "high",
+          origin: "system",
+          title: `Cargar a mano los extras de ${guestName ?? "un huésped"}`,
+          details: `Reservó por la web y los extras no se cargaron en su cuenta: ${readExtras(q.extras)
+            .map((e) => `${e.quantity} x ${e.name}`)
+            .join(", ")}.`,
+        });
+      },
+    );
   const { data: res } = await db
     .from("reservations")
     .select("guest_token")
@@ -478,6 +525,9 @@ export async function settleDeposit(
     guestId: q.guest_id,
     name: "reservation_confirmed",
     dedupKey: `reservation_confirmed:${reservationId}`,
+    anonymousId: visit?.anonymous_id,
+    utm: visit?.utm,
+    clickIds: visit?.click_ids,
     source: "system",
     channel,
     occurredAt: paidAt.toISOString(),
@@ -514,13 +564,23 @@ export async function settleDeposit(
     });
     guestNotified = sent.sent;
   }
+  if (web)
+    guestNotified =
+      (
+        await notices.booking?.({
+          quoteId: q.id,
+          kind: "confirmed",
+          amountCents: input.amountCents,
+          guestLink,
+        })
+      )?.sent ?? false;
   await notices.manager({
     orgId: q.org_id,
     propertyId: q.property_id,
     conversationId,
     guestId: q.guest_id,
     kind: "deposit",
-    text: `Reserva confirmada: ${guestName ?? "huésped"}, ${stay}. Seña ${amountText} por ${input.provider === "transfer" ? "transferencia" : "Mercado Pago"}${input.simulated ? " (pago de prueba)" : ""}.`,
+    text: `Reserva confirmada${web ? " por la web" : ""}: ${guestName ?? "huésped"}, ${stay}. Seña ${amountText} por ${input.provider === "transfer" ? "transferencia" : "Mercado Pago"}${input.simulated ? " (pago de prueba)" : ""}.`,
   });
 
   return {

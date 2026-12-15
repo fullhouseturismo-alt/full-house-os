@@ -6,6 +6,7 @@ import { botSettingsFrom } from "@/domain/sales/bot-settings";
 import type { Database } from "@/lib/supabase/database.types";
 import { sendToConversation } from "./channels";
 import { notifyManager } from "./notify-manager";
+import { sendBookingEmail } from "./web-booking-emails";
 
 type Db = SupabaseClient<Database>;
 
@@ -19,6 +20,10 @@ export function depositNotices(db: Db): DepositNotices {
         content: { type: "text", body: text },
       });
       return r.ok ? { sent: true } : { sent: false, reason: r.reason };
+    },
+    async booking({ quoteId, kind, amountCents, guestLink }) {
+      const r = await sendBookingEmail(db, quoteId, kind, { amountCents, guestLink });
+      return { sent: r.status === "sent" };
     },
     async manager(n) {
       const { data: p } = await db

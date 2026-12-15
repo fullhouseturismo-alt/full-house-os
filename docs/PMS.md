@@ -151,6 +151,18 @@ Campos configurables por alojamiento porque cada provincia y municipio pide cosa
 
 `/r/[slug]`, embebible en la web del hotel, mobile first, en tres idiomas. Usa el mismo cotizador y candado. Extras antes de llegar, beneficio de reservar directo sin bajar precio, seña con Mercado Pago, consentimiento de marketing por canal sin marcar, rastreo completo. Si la persona deja datos y no paga, entra al motor de contacto como reserva abandonada.
 
+Cómo quedó (día 10):
+
+- **Páginas:** `/r/[slug]` (buscador y opciones), `/datos` (extras y datos) y `/reserva/[quoteId]` (seña y estado). Sin publicar (`properties.settings.booking_engine.enabled`) responden 404. Lógica en `src/domain/booking-engine/`.
+- **La fecha no se bloquea mientras paga.** Se vuelve a mirar al abrir la página del pago y la decide el candado cuando entra la plata. Si se ocupó en el medio: no se crea la reserva, el pago queda registrado, el huésped ve y recibe un aviso claro, y el hotel tiene una tarea urgente para ofrecer otra fecha o devolver.
+- **Extras:** ofertas con ventana antes de llegar. No entran en la seña: al confirmar se cargan en la cuenta y se pagan en el hotel.
+- **Beneficio por reservar directo:** un regalo que escribe el hotel. Se ve al lado del precio y le llega a recepción en los pedidos especiales de la reserva. No toca el precio.
+- **Solo se vende lo verificado:** si la disponibilidad no está confirmada, la web no la ofrece y deriva al WhatsApp del hotel. Los planes sin seña no aparecen.
+- **En la web del hotel:** link, botón o marco (`/reservas.js`). Desde el marco, al elegir se sale a la página completa.
+- **Dominio propio:** se carga en Reservas web y además hay que agregarlo al proyecto en Vercel y apuntar el DNS. El proxy manda la raíz de ese dominio a la web del hotel.
+- **Fotos:** carpeta pública `property-photos`, se achican en el navegador antes de subir. Solo escribe el servidor.
+- **Idiomas:** los textos fijos están en `texts.ts`. Los del hotel los traduce Claude (modelo rápido) a pedido y quedan guardados.
+
 ## Migración de un hotel
 
 Asistente con lista de control: importar unidades y tarifas, importar reservas futuras (CSV o Excel), desconectar el channel manager anterior, conectar Channex, verificar disponibilidad canal por canal, recién ahí activar.

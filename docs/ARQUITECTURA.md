@@ -56,6 +56,12 @@
 3. Si está aprobado: registra `payments`, vuelve a pasar por `reserve_inventory()`, confirma la reserva, encola `push-ari` hacia Channex, evento `deposit_paid` (verified), encola conversiones en `outbox`, avisa al huésped y al hotel, dispara la secuencia de confirmación.
 4. Si ya no hay disponibilidad: no confirma, alerta urgente al encargado y crea tarea.
 
+### 3b. Reserva desde la web del hotel
+
+1. `/r/[slug]` busca con el mismo cotizador que el panel y el vendedor (`loadStayData` y `quoteStay`).
+2. Al dejar los datos, `startWebBooking` valida todo de nuevo en el servidor y crea una cotización (`created_by_type = 'web'`) con consentimientos, extras y origen. Programa el recordatorio.
+3. La seña sigue el flujo 3 (`settleDeposit`). Al confirmar se cargan los extras en la cuenta y sale la confirmación por email.
+
 ### 4. Conversiones salientes
 
 Tarea programada cada minuto `dispatch-outbox`: toma pendientes por lote, llama al adaptador, guarda respuesta, reintenta con espera exponencial hasta 8 intentos, después `dead` con alerta.

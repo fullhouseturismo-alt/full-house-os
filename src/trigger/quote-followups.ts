@@ -33,6 +33,7 @@ import { createDepositLink } from "@/integrations/mercadopago/checkout";
 import { costMicros } from "@/integrations/whatsapp/pricing";
 import type { Database } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
+import { runAbandonedBookings } from "./abandoned-bookings";
 
 type Db = SupabaseClient<Database>;
 
@@ -405,6 +406,8 @@ export async function runQuoteFollowups(
     .from("quote_followups")
     .select(SELECT)
     .eq("status", "scheduled")
+    // El de las reservas web tiene su propio camino: src/trigger/abandoned-bookings.ts.
+    .neq("step", "web_2h")
     .lte("due_at", now.toISOString())
     .order("due_at")
     .limit(opts.limit ?? 50);
@@ -439,5 +442,9 @@ export const quoteFollowupsTask = schedules.task({
   id: "quote-followups",
   cron: "*/10 * * * *",
   maxDuration: 300,
-  run: async () => runQuoteFollowups(createServiceClient()),
+  run: async () => {
+    const db = createServiceClient();
+    const followups = await runQuoteFollowups(db);
+    return { ...followups, web: await runAbandonedBookings(db) };
+  },
 });

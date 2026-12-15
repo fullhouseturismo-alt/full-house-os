@@ -22,6 +22,7 @@ export const CANCEL_REASONS = [
   "lost",
   "human_took_over",
   "manual",
+  "replaced",
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 

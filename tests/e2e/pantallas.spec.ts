@@ -3,11 +3,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestUsers, type TestUser } from "../helpers/supabase";
 import { adminClient, createAgencyAdmin, loginAs } from "./helpers";
+import {
+  createWebHotel,
+  createWebQuote,
+  deleteWebHotel,
+  type WebHotel,
+} from "../helpers/web-hotel";
 import { SCREENS, type Ids } from "./pantallas";
 
 const admin = adminClient();
 let user: TestUser;
 let ids: Ids;
+let web: WebHotel;
 
 test.beforeAll(async () => {
   user = await createAgencyAdmin(admin);
@@ -30,17 +37,25 @@ test.beforeAll(async () => {
     .from("quotes")
     .select("id")
     .eq("property_id", prop!.id)
+    .neq("created_by_type", "web")
     .limit(1)
     .single();
+  web = await createWebHotel(admin);
   ids = {
     reservation: r!.id,
     guest: r!.guest_id!,
     token: r!.guest_token!,
     quote: q!.id,
+    slug: web.slug,
+    webSearch: `in=${web.day(10)}&out=${web.day(12)}&adults=2&type=${web.typeId}&plan=${web.planId}`,
+    webQuote: await createWebQuote(admin, web),
   };
 });
 
-test.afterAll(() => deleteTestUsers(admin, [user]));
+test.afterAll(async () => {
+  await deleteTestUsers(admin, [user]);
+  await deleteWebHotel(admin, web);
+});
 
 async function visit(page: Page, route: string) {
   const errors: string[] = [];

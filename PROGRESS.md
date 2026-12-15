@@ -21,7 +21,7 @@
 - [x] Día 7: PMS 1 (candado contra la doble venta, tarifas y restricciones, calendario, reservas, cotizador, Mercado Pago, importador)
 - [x] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
 - [x] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
-- [ ] Día 10: motor de reservas web
+- [x] Día 10: motor de reservas web
 - [ ] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4)
 - [ ] Día 12: centro de pauta (ingesta, atribución, CPQL, ROAS real, lectura de 4 partes, públicos de retargeting)
 - [ ] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic)

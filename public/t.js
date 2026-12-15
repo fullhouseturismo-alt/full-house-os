@@ -47,14 +47,16 @@
       : rnd(8) + "-" + rnd(4) + "-" + rnd(4) + "-" + rnd(12);
   }
 
-  var aid = gc("fhos_aid") || uid();
+  var q = new URLSearchParams(location.search);
+  // Si viene desde la web del hotel hacia la de reservas, sigue siendo la misma visita.
+  var from = q.get("fhos_aid") || "";
+  var aid = (/^[A-Za-z0-9-]{8,64}$/.test(from) && from) || gc("fhos_aid") || uid();
   sc("fhos_aid", aid);
   var rc = gc("fhos_rc") || rnd(6);
   sc("fhos_rc", rc);
 
   // Origen: si la visita trae UTM o ID de clic, reemplaza al anterior (último toque).
-  var q = new URLSearchParams(location.search),
-    at = {};
+  var at = {};
   try {
     at = JSON.parse(gc("fhos_attr") || "{}");
   } catch {
@@ -148,9 +150,32 @@
     }
   }
 
+  // Links a la web de reservas: llevan la visita y el anuncio de origen al otro dominio.
+  var APP = new URL(s.src).origin;
+  function carry(url) {
+    var u = new URL(url, location.href);
+    if (u.origin !== APP || u.pathname.indexOf("/r/") !== 0 || APP === location.origin) return url;
+    u.searchParams.set("fhos_aid", aid);
+    KEYS.forEach(function (k) {
+      if (at[k] && !u.searchParams.get(k)) u.searchParams.set(k, at[k]);
+    });
+    return u.toString();
+  }
+  function carryLinks() {
+    var links = document.querySelectorAll('a[href^="' + APP + '/r/"]');
+    for (var i = 0; i < links.length; i++) {
+      var next = carry(links[i].href);
+      if (next !== links[i].href) links[i].href = next;
+    }
+  }
+
   window.FHOS = {
     aid: aid,
     ref: rc,
+    carry: carry,
+    visit: function () {
+      return { aid: aid, utm: utm(), clk: clk(), url: location.href.slice(0, 1000) };
+    },
     track: function (n, props) {
       return send([ev(n, props)]);
     },
@@ -168,8 +193,10 @@
   }
   send([ev("page_view")]);
   decorate();
+  carryLinks();
   if (window.MutationObserver)
     new MutationObserver(function () {
       decorate();
+      carryLinks();
     }).observe(document.documentElement, { childList: true, subtree: true });
 })();
