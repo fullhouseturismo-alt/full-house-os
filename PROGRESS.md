@@ -313,6 +313,8 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 15/12/2026: día 9 cerrado. Recepción, check-in online, ficha de pasajeros con documento cifrado, cuenta, caja por turno, cierre diario, factura (simulada hasta tener Afip SDK), limpieza y mantenimiento. Auditoría de seguridad con sus arreglos y tests. `npm run check`, candado y 76 pruebas de punta a punta en verde. Commits `8884c86` y `cc80d86`.
+
 - 14/12/2026: certificación de Channex, pruebas 1 a 11 en staging con task IDs reales y lectura de vuelta. Arreglos: el envío completo leía solo 1000 filas de tarifas (ahora por páginas), reservas e iCal mandaban un día de más, webhook salteado sin URL pública, espera máxima configurable. 801 tests, 4 de concurrencia. Commit `931e08e`.
 - 14/12/2026: consultas que se cortaban en 1000 filas. El gasto de IA del mes ahora se suma en la base (función ai_spend_micros); cotizador, resumen de precios del vendedor, calendario, tarifas, Plata en la mesa, exportación iCal y revisión semanal leen por páginas. 806 tests, 4 de concurrencia. Commit `27033b5`.
 - 14/12/2026: día 8. Channex (API v1) en staging con propiedad, tipos, planes, ARI y reserva de Booking CRS de punta a punta; register_ota_overbooking; iCal importar y exportar; Pxsol simulado; pantallas de canales y migración. 784 tests, 4 de concurrencia, 16 punta a punta (canales y PMS). Commit `e9ac701`.
