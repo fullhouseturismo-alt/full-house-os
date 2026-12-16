@@ -18,7 +18,7 @@ import {
 import { getPanelContext } from "@/lib/auth";
 import { toLocalDateString } from "@/lib/dates";
 import { canSell } from "@/lib/permissions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceReader } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export type ImportLineResult = {
@@ -100,8 +100,10 @@ export async function importReservationsAction(
   const db = createServiceClient();
   const refs = rows.flatMap((r) => (r.reference ? [r.reference] : []));
   const existing = new Set<string>();
+  // Si esto falla, se corta: seguir podría cargar dos veces la misma reserva.
+  const reader = await createServiceReader();
   for (let i = 0; i < refs.length; i += 200) {
-    const { data: found } = await db
+    const { data: found } = await reader
       .from("reservations")
       .select("external_ref")
       .eq("property_id", propertyId)

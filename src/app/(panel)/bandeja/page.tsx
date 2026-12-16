@@ -45,6 +45,7 @@ import { DraftActions } from "./draft-actions";
 import { Composer } from "./composer";
 import { InboxRealtime } from "./realtime";
 import { Simulator } from "./simulator";
+import { failRead } from "@/lib/supabase/strict-reads";
 
 export const metadata: Metadata = { title: "Bandeja" };
 
@@ -204,9 +205,10 @@ export default async function BandejaPage({
     .filter((p): p is string => Boolean(p));
   const signed = new Map<string, string>();
   if (mediaPaths.length) {
-    const { data } = await supabase.storage
+    const { data, error } = await supabase.storage
       .from("media")
       .createSignedUrls(mediaPaths, 3600);
+    if (error) failRead("archivos de mensajes", error);
     for (const s of data ?? [])
       if (s.path && s.signedUrl) signed.set(s.path, s.signedUrl);
   }

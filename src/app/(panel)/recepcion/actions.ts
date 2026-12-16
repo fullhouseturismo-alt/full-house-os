@@ -39,6 +39,7 @@ import { parseMoneyToCents } from "@/lib/money";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { failRead } from "@/lib/supabase/strict-reads";
 
 const no = (message: string): FormResult => ({ ok: false, message });
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -289,10 +290,11 @@ export async function revealDocumentsAction(
   const parsed = z.array(z.uuid()).min(1).max(30).safeParse(ids);
   if (!parsed.success) return {};
   const supabase = await createClient();
-  const { data } = await supabase.rpc("read_guest_documents", {
+  const { data, error } = await supabase.rpc("read_guest_documents", {
     p_ids: parsed.data,
     p_purpose: "recepcion",
   });
+  if (error) failRead("read_guest_documents", error);
   return Object.fromEntries(
     (data ?? []).map((d) => [d.registration_id, d.document_number]),
   );

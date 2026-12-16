@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { MoveReservationForm, type UnitOption } from "./move-form";
+import { attempt } from "@/lib/load-error";
 
 type Status =
   | "tentative"
@@ -60,7 +61,7 @@ export function ReservationActions({
   ) {
     setMessage(null);
     start(async () => {
-      const r = await fn();
+      const r = await attempt(fn);
       setMessage(
         r.ok
           ? { ok: true, text: okText }

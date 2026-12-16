@@ -13,6 +13,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { simulateInboundAction, type ActionState } from "./actions";
+import { attempt } from "@/lib/load-error";
 
 const initial: ActionState = { ok: false, message: null };
 const field =
@@ -26,7 +27,7 @@ export function Simulator({
   const [open, setOpen] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(async (prev: ActionState, data: FormData) => {
-    const result = await simulateInboundAction(prev, data);
+    const result = await attempt(() => simulateInboundAction(prev, data));
     const file = form.current?.querySelector<HTMLInputElement>('input[type="file"]');
     if (result.ok && file) file.value = "";
     return result;

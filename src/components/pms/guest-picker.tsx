@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { LOAD_ERROR } from "@/lib/load-error";
 
 export type GuestValue =
   | { kind: "existing"; guestId: string; name: string }
@@ -45,14 +46,17 @@ export function GuestPicker({
   const [results, setResults] = useState<GuestMatch[]>([]);
   // Para qué texto son los resultados: hasta que coincida con lo escrito, sigue "Buscando...".
   const [searched, setSearched] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (mode !== "search" || term.trim().length < 2) return;
     let cancelled = false;
     const t = setTimeout(async () => {
-      const r = await searchGuestsAction(propertyId, term);
+      const r = await searchGuestsAction(propertyId, term).catch(() => null);
       if (!cancelled) {
-        setResults(r);
+        setResults(r ?? []);
+        setFailed(!r);
         setSearched(term);
       }
     }, 300);
@@ -60,7 +64,7 @@ export function GuestPicker({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [term, mode, propertyId]);
+  }, [term, mode, propertyId, tries]);
 
   const newValue =
     value.kind === "new"
@@ -149,6 +153,24 @@ export function GuestPicker({
                 {results.length === 0 && searched !== term ? (
                   <li className="px-3 py-2 text-sm text-muted-foreground">
                     Buscando...
+                  </li>
+                ) : failed ? (
+                  <li
+                    role="alert"
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
+                  >
+                    {LOAD_ERROR}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSearched("");
+                        setTries((n) => n + 1);
+                      }}
+                    >
+                      Reintentar
+                    </Button>
                   </li>
                 ) : results.length === 0 ? (
                   <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm text-muted-foreground">

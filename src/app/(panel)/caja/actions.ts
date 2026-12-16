@@ -11,6 +11,7 @@ import { getDesk, NO_DESK, NO_MANAGE, type FormResult } from "@/lib/desk";
 import { parseMoneyToCents } from "@/lib/money";
 import type { Json } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 
 const no = (message: string): FormResult => ({ ok: false, message });
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
@@ -38,7 +39,7 @@ export async function openCashAction(fd: FormData): Promise<FormResult> {
 /** La caja se busca por alojamiento: nadie puede mandar el id de la caja de otro hotel. */
 async function openSession(propertyId: string) {
   const db = createServiceClient();
-  const { data } = await db
+  const { data } = await (await createServiceReader())
     .from("cash_sessions")
     .select("id")
     .eq("property_id", propertyId)

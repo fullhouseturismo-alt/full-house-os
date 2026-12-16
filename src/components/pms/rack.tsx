@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { BlockForm } from "./block-form";
 import { MoveReservationForm, type UnitOption } from "./move-form";
 import { CHANNEL_SHORT, isOtaChannel, STATUS_BAR } from "./reservation-style";
+import { attempt } from "@/lib/load-error";
 
 type Status = Database["public"]["Enums"]["reservation_status"];
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -199,13 +200,15 @@ export function Rack({
         typeId: row.typeId,
         ...next,
       });
-      const r = await moveReservationAction({
-        reservationId: bar.id,
-        checkIn: next.checkIn,
-        checkOut: next.checkOut,
-        unitId: row.unitId,
-        unitTypeId: row.unitId ? null : row.typeId,
-      });
+      const r = await attempt(() =>
+        moveReservationAction({
+          reservationId: bar.id,
+          checkIn: next.checkIn,
+          checkOut: next.checkOut,
+          unitId: row.unitId,
+          unitTypeId: row.unitId ? null : row.typeId,
+        }),
+      );
       if (!r.ok)
         setError(`No se movió la reserva de ${bar.guest}. ${r.message}`);
     });
@@ -589,7 +592,7 @@ export function Rack({
                   onClick={() => {
                     const id = selectedBlock.id;
                     startTransition(async () => {
-                      const r = await removeBlockAction(id);
+                      const r = await attempt(() => removeBlockAction(id));
                       if (r.ok) setSelectedBlock(null);
                       else setBlockError(r.message);
                     });

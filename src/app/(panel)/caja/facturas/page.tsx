@@ -21,8 +21,7 @@ import { getPanelContext } from "@/lib/auth";
 import { formatDateTime } from "@/lib/dates";
 import { getDesk, NO_DESK } from "@/lib/desk";
 import { formatMoney } from "@/lib/money";
-import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createClient, createServiceReader } from "@/lib/supabase/server";
 import { fiscalAction } from "../actions";
 
 export const metadata: Metadata = { title: "Facturas" };
@@ -37,6 +36,7 @@ export default async function FacturasPage() {
   const desk = ctx.current && (await getDesk(ctx.current.id));
   if (!desk) return <EmptyState title="Facturas" description={NO_DESK} />;
   const supabase = await createClient();
+  const service = await createServiceReader();
   const [{ data }, { data: cert }] = await Promise.all([
     supabase
       .from("invoices")
@@ -46,7 +46,7 @@ export default async function FacturasPage() {
       .eq("property_id", desk.propertyId)
       .order("created_at", { ascending: false })
       .limit(200),
-    createServiceClient()
+    service
       .from("integrations")
       .select("status")
       .eq("org_id", desk.orgId)

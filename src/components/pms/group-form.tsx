@@ -25,6 +25,7 @@ import {
   type FormRatePlan,
   type FormUnitType,
 } from "./reservation-form";
+import { attempt } from "@/lib/load-error";
 
 type Channel = Database["public"]["Enums"]["booking_channel"];
 
@@ -85,16 +86,18 @@ export function GroupForm({
     setError(null);
     start(async () => {
       for (const l of lines) {
-        const r = await quoteStayAction({
-          propertyId,
-          unitTypeId: l.unitTypeId,
-          ratePlanId: planId || null,
-          checkIn,
-          checkOut,
-          adults: l.adults,
-          children: l.children,
-          childrenAges: [],
-        });
+        const r = await attempt(() =>
+          quoteStayAction({
+            propertyId,
+            unitTypeId: l.unitTypeId,
+            ratePlanId: planId || null,
+            checkIn,
+            checkOut,
+            adults: l.adults,
+            children: l.children,
+            childrenAges: [],
+          }),
+        );
         if (r.ok && r.value.totalCents !== null)
           update(l.key, { total: centsToInput(r.value.totalCents) });
         else if (!r.ok) setError(r.message);
@@ -117,18 +120,20 @@ export function GroupForm({
         "Hay un total que no es un monto válido. Ejemplo: 150.000",
       );
     start(async () => {
-      const r = await createGroupAction({
-        propertyId,
-        name,
-        guest: guestPayload(guest),
-        ratePlanId: planId || null,
-        checkIn,
-        checkOut,
-        channel,
-        status,
-        notes: notes.trim() || undefined,
-        items: items.map((i) => ({ ...i, totalCents: Number(i.totalCents) })),
-      });
+      const r = await attempt(() =>
+        createGroupAction({
+          propertyId,
+          name,
+          guest: guestPayload(guest),
+          ratePlanId: planId || null,
+          checkIn,
+          checkOut,
+          channel,
+          status,
+          notes: notes.trim() || undefined,
+          items: items.map((i) => ({ ...i, totalCents: Number(i.totalCents) })),
+        }),
+      );
       if (r.ok) setResult(r.value);
       else setError(r.message);
     });

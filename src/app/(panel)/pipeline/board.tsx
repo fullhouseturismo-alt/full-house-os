@@ -16,6 +16,7 @@ import { LOST_REASONS, OPPORTUNITY_STAGE } from "@/lib/labels";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { moveOpportunityAction } from "./actions";
+import { attempt } from "@/lib/load-error";
 
 type Stage = Database["public"]["Enums"]["opportunity_stage"];
 
@@ -67,11 +68,11 @@ export function Board({
     setError(null);
     startTransition(async () => {
       applyMove({ id: card.id, stage, lostReason });
-      const result = await moveOpportunityAction({
+      const result = await attempt(() => moveOpportunityAction({
         opportunityId: card.id,
         stage,
         lostReason,
-      });
+      }));
       if (!result.ok) setError(result.message);
     });
   }

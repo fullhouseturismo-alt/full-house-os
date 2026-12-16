@@ -24,7 +24,7 @@ import { getPanelContext } from "@/lib/auth";
 import { formatDate, formatLongDate, localToUtc } from "@/lib/dates";
 import { getOps } from "@/lib/ops";
 import { fetchAllPages } from "@/lib/supabase/pages";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import {
   newMaintenanceAction,
@@ -57,7 +57,7 @@ export default async function OperacionesPage({
   const tomorrow = textParam((await searchParams).dia) === "manana";
   const date = tomorrow ? addDays(ops.today, 1) : ops.today;
   const propertyId = ops.propertyId;
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const [unitsRes, staysRes, logsRes, tasksRes] = await Promise.all([
     db
       .from("units")

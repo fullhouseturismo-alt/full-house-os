@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { Check, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { decideDraftAction, type ActionState } from "./actions";
+import { attempt } from "@/lib/load-error";
 
 const initial: ActionState = { ok: false, message: null };
 
@@ -20,7 +21,7 @@ export function DraftActions({
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState(
     async (prev: ActionState, data: FormData) => {
-      const result = await decideDraftAction(prev, data);
+      const result = await attempt(() => decideDraftAction(prev, data));
       if (result.ok) setEditing(false);
       return result;
     },

@@ -2,7 +2,13 @@
 // Solo mira la demo, no cambia nada.
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestUsers, type TestUser } from "../helpers/supabase";
-import { adminClient, createAgencyAdmin, loginAs, pickProperty } from "./helpers";
+import {
+  adminClient,
+  createAgencyAdmin,
+  loginAs,
+  openPage,
+  pickProperty,
+} from "./helpers";
 import {
   createWebHotel,
   createWebQuote,
@@ -61,7 +67,7 @@ async function visit(page: Page, route: string) {
   const errors: string[] = [];
   const onError = (e: Error) => errors.push(e.message);
   page.on("pageerror", onError);
-  const res = await page.goto(SCREENS[route].url(ids));
+  const res = await openPage(page, SCREENS[route].url(ids));
   expect.soft(res?.status(), `${route}: responde`).toBeLessThan(400);
   await page.waitForLoadState("load");
   await expect

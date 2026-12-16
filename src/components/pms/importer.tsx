@@ -29,6 +29,7 @@ import {
 import { BOOKING_CHANNEL } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { attempt } from "@/lib/load-error";
 
 type Step = "upload" | "map" | "done";
 
@@ -121,12 +122,14 @@ export function Importer({
     if (!mapping) return;
     setError(null);
     start(async () => {
-      const r = await importReservationsAction({
-        propertyId,
-        hasHeader,
-        data: data.map((row) => row.slice(0, 60).map((c) => c.slice(0, 500))),
-        mapping,
-      });
+      const r = await attempt(() =>
+        importReservationsAction({
+          propertyId,
+          hasHeader,
+          data: data.map((row) => row.slice(0, 60).map((c) => c.slice(0, 500))),
+          mapping,
+        }),
+      );
       if (r.ok) {
         setOutcome(r);
         setStep("done");

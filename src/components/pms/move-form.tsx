@@ -11,6 +11,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { moveReservationAction } from "@/app/(panel)/reservas/actions";
+import { attempt } from "@/lib/load-error";
 
 export type UnitOption = {
   id: string;
@@ -49,13 +50,15 @@ export function MoveReservationForm({
     setMessage(null);
     const isType = target.startsWith("type:");
     start(async () => {
-      const r = await moveReservationAction({
-        reservationId,
-        checkIn: from,
-        checkOut: to,
-        unitId: isType ? null : target,
-        unitTypeId: isType ? target.slice(5) : null,
-      });
+      const r = await attempt(() =>
+        moveReservationAction({
+          reservationId,
+          checkIn: from,
+          checkOut: to,
+          unitId: isType ? null : target,
+          unitTypeId: isType ? target.slice(5) : null,
+        }),
+      );
       if (r.ok) {
         setMessage({ ok: true, text: "Listo, la reserva quedó movida." });
         onDone?.();

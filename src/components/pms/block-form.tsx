@@ -18,6 +18,7 @@ import {
 } from "@/domain/pms/block-kinds";
 import { addDays } from "@/domain/pms/calendar";
 import type { UnitOption } from "./move-form";
+import { attempt } from "@/lib/load-error";
 
 export function BlockForm({
   types,
@@ -44,13 +45,15 @@ export function BlockForm({
     e.preventDefault();
     setError(null);
     start(async () => {
-      const r = await createBlockAction({
-        unitId: unit,
-        startsOn: from,
-        endsOn: to,
-        source,
-        reason,
-      });
+      const r = await attempt(() =>
+        createBlockAction({
+          unitId: unit,
+          startsOn: from,
+          endsOn: to,
+          source,
+          reason,
+        }),
+      );
       if (r.ok) onDone?.();
       else setError(r.message);
     });

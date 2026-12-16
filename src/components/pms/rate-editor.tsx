@@ -22,6 +22,7 @@ import { BOOKING_CHANNEL } from "@/lib/labels";
 import { formatMoney, parseMoneyToCents, type Currency } from "@/lib/money";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
+import { attempt } from "@/lib/load-error";
 
 type Channel = Database["public"]["Enums"]["booking_channel"];
 
@@ -210,7 +211,7 @@ export function RateEditor({
       channel: channel || null,
     };
     startTransition(async () => {
-      const r = await applyRateRangeAction(input);
+      const r = await attempt(() => applyRateRangeAction(input));
       setRangeMsg(
         r.ok
           ? {
@@ -232,13 +233,15 @@ export function RateEditor({
         text: "El ajuste tiene que ser un número mayor que -100.",
       });
     startTransition(async () => {
-      const r = await copySeasonAction({
-        propertyId,
-        from: copyFrom,
-        to: copyTo,
-        targetFrom: copyTarget,
-        ratePct: pct,
-      });
+      const r = await attempt(() =>
+        copySeasonAction({
+          propertyId,
+          from: copyFrom,
+          to: copyTo,
+          targetFrom: copyTarget,
+          ratePct: pct,
+        }),
+      );
       setCopyMsg(
         r.ok
           ? {

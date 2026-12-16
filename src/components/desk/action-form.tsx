@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { attempt } from "@/lib/load-error";
 
 export type ActionResult =
   { ok: true; message?: string } | { ok: false; message: string };
@@ -53,7 +54,7 @@ export function ActionForm({
     setResult(null);
     start(async () => {
       try {
-        const r = await action(fd);
+        const r = await attempt(() => action(fd));
         setResult(r);
         setAsking(false);
         if (r.ok) {

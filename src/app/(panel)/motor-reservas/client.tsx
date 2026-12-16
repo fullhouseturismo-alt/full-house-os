@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { removePhotoAction, uploadPhotoAction } from "./actions";
+import { attempt } from "@/lib/load-error";
 
 /** Achica la imagen y la pasa a WebP (o JPG si el navegador no puede): carga rápido en el celular. */
 async function shrink(file: File, maxWidth: number): Promise<Blob> {
@@ -90,7 +91,7 @@ export function PhotoUploader({
                 aria-label={`Sacar imagen ${i + 1} de ${name}`}
                 onClick={() =>
                   run(async () => {
-                    const r = await removePhotoAction(form({ path: p.path }));
+                    const r = await attempt(() => removePhotoAction(form({ path: p.path })));
                     return { ok: r.ok, text: r.message ?? "Imagen sacada." };
                   })
                 }
@@ -117,7 +118,7 @@ export function PhotoUploader({
             run(async () => {
               for (const f of files) {
                 const file = await shrink(f, unitTypeId ? 900 : 320);
-                const r = await uploadPhotoAction(form({ file }));
+                const r = await attempt(() => uploadPhotoAction(form({ file })));
                 if (!r.ok) return { ok: false, text: r.message };
               }
               return { ok: true, text: "Guardado." };

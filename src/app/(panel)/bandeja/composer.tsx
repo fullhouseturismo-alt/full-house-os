@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sendReplyAction, type ActionState } from "./actions";
+import { attempt } from "@/lib/load-error";
 
 export type TemplateOption = {
   id: string;
@@ -38,7 +39,7 @@ export function Composer({
   const [params, setParams] = useState<string[]>([]);
   const form = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState(async (prev: ActionState, data: FormData) => {
-    const result = await sendReplyAction(prev, data);
+    const result = await attempt(() => sendReplyAction(prev, data));
     if (result.ok) {
       form.current?.reset();
       setParams([]);

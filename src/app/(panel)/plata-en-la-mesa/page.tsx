@@ -107,7 +107,6 @@ export default async function PlataEnLaMesaPage({
       .map((f) => f.quote_id),
   ).size;
   const maxReason = Math.max(1, ...report.reasons.map((r) => r.count));
-  const loadError = Boolean(quotesRes.error ?? followupsRes.error);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -144,11 +143,6 @@ export default async function PlataEnLaMesaPage({
           data-testid="demo-note"
         >
           Datos de demostración: los montos y nombres no son reales.
-        </p>
-      )}
-      {loadError && (
-        <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm">
-          No se pudieron leer todos los datos. Probá recargar la página.
         </p>
       )}
 

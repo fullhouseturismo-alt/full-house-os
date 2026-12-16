@@ -29,6 +29,7 @@ import {
 import type { Database } from "@/lib/supabase/database.types";
 import { GuestPicker, guestPayload, type GuestValue } from "./guest-picker";
 import { isOtaChannel } from "./reservation-style";
+import { attempt } from "@/lib/load-error";
 
 type Channel = Database["public"]["Enums"]["booking_channel"];
 
@@ -159,16 +160,18 @@ export function ReservationForm({
     if (!typeId || !checkIn || !checkOut || nights < 1 || !agesComplete) return;
     let cancelled = false;
     const t = setTimeout(async () => {
-      const r = await quoteStayAction({
-        propertyId,
-        unitTypeId: typeId,
-        ratePlanId: planId || null,
-        checkIn,
-        checkOut,
-        adults,
-        children: childAges.length,
-        childrenAges: childAges,
-      });
+      const r = await attempt(() =>
+        quoteStayAction({
+          propertyId,
+          unitTypeId: typeId,
+          ratePlanId: planId || null,
+          checkIn,
+          checkOut,
+          adults,
+          children: childAges.length,
+          childrenAges: childAges,
+        }),
+      );
       if (cancelled) return;
       if (r.ok) {
         setProposal(r.value);
@@ -218,25 +221,27 @@ export function ReservationForm({
     if (!agesComplete)
       return setError("Cargá la edad de cada chico (de 0 a 17).");
     start(async () => {
-      const r = await createReservationAction({
-        propertyId,
-        guest: guestPayload(guest),
-        unitTypeId: typeId,
-        unitId: unitId || null,
-        ratePlanId: planId || null,
-        checkIn,
-        checkOut,
-        adults,
-        children: childAges.length,
-        childrenAges: childAges,
-        channel,
-        otaCommissionPct: ota ? Number(commission.replace(",", ".")) || 0 : 0,
-        status,
-        totalCents: Number(totalCents),
-        paidCents: Number(paidCents),
-        externalRef: externalRef.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
+      const r = await attempt(() =>
+        createReservationAction({
+          propertyId,
+          guest: guestPayload(guest),
+          unitTypeId: typeId,
+          unitId: unitId || null,
+          ratePlanId: planId || null,
+          checkIn,
+          checkOut,
+          adults,
+          children: childAges.length,
+          childrenAges: childAges,
+          channel,
+          otaCommissionPct: ota ? Number(commission.replace(",", ".")) || 0 : 0,
+          status,
+          totalCents: Number(totalCents),
+          paidCents: Number(paidCents),
+          externalRef: externalRef.trim() || undefined,
+          notes: notes.trim() || undefined,
+        }),
+      );
       if (r.ok) router.push(`/reservas/${r.value.reservationId}?creada=1`);
       else setError(r.message);
     });

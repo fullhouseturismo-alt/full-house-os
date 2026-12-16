@@ -1,6 +1,6 @@
 // Login de prueba para Playwright: crea un usuario .test, inicia sesión con la API
 // y entra por /auth/callback como si viniera del link mágico.
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Request } from "@playwright/test";
 import {
   adminClient,
   createTestUser,
@@ -58,6 +58,30 @@ export async function pickProperty(page: Page, name: string) {
     await expect(switcher).toBeEnabled();
     await expect(switcher).toHaveValue(value);
   }).toPass({ timeout: 40_000 });
+}
+
+/**
+ * Abre una pantalla. Si el navegador de pruebas se queda sin memoria (pasa al recorrer muchas
+ * seguidas), la abre de nuevo una vez. Cualquier otra falla sigue siendo una falla.
+ */
+export async function openPage(page: Page, url: string) {
+  let starved = false;
+  const onFail = (r: Request) => {
+    if (r.failure()?.errorText.includes("ERR_INSUFFICIENT_RESOURCES"))
+      starved = true;
+  };
+  page.on("requestfailed", onFail);
+  try {
+    const go = () => page.goto(url, { waitUntil: "load" });
+    const first = await go().catch((e: unknown) => {
+      if (!String(e).includes("ERR_INSUFFICIENT_RESOURCES")) throw e;
+      starved = true;
+      return null;
+    });
+    return starved ? await go() : first;
+  } finally {
+    page.off("requestfailed", onFail);
+  }
 }
 
 export { adminClient };
