@@ -2266,6 +2266,7 @@ async function main() {
       video_3s_views: 0,
       video_thruplays: 0,
       conversations_started: 0,
+      platform_conversions: 0,
     };
     for (const c of [
       "spend_cents",
@@ -2276,6 +2277,7 @@ async function main() {
       "video_3s_views",
       "video_thruplays",
       "conversations_started",
+      "platform_conversions",
     ])
       s[c] = (s[c] as number) + (fila[c] as number);
     sumas.set(clave, s);
@@ -2316,7 +2318,8 @@ async function main() {
           : 0,
         video_thruplays: 0,
         conversations_started: conv,
-        platform_conversions: conv,
+        // Compras que Meta se atribuye: parecidas a las señas, nunca iguales.
+        platform_conversions: conv >= 2 ? 1 : 0,
         platform_conversion_value_cents: 0,
       };
       fila.video_thruplays = Math.round(

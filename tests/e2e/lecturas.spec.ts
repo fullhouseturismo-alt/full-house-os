@@ -9,6 +9,7 @@ import {
   loginAs,
   openPage,
   pickProperty,
+  demoCampaign,
 } from "./helpers";
 import { SCREENS, type Ids } from "./pantallas";
 
@@ -35,6 +36,7 @@ test.beforeAll(async () => {
     .single();
   ids = {
     reservation: r!.id,
+    campaign: await demoCampaign(admin, prop!.id),
     guest: r!.guest_id!,
     token: "",
     quote: "",

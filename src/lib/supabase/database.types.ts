@@ -21,6 +21,8 @@ export type Database = {
           currency: string
           external_id: string
           id: string
+          last_error: string | null
+          last_synced_at: string | null
           name: string | null
           org_id: string
           platform: Database["public"]["Enums"]["ad_platform"]
@@ -37,6 +39,8 @@ export type Database = {
           currency?: string
           external_id: string
           id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
           name?: string | null
           org_id: string
           platform: Database["public"]["Enums"]["ad_platform"]
@@ -52,6 +56,8 @@ export type Database = {
           currency?: string
           external_id?: string
           id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
           name?: string | null
           org_id?: string
           platform?: Database["public"]["Enums"]["ad_platform"]
@@ -211,6 +217,64 @@ export type Database = {
           },
           {
             foreignKeyName: "ad_insights_daily_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_reach_periods: {
+        Row: {
+          ad_account_id: string
+          created_at: string
+          days: number
+          external_id: string
+          impressions: number
+          level: string
+          org_id: string
+          platform: Database["public"]["Enums"]["ad_platform"]
+          reach: number
+          until: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ad_account_id: string
+          created_at?: string
+          days: number
+          external_id: string
+          impressions?: number
+          level: string
+          org_id: string
+          platform: Database["public"]["Enums"]["ad_platform"]
+          reach?: number
+          until: string
+          updated_at?: string
+        }
+        Update: {
+          ad_account_id?: string
+          created_at?: string
+          days?: number
+          external_id?: string
+          impressions?: number
+          level?: string
+          org_id?: string
+          platform?: Database["public"]["Enums"]["ad_platform"]
+          reach?: number
+          until?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_reach_periods_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_reach_periods_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -5470,6 +5534,117 @@ export type Database = {
           },
         ]
       }
+      retargeting_audiences: {
+        Row: {
+          created_at: string
+          external_id: string | null
+          fingerprint: string | null
+          id: string
+          last_error: string | null
+          last_synced_at: string | null
+          name: string
+          org_id: string
+          property_id: string
+          simulated: boolean
+          size: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          external_id?: string | null
+          fingerprint?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          name: string
+          org_id: string
+          property_id: string
+          simulated?: boolean
+          size?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          external_id?: string | null
+          fingerprint?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          name?: string
+          org_id?: string
+          property_id?: string
+          simulated?: boolean
+          size?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retargeting_audiences_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retargeting_audiences_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retargeting_members: {
+        Row: {
+          audience_id: string
+          created_at: string
+          guest_id: string
+          org_id: string
+          until: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          audience_id: string
+          created_at?: string
+          guest_id: string
+          org_id: string
+          until: string
+          updated_at?: string
+        }
+        Update: {
+          audience_id?: string
+          created_at?: string
+          guest_id?: string
+          org_id?: string
+          until?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retargeting_members_audience_id_fkey"
+            columns: ["audience_id"]
+            isOneToOne: false
+            referencedRelation: "retargeting_audiences"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retargeting_members_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retargeting_members_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reviews: {
         Row: {
           author: string | null
@@ -6153,6 +6328,42 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      ad_leads: {
+        Args: { p_from: string; p_property_id: string; p_to: string }
+        Returns: {
+          ad_id: string
+          adset_id: string
+          campaign_id: string
+          day: string
+          deposit: boolean
+          deposit_confidence: Database["public"]["Enums"]["confidence"]
+          deposit_day: string
+          id: string
+          origin_confidence: Database["public"]["Enums"]["confidence"]
+          platform: Database["public"]["Enums"]["ad_platform"]
+          qualified: boolean
+          revenue_ars_cents: number
+          revenue_usd_cents: number
+        }[]
+      }
+      ad_spend: {
+        Args: { p_account_id: string; p_from: string; p_to: string }
+        Returns: {
+          clicks: number
+          conversations_started: number
+          days: number
+          external_id: string
+          impressions: number
+          level: string
+          outbound_clicks: number
+          platform_conversion_value_cents: number
+          platform_conversions: number
+          reach: number
+          spend_cents: number
+          video_3s_views: number
+          video_thruplays: number
+        }[]
+      }
       add_cash_movement: {
         Args: {
           p_amount_cents: number
@@ -6171,6 +6382,14 @@ export type Database = {
       apply_quote_payment: {
         Args: { p_payment_id: string; p_reservation_id: string }
         Returns: undefined
+      }
+      audience_guests: {
+        Args: { p_audience_id: string }
+        Returns: {
+          email: string
+          guest_id: string
+          phone_e164: string
+        }[]
       }
       availability: {
         Args: {

@@ -85,3 +85,16 @@ export async function openPage(page: Page, url: string) {
 }
 
 export { adminClient };
+
+/** Una campaña de pauta del alojamiento, para abrir su pantalla. */
+export async function demoCampaign(admin: Db, propertyId: string) {
+  const { data, error } = await admin
+    .from("ad_campaigns")
+    .select("id, ad_accounts!inner(property_id)")
+    .eq("ad_accounts.property_id", propertyId)
+    .order("name")
+    .limit(1)
+    .single();
+  if (error) throw error;
+  return data.id;
+}

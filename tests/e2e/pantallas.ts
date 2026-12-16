@@ -4,6 +4,8 @@
 /** Lo que hace falta para armar los links con datos de la demo. */
 export type Ids = {
   reservation: string;
+  /** Campaña de pauta de la demo. */
+  campaign: string;
   guest: string;
   token: string;
   quote: string;
@@ -43,6 +45,8 @@ export const SCREENS: Record<string, Screen> = {
   "/integraciones": panel("/integraciones"),
   "/motor-reservas": panel("/motor-reservas"),
   "/operaciones": panel("/operaciones"),
+  "/pauta": panel("/pauta"),
+  "/pauta/[campaignId]": panel((i) => `/pauta/${i.campaign}`),
   "/pipeline": panel("/pipeline"),
   "/plata-en-la-mesa": panel("/plata-en-la-mesa"),
   "/recepcion": panel("/recepcion"),

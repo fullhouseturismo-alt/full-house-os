@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { Plug } from "lucide-react";
 import Link from "next/link";
+import { AdAccounts } from "@/components/ads/ad-accounts";
 import { ActionForm } from "@/components/desk/action-form";
 import { Field, Section } from "@/components/desk/parts";
 import { EmptyState } from "@/components/empty-state";
@@ -377,6 +378,13 @@ export default async function IntegracionesPage({
           </div>
         </ActionForm>
       </Section>
+
+      <AdAccounts
+        propertyId={current.id}
+        isDemo={current.isDemo}
+        isAdmin={ctx.isAgencyAdmin}
+        googleReady={googleOk && Boolean(google.customer_id)}
+      />
 
       <p className="text-sm text-muted-foreground">
         Lo que se envió y lo que aceptó cada plataforma se ve en{" "}

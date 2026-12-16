@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prepaidExtras } from "@/domain/booking-engine/confirm";
 import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
+import { ReservationOrigin } from "@/components/ads/reservation-origin";
 import { ConfidenceBadge } from "@/components/metrics/confidence-badge";
 import { PageHeader } from "@/components/panel/page-header";
 import { ReservationActions } from "@/components/pms/reservation-actions";
@@ -32,7 +33,7 @@ export default async function ReservaPage({
   const { data: r } = await supabase
     .from("reservations")
     .select(
-      "id, property_id, unit_type_id, check_in, check_out, nights, adults, children, children_ages, status, channel, ota_commission_pct, total_cents, paid_cents, balance_cents, currency, external_ref, special_requests, cancel_reason, is_demo, created_at, group_id, guests(id, display_name, phone_e164, email), unit_types(name), rate_plans(name, cancellation_policy), reservation_groups(name), reservation_units(unit_id), quotes(extras)",
+      "id, property_id, opportunity_id, unit_type_id, check_in, check_out, nights, adults, children, children_ages, status, channel, ota_commission_pct, total_cents, paid_cents, balance_cents, currency, external_ref, special_requests, cancel_reason, is_demo, created_at, group_id, guests(id, display_name, phone_e164, email), unit_types(name), rate_plans(name, cancellation_policy), reservation_groups(name), reservation_units(unit_id), quotes(extras)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -234,6 +235,13 @@ export default async function ReservaPage({
               )}
             </dl>
           </section>
+
+          {r.channel.startsWith("direct") && (
+            <ReservationOrigin
+              reservationId={r.id}
+              opportunityId={r.opportunity_id}
+            />
+          )}
 
           {r.reservation_groups && (
             <section

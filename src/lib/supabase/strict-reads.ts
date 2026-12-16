@@ -8,6 +8,9 @@ import type { Database } from "./database.types";
 
 /** Funciones de la base que solo leen. Las demás las revisa quien las llama. */
 export const READ_FUNCTIONS = new Set([
+  "ad_leads",
+  "ad_spend",
+  "audience_guests",
   "availability",
   "can_read",
   "can_view_guest_docs",

@@ -68,7 +68,11 @@ Tarea programada cada minuto `dispatch-outbox`: toma pendientes por lote, llama 
 
 ### 5. Ingesta de pauta
 
-Tarea programada 05:30 (hora de Argentina) `ingest-ads` por cuenta: baja insights del día anterior y re-baja los últimos 7 días (las plataformas ajustan números). Después corre `compute-attribution` y `refresh-kpis`.
+Tarea programada 05:30 (hora de Argentina) `ingest-ads` por cuenta: baja insights del día anterior y re-baja los últimos 7 días (las plataformas ajustan números). Después calcula la atribución (`computeAttribution()`, `src/domain/attribution/`). A las 07:30 reintenta las cuentas que fallaron. El botón **Actualizar ahora** de Pauta hace lo mismo para un alojamiento, sin esperar (`refreshAds()`, `src/integrations/ads-refresh.ts`). La primera bajada trae 180 días, en tramos de 30.
+
+Las cuentas las conecta solo Full House desde Integraciones, porque su acceso ve las de todos los hoteles; una cuenta no puede estar en dos alojamientos. Los alojamientos de demostración nunca salen a internet.
+
+**Públicos de retargeting:** el motor de contacto (día 14) crea un `retargeting_audiences` y suma huéspedes con vencimiento a `retargeting_members`. `sync-custom-audiences` sube a Meta solo a quienes tienen permiso vigente y ninguna baja (lo decide `audience_guests()` en la base). Si no queda nadie, borra el público de Meta.
 
 ### 6. Viaje del huésped
 

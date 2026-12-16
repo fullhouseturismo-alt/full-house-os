@@ -33,6 +33,11 @@ Decisiones:
 Una sola app de Meta de Full House (tipo Business). Pedidos de revisión el día 0 (ver `docs/SETUP-CUENTAS.md`):
 
 - Marketing API: `ads_read`, `ads_management`, `business_management` y la función **Marketing API Access Tier** (desde el 4/5/2026 así se llama la ex "Ads Management Standard Access"; niveles Limited y Full; Full pide 500 llamadas en 15 días con menos de 15% de error). VERIFICADO.
+  - Lectura (`src/integrations/meta/ads.ts`, campos controlados el 16/12/2026 contra el SDK oficial v27.0): `me/adaccounts`, `campaigns`, `adsets`, `ads` e `insights` por día y por período. Las vistas de 3 segundos vienen en `actions` como `video_view`.
+  - Se mira el uso en `x-fb-ads-insights-throttle` y `x-business-use-case-usage`: arriba de 75% se espera entre pedidos. Los errores de límite se reintentan a las 7.30.
+  - **Falta confirmar con la primera cuenta real:** los nombres exactos de las acciones de conversación iniciada (`onsite_conversion.messaging_conversation_started_7d`) y de compra (`omni_purchase`), y que el gasto de ayer coincida con el Administrador de anuncios.
+  - Públicos (`meta/audiences.ts`): se reemplazan enteros con `usersreplace`, hasta 10.000 filas por pedido, con email y teléfono en SHA-256. La cuenta tiene que aceptar una vez los términos de públicos personalizados.
+  - Todo esto sale a internet solo con `META_ADS_MODE=live` y `META_SYSTEM_USER_TOKEN`.
 - WhatsApp: alta como Tech Provider, `whatsapp_business_messaging`, `whatsapp_business_management` y el permiso de eventos para Conversions API de mensajería.
 - Instagram: permiso de mensajes de Instagram (API de Instagram con login de Instagram).
 - Verificación del negocio en el portafolio comercial de Full House. Full House no es una sociedad: se verifica como persona física con CUIT, con el nombre legal de Matías exactamente como figura en su constancia de ARCA. El portfolio puede seguir llamándose "Full House".
@@ -85,7 +90,7 @@ Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto exist
 ## Google
 
 - **Google Ads API.** Desde el 10/9/2026 el developer token dejó de usarse: el nivel de acceso va atado al proyecto de Google Cloud que genera las credenciales OAuth. Explorer se pide desde la página de la Google Ads API en ese proyecto; Basic pide verificación de marca y se revisa en minutos (VERIFICADO). Autenticación OAuth con la cuenta administradora de Full House y encabezado `login-customer-id`. Usar la API REST si la librería pide token.
-  - Lectura: `googleAds:searchStream` con GAQL a nivel campaña y grupo.
+  - Lectura: `googleAds:searchStream` (v26) con GAQL a nivel campaña y grupo (`src/integrations/google-ads/reports.ts`, controlado el 16/12/2026; sin probar con una cuenta real). No informa alcance, así que no hay frecuencia. Sale solo con `GOOGLE_ADS_MODE=live`.
   - Conversiones: **Data Manager API**, `POST https://datamanager.googleapis.com/v1/events:ingest` (verificado el 16/12/2026). Desde el 15/6/2026 las integraciones nuevas no pueden usar `uploadClickConversions`. Lleva `gclid` (o `gbraid`/`wbraid`), email y teléfono cifrados, valor y moneda, y `transactionId` para no duplicar. Hay que habilitarla en el proyecto de Google Cloud junto con la Google Ads API.
   - Conexión: botón "Conectar con Google" en Integraciones (solo Full House), con los permisos `datamanager` y `adwords`. Dirección de vuelta para cargar en Google Cloud: `https://full-house-os.vercel.app/api/integrations/google/callback`. El permiso queda en Vault.
   - En cada cuenta hay que crear dos acciones de conversión de importación por clics, "FH Lead calificado" y "FH Seña pagada", y cargar sus ID en Integraciones.
@@ -94,7 +99,7 @@ Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto exist
 ## TikTok
 
 - **Events API:** `POST https://business-api.tiktok.com/open_api/v1.3/event/track/` con encabezado `Access-Token` (generado en el Administrador de eventos, sin revisión de app), código de pixel, evento, `event_id`, `ttclid` y datos cifrados. El evento de compra es `Purchase` y deduplica por `event` + `event_id` en 48 horas (verificado el 16/12/2026 en el centro de ayuda). **Falta confirmar el formato exacto del cuerpo con la primera cuenta real:** la documentación técnica de TikTok no se pudo leer.
-- **Marketing API (reportes):** requiere app aprobada y autorización de cada cuenta publicitaria. Plan B: Windsor.ai o CSV.
+- **Marketing API (reportes):** requiere app aprobada y autorización de cada cuenta publicitaria. Plan B: Windsor.ai o CSV. **Sin conector todavía:** no hay app aprobada y la documentación técnica de TikTok y de Windsor.ai no se pudo leer el 16/12/2026.
 
 ## Mercado Pago
 
@@ -218,7 +223,7 @@ Marketing API, públicos personalizados por lista de clientes con email y teléf
 
 SDK oficial. Sentry con `@sentry/nextjs` y en las tareas de Trigger.dev.
 
-## Windsor.ai (opcional)
+## Windsor.ai (opcional, sin construir)
 
 Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes de USD 19 a 99 por mes según cantidad de fuentes (PROXY). Adaptador `src/integrations/windsor/` que escribe en `ad_insights_daily` con el mismo formato que los conectores nativos.
 
@@ -227,7 +232,8 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 | Integración                                | Versión usada                                               | Verificada el | Notas                                                                                                                                                                        |
 | ------------------------------------------ | ----------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Meta Graph API                             | v25.0 (`META_GRAPH_VERSION`)                                | 11/12/2026    | WhatsApp Cloud API: mensajes, marca de leído con indicador de escritura, media, plantillas                                                                                   |
-| Google Ads API                             |                                                             |               |                                                                                                                                                                              |
+| Meta Marketing API | la misma `META_GRAPH_VERSION` | 16/12/2026 | Lectura y públicos. Campos controlados contra el SDK v27.0; sin probar con una cuenta real |
+| Google Ads API | v26 (REST, `searchStream`) | 16/12/2026 | Lectura de campañas y grupos. Sin probar con una cuenta real |
 | TikTok Business API                        |                                                             |               |                                                                                                                                                                              |
 | Mercado Pago (API de Orders, Checkout Pro) | REST v1 (`/v1/orders`), sin SDK                             | 12/12/2026    | Webhook tópico Order con `x-signature`; consulta `GET /v1/orders/{id}`; MCP oficial `https://mcp.mercadopago.com/mcp`                                                        |
 | Pxsol API                                  | v2 (solo autenticación confirmada: `Authorization: Bearer`) | 14/12/2026    | Referencia de endpoints no pública sin cuenta: adaptador en modo simulado con interfaz propia                                                                                |

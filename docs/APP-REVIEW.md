@@ -25,6 +25,26 @@ Meta pide un video por cada permiso que se solicita. Se graba cuando exista la a
 2. Mostrar las plantillas del hotel y su estado de aprobación.
 3. Mandar una plantilla aprobada a una conversación con la ventana de 24 horas cerrada.
 
-## Texto para el formulario (en inglés)
+## ads_read (lectura de métricas)
+
+Se graba con una cuenta publicitaria real que tenga gasto en los últimos 7 días: Meta compara lo que se ve en pantalla con la cuenta. No sirve la demo.
+
+1. Mostrar el panel con la URL visible y entrar con el usuario de prueba.
+2. Menú **Integraciones** → tarjeta "Cuentas publicitarias". Elegir la cuenta en "Cuenta de Meta" y tocar **Conectar cuenta de Meta**. Subtítulo: "The agency connects the hotel's ad account. Access is read only".
+3. Menú **Pauta** → **Actualizar ahora**. Esperar a que diga "Números al día".
+4. Mostrar el gasto y las consultas iniciadas en "Lo que dice Meta y lo que registró el sistema". Abrir al lado el Administrador de anuncios con las mismas fechas y mostrar que el gasto coincide.
+5. Entrar a una campaña. Mostrar, en un anuncio, gasto, frecuencia, CPM y costo por resultado. Subtítulo: "Spend, frequency, CPM and cost per result for each ad, compared inside its own ad set".
+6. Cambiar el período a 7 días y mostrar que los números cambian.
+
+## ads_management y business_management
+
+- `business_management`: alcanza con el paso 2 del video anterior, que muestra la lista de cuentas del negocio.
+- `ads_management`: se pide por los públicos personalizados y por la publicación de anuncios del día 18. El video se graba cuando exista esa pantalla; para los públicos hace falta la casilla de permiso de anuncios personalizados, que llega con el día 14.
+
+### Texto para el formulario (en inglés)
+
+> Full House OS is a hotel management system used by a marketing agency and its hotel clients. We read campaigns, ad sets, ads and daily insights from ad accounts the agency manages, and show them next to the bookings each ad generated, so the hotel knows the real cost of a paid booking. Custom audiences include only guests who opted in to personalized ads. Emails and phone numbers are hashed with SHA-256 before being sent, and guests who withdraw consent are removed in the next daily sync.
+
+## Texto para el formulario de WhatsApp (en inglés)
 
 > Full House OS is a hotel management system. Hotels connect their WhatsApp Business number so guests can ask about availability and prices. Replies are drafted by an assistant and approved by hotel staff, or sent by staff directly. Guests can ask for a human at any time. We only message guests who wrote first, inside the 24 hour window, or with approved templates.

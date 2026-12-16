@@ -88,7 +88,7 @@ async function loadProperty(db: Db, propertyId: string) {
   };
 }
 
-async function secret(db: Db, id: string | null | undefined) {
+export async function readSecret(db: Db, id: string | null | undefined) {
   if (!id) return null;
   const { data, error } = await db.rpc("read_secret", { p_id: id });
   if (error) throw new Error("No se pudo leer la clave guardada");
@@ -117,7 +117,7 @@ export async function googleManager(raw: Db) {
 type GoogleAccess = Pick<GoogleConfig, "accessToken" | "managerId">;
 
 /** Permiso de Google para este lote, o el motivo por el que no hay. */
-async function googleAccess(
+export async function googleAccess(
   db: Db,
   doFetch: FetchLike,
 ): Promise<GoogleAccess | string> {
@@ -127,7 +127,7 @@ async function googleAccess(
     return integration.last_error ?? "Hay que volver a conectar Google";
   const refresh =
     integration?.status === "active"
-      ? await secret(db, integration.secret_id)
+      ? await readSecret(db, integration.secret_id)
       : null;
   if (!client || !integration || !refresh || !managerId)
     return "Falta conectar la cuenta de Google Ads de Full House";
@@ -183,7 +183,7 @@ export function conversionPorts(
       const { engine, find } = await property(r.propertyId);
       const i = find("meta_ads");
       const token =
-        (await secret(db, i?.secret_id)) || process.env.META_SYSTEM_USER_TOKEN;
+        (await readSecret(db, i?.secret_id)) || process.env.META_SYSTEM_USER_TOKEN;
       if (!engine.meta_pixel_id || !token)
         return skipped("Falta conectar Meta");
       const ids = MetaIds.parse(i?.external_ids ?? {});
@@ -225,7 +225,7 @@ export function conversionPorts(
       const stop = gate("tiktok", r);
       if (stop) return stop;
       const { engine, find } = await property(r.propertyId);
-      const token = await secret(db, find("tiktok_ads")?.secret_id);
+      const token = await readSecret(db, find("tiktok_ads")?.secret_id);
       if (!engine.tiktok_pixel_code || !token)
         return skipped("Falta conectar TikTok");
       return sendTikTokConversion(
@@ -238,7 +238,7 @@ export function conversionPorts(
       const stop = gate("ga4", r);
       if (stop) return stop;
       const { engine, find } = await property(r.propertyId);
-      const apiSecret = await secret(db, find("ga4")?.secret_id);
+      const apiSecret = await readSecret(db, find("ga4")?.secret_id);
       if (!engine.ga4_measurement_id || !apiSecret)
         return skipped("Falta conectar GA4");
       return sendGa4Conversion(

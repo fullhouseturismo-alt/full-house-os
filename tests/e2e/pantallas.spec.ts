@@ -8,6 +8,7 @@ import {
   loginAs,
   openPage,
   pickProperty,
+  demoCampaign,
 } from "./helpers";
 import {
   createWebHotel,
@@ -49,6 +50,7 @@ test.beforeAll(async () => {
   web = await createWebHotel(admin);
   ids = {
     reservation: r!.id,
+    campaign: await demoCampaign(admin, prop!.id),
     guest: r!.guest_id!,
     token: r!.guest_token!,
     quote: q!.id,

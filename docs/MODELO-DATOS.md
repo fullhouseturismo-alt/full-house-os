@@ -213,6 +213,7 @@ Nombres estándar (no inventar otros sin agregarlos acá):
 attributions  id, org_id, property_id, reservation_id, opportunity_id,
               model (ctwa | last_paid_click | first_touch | self_reported),
               ad_platform, campaign_id, adset_id, ad_id, utm jsonb, confidence, weight numeric default 1
+              una sola por opportunity_id (o por reservation_id si entró sin consulta)
 ```
 
 Orden de prioridad: `ctwa` con ctwa_clid (verified) > clic pago con ID de clic unido por identidad (verified) > UTM sin ID de clic (proxy) > respuesta "¿cómo nos conociste?" (proxy) > sin dato.
@@ -388,7 +389,7 @@ Etapas del viaje: `anuncio`, `primera_respuesta`, `cotizacion`, `pago`, `pre_lle
 ## Pauta
 
 ```
-ad_accounts        id, org_id, property_id, platform, external_id, name, currency, timezone, token_secret_id (Vault), status, connected_at
+ad_accounts        id, org_id, property_id, platform, external_id, name, currency, timezone, token_secret_id (Vault), status, connected_at, last_synced_at, last_error
 ad_campaigns       id, org_id, ad_account_id, platform, external_id, name, objective, status       unique (platform, external_id)
 ad_sets            id, org_id, campaign_id, external_id, name, status, daily_budget_cents
 ads                id, org_id, ad_set_id, external_id, name, status, creative_id, preview_url
@@ -396,6 +397,10 @@ ad_insights_daily  org_id, ad_account_id, platform, level (ad | adset | campaign
                    spend_cents, impressions, reach, frequency, clicks, outbound_clicks, video_3s_views, video_thruplays,
                    conversations_started, platform_conversions, platform_conversion_value_cents, raw jsonb
                    PK (platform, level, external_id, date)
+ad_reach_periods   org_id, ad_account_id, platform, level, external_id, days (7 | 30 | 90), until, impressions, reach
+                   PK (platform, level, external_id, days). Alcance del período entero: no se puede sumar por día
+retargeting_audiences  id, org_id, property_id, name, external_id, fingerprint, size, simulated, last_synced_at, last_error   unique (property_id, name)
+retargeting_members    audience_id, guest_id, org_id, until   PK (audience_id, guest_id). Sin emails ni teléfonos
 creatives          id, org_id, property_id, name, kind (video | image | carousel), asset_paths text[], hook, angle, persona_id,
                    copy_variants jsonb, brief jsonb, status (idea | approved | published | archived), meta_creative_id, performance jsonb
 automation_rules   id, org_id, property_id, name, scope jsonb, condition jsonb, action (pause | scale_budget | alert), action_params jsonb,

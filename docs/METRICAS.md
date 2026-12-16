@@ -66,21 +66,44 @@ Regla de combinación: una métrica calculada con varias entradas toma la etique
 
 ## Pauta
 
+**Con qué se decide (Matías, 16/12/2026):**
+
+1. **Principal: costo por seña pagada y ROAS real.** Definen si la campaña sirve. El ROAS usa el valor total de la reserva, no la seña.
+2. **Indicador temprano: costo por consulta calificada (CPQL).** Para decidir creativos y conjuntos cuando todavía hay pocas señas. En la pantalla, "pocas" es menos de 5 en el período (en la lectura de 4 partes, menos de 5 por anuncio en promedio).
+3. **Control de calidad: tasa de consulta calificada a seña.** Si el CPQL baja y esta tasa cae, la pauta está trayendo consultas peores y la pantalla avisa.
+
 | Métrica | Fórmula | Notas |
 | --- | --- | --- |
 | CPM | gasto / impresiones × 1.000 | |
-| Frecuencia | impresiones / alcance | |
+| Frecuencia | impresiones / alcance | VERIFICADO con el alcance del período entero que informa la plataforma. Si falta, se muestra el promedio por día, PROXY: da más bajo, porque la misma persona cuenta una vez por día |
 | CTR saliente | clics salientes / impresiones | |
 | Hook rate | reproducciones de 3 segundos / impresiones | Solo video |
 | Hold rate | ThruPlays / reproducciones de 3 segundos | Solo video |
 | CPL | gasto / conversaciones o leads iniciados | Lo que informa la plataforma |
-| CPQL | gasto / leads calificados atribuidos | La métrica que usa Full House para decidir |
-| Costo por seña | gasto / señas atribuidas | |
-| ROAS real | facturación de reservas atribuidas / gasto | Se muestra total y solo VERIFICADO |
+| Costo por seña pagada | gasto / señas atribuidas | Principal. Seña: pago acreditado de una reserva directa confirmada, alojada o terminada. Las canceladas y los no-show no cuentan |
+| ROAS real | valor total de las reservas atribuidas con seña / gasto | Principal. Se muestra total y solo VERIFICADO. Solo reservas en la moneda de la cuenta |
+| CPQL | gasto / consultas calificadas atribuidas | Indicador temprano. Una consulta que señó cuenta como calificada |
+| De calificada a seña | señas atribuidas / consultas calificadas atribuidas | La etiqueta es la más baja de las dos |
 
-**Lectura de 4 partes (Caro Dubi):** dentro de cada conjunto de anuncios, para cada anuncio: porcentaje del gasto del conjunto, frecuencia, CPM y CPA, y su posición frente a los otros anuncios del mismo conjunto. Nunca se suman conjuntos ni se comparan anuncios de conjuntos distintos.
+**Período:** hasta ayer, en la hora de la cuenta publicitaria. La consulta cuenta el día en que llegó, aunque la seña se pague después: así el gasto y lo que trajo son de los mismos días. Por eso los últimos días siempre pueden mejorar.
 
-**Fatiga creativa:** frecuencia subiendo 3 días seguidos con CTR saliente y hook rate bajando en el mismo período.
+**Aviso de consultas peores:** compara con el período anterior solo las consultas que ya tuvieron 7 días para señar, y solo las señas de esos 7 días. Necesita al menos 10 consultas calificadas en cada período.
+
+**Atribución.** Una sola por consulta, con esta prioridad:
+
+| Prueba | Etiqueta |
+| --- | --- |
+| Clic a WhatsApp desde el anuncio (`ctwa_clid`) | VERIFICADO |
+| Último clic pago en la web de los 90 días anteriores: `gclid`, `gbraid`, `wbraid` o `ttclid` | VERIFICADO |
+| `fbclid` junto con un UTM que nombra el anuncio. Solo no alcanza: Meta lo agrega a cualquier link, también sin pauta | VERIFICADO |
+| UTM de pauta sin ID de clic, o mensaje desde un anuncio sin su marca de clic | PROXY |
+| Lo que contó el huésped | PROXY, y no se asigna a ninguna campaña |
+
+Un pago simulado baja la seña y el ROAS a HIPÓTESIS.
+
+**Lectura de 4 partes (Caro Dubi):** dentro de cada conjunto de anuncios, para cada anuncio: porcentaje del gasto del conjunto, frecuencia, CPM y CPA (costo por seña o, con pocas señas, CPQL), y su posición frente a los otros anuncios del mismo conjunto. Nunca se suman conjuntos ni se comparan anuncios de conjuntos distintos.
+
+**Fatiga creativa:** frecuencia subiendo 3 días seguidos y, en los últimos 7 días, CTR saliente y hook rate al menos 5% por debajo de los 7 anteriores. En una foto o un carrusel alcanza con el CTR. Se comparan semanas porque un día suelto tiene pocos clics: mirando día contra día, en la demo marcaba 4 anuncios de 8 cuando el cansado es uno.
 
 ## Experiencia
 

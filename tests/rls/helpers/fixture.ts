@@ -70,6 +70,9 @@ export const ORG_TABLES = [
   "creatives",
   "ads",
   "ad_insights_daily",
+  "ad_reach_periods",
+  "retargeting_audiences",
+  "retargeting_members",
   "automation_rules",
   "rule_runs",
   "integrations",
@@ -471,6 +474,31 @@ export async function buildFixture(
       external_id: `a-${tag}`,
       date: today,
       spend_cents: 100_00,
+    },
+    "org_id",
+  );
+  await add(
+    "ad_reach_periods",
+    {
+      ad_account_id: account,
+      platform: "meta",
+      level: "ad",
+      external_id: `a-${tag}`,
+      days: 30,
+      until: today,
+    },
+    "org_id",
+  );
+  const audience = await add("retargeting_audiences", {
+    ...P,
+    name: "Público",
+  });
+  await add(
+    "retargeting_members",
+    {
+      audience_id: audience,
+      guest_id: guest,
+      until: new Date(Date.now() + 86_400_000).toISOString(),
     },
     "org_id",
   );
