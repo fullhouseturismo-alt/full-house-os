@@ -186,3 +186,30 @@ test("si falla una lectura al guardar, el formulario avisa y conserva el texto",
     .single();
   expect(data!.status).toBe("confirmed");
 });
+
+// El paso que hace Matías en la app publicada: sin internet, el buscador avisa; al volver, reintenta.
+async function menu(page: Page, name: string) {
+  const open = page.getByRole("button", { name: "Abrir menú" });
+  if (await open.isVisible()) await open.click();
+  await page.getByRole("link", { name, exact: true }).click();
+}
+
+test("sin internet, el buscador de huéspedes avisa y Reintentar lo trae", async ({
+  page,
+  context,
+}) => {
+  await loginAs(page, user);
+  await pickProperty(page, "Complejo Sierras Demo");
+  await menu(page, "Reservas");
+  await page.getByRole("link", { name: "Nueva reserva" }).click();
+  const picker = page.getByTestId("guest-picker");
+  await expect(picker).toBeVisible();
+  await context.setOffline(true);
+  await picker.getByTestId("guest-search").fill("González");
+  await expect(picker.getByRole("alert")).toContainText(NOTICE);
+  await context.setOffline(false);
+  await picker.getByRole("button", { name: "Reintentar" }).click();
+  await expect(
+    picker.getByRole("button", { name: /González/ }).first(),
+  ).toBeVisible();
+});

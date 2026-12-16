@@ -99,6 +99,17 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Aviso cuando no cargan los datos (15/12)
+
+Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/lecturas.spec.ts`). En el celular, el menú se abre con ☰. Arriba tiene que estar elegido **Complejo Sierras Demo**.
+
+1. Menú **Reservas** → **Nueva reserva**. Esperá a que cargue.
+2. Cortá internet (apagá el wifi; en el celular, también los datos).
+3. En el buscador de "Huésped" escribí González. Dice "No se pudieron cargar los datos, reintentá".
+4. Volvé a conectar y tocá **Reintentar**. Aparecen los huéspedes.
+
+El aviso de pantalla completa no se puede provocar en la app publicada (tendría que fallar la base): se probó provocando la falla en desarrollo, pantalla por pantalla.
+
 ### Día 10
 
 Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-10.spec.ts`). En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
