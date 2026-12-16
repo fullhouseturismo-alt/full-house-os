@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 10 terminado. La web de reservas anda en la demo, en tres idiomas, con seña, extras, la fecha guardada 15 minutos mientras se paga y un solo recordatorio si no se termina. El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 11 terminado, con las plataformas **simuladas**. Cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 11: circuito cerrado de conversiones)
+- **Próximo comando:** `/siguiente` (día 12: centro de pauta)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 16/12/2026
@@ -22,7 +22,7 @@
 - [x] Día 8: PMS 2 (channel manager con Channex, iCal y Pxsol de respaldo, certificación)
 - [x] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
 - [x] Día 10: motor de reservas web
-- [ ] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4)
+- [x] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4), simulado hasta tener las cuentas
 - [ ] Día 12: centro de pauta (ingesta, atribución, CPQL, ROAS real, lectura de 4 partes, públicos de retargeting)
 - [ ] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic)
 - [ ] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas)
@@ -56,7 +56,7 @@ Reglas: cada frente trae `main` al empezar y pasa su trabajo a `main` al termina
 | App de Meta: Marketing API (ads_read, ads_management) | Sin pedir (la app no está creada) | Pendiente | Windsor.ai o cuentas propias |
 | Meta Tech Provider + permisos de WhatsApp | Sin pedir (la app no está creada) | Pendiente | Número de prueba de Meta (cuando exista la app) |
 | Permiso de mensajes de Instagram | Sin pedir (la app no está creada) | Pendiente | Responder desde la app |
-| Google Ads API (Explorer o Basic) | Sin pedir | Pendiente | Modo simulado |
+| Google Ads API (Explorer o Basic) y Data Manager API | Sin pedir | Pendiente | Modo simulado |
 | TikTok Marketing API | Sin pedir | Pendiente | Windsor.ai o CSV |
 | Mercado Pago credenciales de producción | Sin pedir | Pendiente | Credenciales de prueba (cargadas el 7/12/2026) |
 | Channex: cuenta de staging | Antes del 7/12/2026 | Lista (API key cargada) | |
@@ -90,7 +90,7 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 - **Para el día 1:** `AGENCY_ADMIN_EMAILS`.
 - **Meta (antes del día 4 y 5):** `META_APP_ID`, `META_APP_SECRET`, `META_SYSTEM_USER_TOKEN`, `META_BUSINESS_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_TEST_PHONE_NUMBER_ID`, `WHATSAPP_TEST_WABA_ID`, `WHATSAPP_TEST_ACCESS_TOKEN`, `META_PIXEL_ID`, `META_CAPI_TOKEN`, `META_CAPI_TEST_EVENT_CODE`. `META_WA_CONFIG_ID` recién cuando salga Tech Provider.
-- **Google (antes del día 11):** `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` (se genera el día 11), `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET`.
+- **Google (antes del día 11):** `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET`.
 - **TikTok (antes del día 11):** `TIKTOK_PIXEL_CODE`, `TIKTOK_EVENTS_ACCESS_TOKEN`, `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET`.
 - **Webhooks (se generan en su día):** `MP_WEBHOOK_SECRET` (día 7), `CHANNEX_WEBHOOK_SECRET` (día 8), `RESEND_WEBHOOK_SECRET` (día 13).
 - **Opcionales o más adelante:** `AFIPSDK_ACCESS_TOKEN` (antes del día 9, opcional), `COPILOT_DB_URL` (día 17), `SUPABASE_PROD_DB_URL` (día 19), `WINDSOR_API_KEY`.
@@ -98,6 +98,18 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 11
+
+Recorrido el 16/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-11.spec.ts`), en un alojamiento de prueba igual a la demo. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
+
+1. **Ver las cuentas:** menú **Integraciones**. Meta, Google Ads, TikTok y Google Analytics dicen "Simulada".
+2. **Hacer una reserva:** menú **Reservas web** → **Abrir mi web de reservas** (se abre en otra pestaña) → "Llegada" 15/3/2027, "Salida" 18/3/2027 → **Ver disponibilidad** → en Cabaña Arroyo, **Elegir** → completá "Nombre", "Apellido", "Email" y "Teléfono" → **Continuar al pago de la seña** → **Simular el pago de $ ...**. No se cobra nada.
+3. **Ver las conversiones:** volvé a la pestaña del panel → menú **Conversiones** → **Enviar ahora**. Abajo, en "Últimas conversiones", aparece "Seña pagada" hacia las cuatro plataformas con el **total** de la reserva (no la seña), y "Reserva empezada" hacia Meta, TikTok y Google Analytics. Todas dicen "Simulada". Si tenés abierto `npm run trigger:dev`, pueden haber salido solas antes: el botón dice "No había nada para enviar" y en la lista están igual.
+
+En la demo no vas a ver una rechazada, porque nada falla. El aviso en Inicio y el botón **Reenviar** se probaron en el alojamiento de prueba.
+
+No se pudo probar: la llegada a las plataformas reales, porque faltan las cuentas. El botón "Conectar con Google" aparece recién con las credenciales de Google Cloud.
 
 ### Aviso cuando no se puede calcular el precio (16/12)
 
@@ -297,6 +309,11 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Día 11, probar con Meta de verdad:** hace falta un píxel de prueba de Full House (no el de un hotel: las pruebas también entran a sus números). En el Administrador de eventos de Meta se crea el conjunto de datos, se genera el token de la API de conversiones y se copia el código de "Probar eventos". Van en `.env.local` y en Vercel como `META_PIXEL_ID`, `META_CAPI_TOKEN` y `META_CAPI_TEST_EVENT_CODE`. No necesita la app de Meta.
+- **Día 11, Google Ads:** Google cambió la forma de recibir conversiones y ahora pide habilitar también la "Data Manager API". Hacen falta el proyecto de Google Cloud, las credenciales (`GOOGLE_ADS_CLIENT_ID` y `GOOGLE_ADS_CLIENT_SECRET`) y el número de la cuenta administradora. Pasos en `docs/SETUP-CUENTAS.md` y `docs/INTEGRACIONES.md`.
+- **Día 11, TikTok:** su documentación técnica no se pudo leer. El formato hay que confirmarlo con la primera cuenta real antes de prenderlo.
+- **Envío automático:** sale cada minuto solo con `npm run trigger:dev` abierto, igual que las demás tareas. Mientras tanto está el botón **Enviar ahora**.
+
 - **Resuelta: fecha mientras se paga.** Matías eligió el 15/12 guardarla 15 minutos, cerrarla en Channex mientras dura, que se libere sola y que el link de Mercado Pago venza a la misma hora. Ya está hecho.
 - **Resuelta: extras en la seña.** Matías eligió el 15/12 que entren al total y que los que van con la seña se cobren al 100% por adelantado, además del porcentaje del alojamiento. Cada extra se puede pasar a "Se paga en el hotel". Ya está hecho. Si el huésped cancela, siguen la misma política que la seña. Para confirmar: comida incluye desayuno y kit de asado, que por defecto van con la seña.
 - **Fotos y beneficio reales:** la demo usa ilustraciones hechas por nosotros, no fotos, y "salida tardía" como ejemplo. Para el piloto hacen falta sus fotos y que elija su regalo por reservar directo.
@@ -360,6 +377,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 16/12/2026: día 11 cerrado con las plataformas simuladas. Conversiones hacia Meta (web, WhatsApp y charla), Google Ads (Data Manager API), TikTok y GA4: una sola vez cada una, email y teléfono cifrados, 8 reintentos con aviso. Píxeles de Meta y TikTok con el mismo id que el servidor (antes la web mandaba a Meta la seña en vez del total: corregido). Pantallas Conversiones e Integraciones, claves en Vault y conexión con Google lista. 959 tests, 6 de concurrencia, punta a punta en celular y compu (las 5 fallas de la primera tanda se corrigieron o eran cruces entre corridas, y se repitieron en verde) y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron las instrucciones ni las respuestas del vendedor. Commit `24a819c`.
 - 16/12/2026: si falla la lectura de un precio, un ajuste o la disponibilidad, no se cotiza: el panel y la web avisan con Reintentar, el vendedor dice que confirma el precio en unos minutos y pasa a una persona, y a los canales no se les manda nada hasta poder leer bien. Sentry encendido en las tareas en segundo plano (antes esas fallas no llegaban). 928 tests, 6 de concurrencia, 128 de 128 punta a punta en celular y compu, y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron sus instrucciones. Commit `f848b65`.
 - 15/12/2026: si falla una lectura del panel, la pantalla avisa "No se pudieron cargar los datos, reintentá" con el botón Reintentar, nunca una lista vacía, y la falla queda en Sentry. Los formularios avisan ahí mismo sin perder lo cargado. 895 tests y 118 de 118 punta a punta en celular y compu. Commit `772ade5`.
 - 15/12/2026: los extras que van con la seña se cobran al 100% por adelantado y, si se cancela, siguen la misma política que la seña (decisión de Matías). 886 tests, 6 de concurrencia y 24 recorridos contra la app publicada. Punta a punta completo en celular y compu: 106 de 108 en la corrida final; las otras 2 (Bandeja y foto de Reservas web, en compu) pasaron 5 de 5 al repetirlas. Commit `b7c8581`.
