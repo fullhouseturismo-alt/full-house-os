@@ -87,7 +87,7 @@ Regla de combinación: una métrica calculada con varias entradas toma la etique
 
 **Período:** hasta ayer, en la hora de la cuenta publicitaria. La consulta cuenta el día en que llegó, aunque la seña se pague después: así el gasto y lo que trajo son de los mismos días. Por eso los últimos días siempre pueden mejorar.
 
-**Aviso de consultas peores:** compara con el período anterior solo las consultas que ya tuvieron 7 días para señar, y solo las señas de esos 7 días. Necesita al menos 10 consultas calificadas en cada período.
+**Aviso de consultas peores:** compara con el período anterior solo las consultas que ya tuvieron 7 días para señar, y solo las señas de esos 7 días. Necesita al menos 10 consultas calificadas en cada período y que la tasa caiga 15% o más (de 35 a 33 de cada 100 es azar).
 
 **Atribución.** Una sola por consulta, con esta prioridad:
 

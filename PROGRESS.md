@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 11 terminado, con las plataformas **simuladas**. Cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 12 terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 12: centro de pauta)
+- **Próximo comando:** `/siguiente` (día 13: email marketing)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 16/12/2026
@@ -23,7 +23,7 @@
 - [x] Día 9: PMS 3 (recepción, check-in online, ficha de pasajeros, cuenta, caja, cierre diario, ARCA, limpieza, mantenimiento)
 - [x] Día 10: motor de reservas web
 - [x] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4), simulado hasta tener las cuentas
-- [ ] Día 12: centro de pauta (ingesta, atribución, CPQL, ROAS real, lectura de 4 partes, públicos de retargeting)
+- [x] Día 12: centro de pauta (ingesta, atribución, costo por seña, ROAS real, CPQL, lectura de 4 partes, públicos de retargeting), simulado hasta tener las cuentas
 - [ ] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic)
 - [ ] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas)
 - [ ] Día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas
@@ -98,6 +98,21 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 12
+
+Recorrido el 16/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-12.spec.ts`). En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
+
+1. **El resumen:** menú **Pauta**. A 30 días: "Costo por seña pagada" $ 23.918 y "ROAS real" 24,7x. Abajo, en "Indicador temprano", "Costo por consulta calificada" $ 10.524 y "De calificada a seña" 44%. Cada número lleva su etiqueta y dice cuánto daba antes.
+2. **Cambiar el período:** arriba, **7 días** y **90 días**. A 90 avisa que al período anterior le faltan datos. Volvé a **30 días**.
+3. **Meta contra el sistema:** en "Lo que dice Meta y lo que registró el sistema", Meta cuenta 139 consultas y el sistema 50 calificadas.
+4. **El anuncio cansado:** en el aviso amarillo tocá **Carrusel: pileta y parrilla**. Se abre su campaña, con los anuncios separados por conjunto y "Las 4 partes" de cada uno. El carrusel dice "Cansado": frecuencia 4,06 contra 1,96 del otro anuncio de su conjunto.
+5. **Entrar como si vinieras de ese anuncio:** abrí https://full-house-os.vercel.app/r/complejo-sierras-demo?utm_source=facebook&utm_medium=paid&utm_content=23850000000002&fbclid=prueba → "Llegada" 8/3/2027, "Salida" 11/3/2027 → **Ver disponibilidad** → en Cabaña Arroyo, **Elegir** → completá tus datos → **Continuar al pago de la seña** → **Simular el pago de $ ...**. No se cobra nada.
+6. **Ver de dónde vino:** en el panel, menú **Pauta** → abajo de todo, **Actualizar ahora** → menú **Reservas** → tocá tu nombre. La tarjeta "Cómo nos conoció" dice "Vino de la pauta de Meta" y el nombre del anuncio.
+
+En la demo, esa reserva no cambia los números de Pauta: sus gastos llegan hasta el 10/12 y tu consulta es de hoy. En el alojamiento de prueba sí se vio sumar, con etiqueta HIPÓTESIS porque el pago es simulado. El aviso de "consultas peores" tampoco aparece, porque en la demo no pasa: se probó con números armados.
+
+No se pudo probar: la bajada contra cuentas reales de Meta y Google.
 
 ### Día 11
 
@@ -309,6 +324,10 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Día 12, ver pauta real:** hace falta la app de Meta (sección C de `docs/SETUP-CUENTAS.md`) y el token del usuario del sistema en `META_SYSTEM_USER_TOKEN`, con `META_ADS_MODE=live`. Con eso se elige la cuenta desde Integraciones y se compara el gasto de ayer con el Administrador de anuncios. También destraba el video para la revisión: el guion está en `docs/APP-REVIEW.md`.
+- **Día 12, regla del anuncio cansado:** mirando día contra día marcaba 4 de los 8 anuncios de la demo. Ahora pide frecuencia subiendo 3 días seguidos y, en la última semana, al menos 5% menos de clics salientes (y de hook rate en video) que en la anterior. El 5% es una hipótesis: se ajusta con cuentas reales.
+- **Día 12, TikTok:** sin conector hasta tener la app aprobada o contratar Windsor.ai (USD 19 a 99 por mes).
+
 - **Día 11, probar con Meta de verdad:** hace falta un píxel de prueba de Full House (no el de un hotel: las pruebas también entran a sus números). En el Administrador de eventos de Meta se crea el conjunto de datos, se genera el token de la API de conversiones y se copia el código de "Probar eventos". Van en `.env.local` y en Vercel como `META_PIXEL_ID`, `META_CAPI_TOKEN` y `META_CAPI_TEST_EVENT_CODE`. No necesita la app de Meta.
 - **Día 11, Google Ads:** Google cambió la forma de recibir conversiones y ahora pide habilitar también la "Data Manager API". Hacen falta el proyecto de Google Cloud, las credenciales (`GOOGLE_ADS_CLIENT_ID` y `GOOGLE_ADS_CLIENT_SECRET`) y el número de la cuenta administradora. Pasos en `docs/SETUP-CUENTAS.md` y `docs/INTEGRACIONES.md`.
 - **Día 11, TikTok:** su documentación técnica no se pudo leer. El formato hay que confirmarlo con la primera cuenta real antes de prenderlo.
@@ -377,6 +396,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 16/12/2026: día 12 cerrado con las plataformas simuladas. Pauta con costo por seña, ROAS real, costo por consulta calificada y tasa de calificada a seña; lectura de 4 partes por conjunto, aviso de anuncio cansado y de consultas peores; origen de cada reserva; bajada diaria de Meta y Google (sin probar con cuentas reales); públicos de retargeting por dentro. En la batería completa de compu fallaron una vez dos pruebas ajenas a la pauta (borrador del vendedor y pago de la seña); repetidas 3 veces pasaron todas, y también en la app publicada. La causa no se confirmó. Commit `d749926` y el siguiente.
 - 16/12/2026: día 11 cerrado con las plataformas simuladas. Conversiones hacia Meta (web, WhatsApp y charla), Google Ads (Data Manager API), TikTok y GA4: una sola vez cada una, email y teléfono cifrados, 8 reintentos con aviso. Píxeles de Meta y TikTok con el mismo id que el servidor (antes la web mandaba a Meta la seña en vez del total: corregido). Pantallas Conversiones e Integraciones, claves en Vault y conexión con Google lista. 959 tests, 6 de concurrencia, punta a punta en celular y compu (las 5 fallas de la primera tanda se corrigieron o eran cruces entre corridas, y se repitieron en verde) y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron las instrucciones ni las respuestas del vendedor. Commit `24a819c`.
 - 16/12/2026: si falla la lectura de un precio, un ajuste o la disponibilidad, no se cotiza: el panel y la web avisan con Reintentar, el vendedor dice que confirma el precio en unos minutos y pasa a una persona, y a los canales no se les manda nada hasta poder leer bien. Sentry encendido en las tareas en segundo plano (antes esas fallas no llegaban). 928 tests, 6 de concurrencia, 128 de 128 punta a punta en celular y compu, y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron sus instrucciones. Commit `f848b65`.
 - 15/12/2026: si falla una lectura del panel, la pantalla avisa "No se pudieron cargar los datos, reintentá" con el botón Reintentar, nunca una lista vacía, y la falla queda en Sentry. Los formularios avisan ahí mismo sin perder lo cargado. 895 tests y 118 de 118 punta a punta en celular y compu. Commit `772ade5`.

@@ -163,6 +163,11 @@ describe("calidad de las consultas", () => {
       worseLeads(side(10_000_00, group(20, 4, "2026-12-10")), before, today),
     ).toEqual({ from: 0.5, to: 0.2 });
   });
+  it("una caída chica de la tasa no avisa", () => {
+    expect(
+      worseLeads(side(10_000_00, group(20, 9, "2026-12-10")), before, today),
+    ).toBeNull();
+  });
   it("no avisa si la tasa se mantiene, ni con pocas consultas", () => {
     expect(
       worseLeads(side(10_000_00, group(20, 10, "2026-12-10")), before, today),

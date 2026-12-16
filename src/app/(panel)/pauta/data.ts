@@ -66,20 +66,29 @@ export async function loadRanges(
   account: Account,
   days: number,
   isDemo: boolean,
-): Promise<{ current: Range; previous: Range; last: string | null }> {
-  const { data } = await db
-    .from("ad_insights_daily")
-    .select("date")
-    .eq("ad_account_id", account.id)
-    .order("date", { ascending: false })
-    .limit(1);
-  const last = data?.[0]?.date ?? null;
+): Promise<{
+  current: Range;
+  previous: Range;
+  first: string | null;
+  last: string | null;
+}> {
+  const edge = async (ascending: boolean) => {
+    const { data } = await db
+      .from("ad_insights_daily")
+      .select("date")
+      .eq("ad_account_id", account.id)
+      .order("date", { ascending })
+      .limit(1);
+    return data?.[0]?.date ?? null;
+  };
+  const [first, last] = await Promise.all([edge(true), edge(false)]);
   const yesterday = addDays(
     toLocalDateString(new Date(), account.timezone),
     -1,
   );
   const to = isDemo && last && last < yesterday ? last : yesterday;
   return {
+    first,
     last,
     current: { from: addDays(to, 1 - days), to },
     previous: { from: addDays(to, 1 - 2 * days), to: addDays(to, -days) },

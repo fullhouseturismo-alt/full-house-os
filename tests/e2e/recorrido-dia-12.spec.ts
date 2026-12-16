@@ -206,6 +206,13 @@ test("la demo muestra el anuncio cansado y entra por el menú", async ({
   await pickProperty(page, "Complejo Sierras Demo");
   await menu(page, "Pauta");
   await expect(page.getByTestId("costo-por-sena")).toContainText("VERIFICADO");
+  await expect(page.getByTestId("sin-historia")).toHaveCount(0);
+  // A 90 días la demo tiene solo un mes del período anterior: lo dice, y una caída chica no alarma.
+  await page.getByRole("link", { name: "90 días", exact: true }).click();
+  await expect(page.getByTestId("sin-historia")).toBeVisible();
+  await expect(page.getByTestId("aviso-calidad")).toHaveCount(0);
+  await page.getByRole("link", { name: "30 días", exact: true }).click();
+  await expect(page.getByTestId("sin-historia")).toHaveCount(0);
   const tired = page.getByTestId("aviso-fatiga");
   await expect(tired.getByRole("link")).toHaveCount(1);
   await page.screenshot({

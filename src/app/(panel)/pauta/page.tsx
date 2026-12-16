@@ -196,6 +196,12 @@ async function AccountReport({
             ` · números del ${formatDateTime(account.last_synced_at)}`}
         </p>
       </div>
+      {ranges.first && ranges.first > ranges.previous.from && (
+        <p className="text-xs text-muted-foreground" data-testid="sin-historia">
+          Los números de esta cuenta empiezan el {day(ranges.first)}: el período
+          anterior está incompleto y la comparación es orientativa.
+        </p>
+      )}
       {account.status === "error" && (
         <Notice>
           No se pudieron bajar los números nuevos: {account.last_error}. Lo que

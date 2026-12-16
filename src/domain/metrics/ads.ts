@@ -198,6 +198,8 @@ const dayNumber = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
 /** Días que se le dan a cada consulta para señar cuando se comparan dos períodos. */
 export const MATURE_DAYS = 7;
 const MIN_QUALIFIED = 10;
+/** Caída mínima de la tasa para avisar: de 35 a 33 de cada 100 es azar. */
+const MIN_RATE_DROP = 0.15;
 
 /**
  * Tasa de calificada a seña comparable: solo consultas que ya tuvieron 7 días para señar, y solo las
@@ -238,7 +240,7 @@ export function worseLeads(
     before.qualified < MIN_QUALIFIED
   )
     return null;
-  return a < b && now.rate < before.rate
+  return a < b && now.rate <= before.rate * (1 - MIN_RATE_DROP)
     ? { from: before.rate, to: now.rate }
     : null;
 }
