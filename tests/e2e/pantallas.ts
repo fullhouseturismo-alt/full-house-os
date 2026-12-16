@@ -6,6 +6,10 @@ export type Ids = {
   reservation: string;
   /** Campaña de pauta de la demo. */
   campaign: string;
+  /** Campaña de email y un envío del hotel de prueba, y un alta sin confirmar. */
+  emailCampaign: string;
+  emailSend: string;
+  signup: string;
   guest: string;
   token: string;
   quote: string;
@@ -40,6 +44,11 @@ export const SCREENS: Record<string, Screen> = {
   "/canales/migracion": panel("/canales/migracion"),
   "/consola": panel("/consola"),
   "/conversiones": panel("/conversiones"),
+  "/email": panel("/email"),
+  "/email/[id]": panel((i) => `/email/${i.emailCampaign}`),
+  "/email/ajustes": panel("/email/ajustes"),
+  "/email/plantillas": panel("/email/plantillas"),
+  "/email/segmentos": panel("/email/segmentos"),
   "/huespedes": panel("/huespedes"),
   "/huespedes/[id]": panel((i) => `/huespedes/${i.guest}`),
   "/integraciones": panel("/integraciones"),
@@ -62,10 +71,13 @@ export const SCREENS: Record<string, Screen> = {
   "/auth/callback": open("/auth/callback"),
   "/demo-web": open("/demo-web"),
   "/login": open("/login"),
+  "/e/[sendId]": open((i) => `/e/${i.emailSend}`),
   "/g/[token]": open((i) => `/g/${i.token}`),
   "/g/[token]/checkin": open((i) => `/g/${i.token}/checkin`),
   "/r/[slug]": open((i) => `/r/${i.slug}`),
   "/r/[slug]/datos": open((i) => `/r/${i.slug}/datos?${i.webSearch}`),
+  "/r/[slug]/novedades": open((i) => `/r/${i.slug}/novedades`),
+  "/r/[slug]/novedades/[id]": open((i) => `/r/${i.slug}/novedades/${i.signup}`),
   "/r/[slug]/reserva/[quoteId]": open(
     (i) => `/r/${i.slug}/reserva/${i.webQuote}`,
   ),

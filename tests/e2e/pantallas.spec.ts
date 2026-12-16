@@ -16,6 +16,7 @@ import {
   deleteWebHotel,
   type WebHotel,
 } from "../helpers/web-hotel";
+import { seedCampaign, seedStay } from "../helpers/email";
 import { SCREENS, type Ids } from "./pantallas";
 
 const admin = adminClient();
@@ -48,9 +49,34 @@ test.beforeAll(async () => {
     .limit(1)
     .single();
   web = await createWebHotel(admin);
+  const { sendId } = await seedCampaign(
+    admin,
+    web,
+    await seedStay(admin, web, { n: 1 }),
+  );
+  const { data: signup } = await admin
+    .from("email_signups")
+    .insert({
+      org_id: web.orgId,
+      property_id: web.propertyId,
+      email: `alta-${web.run}@example.com`,
+      text_shown: "Quiero recibir novedades",
+    })
+    .select("id")
+    .single();
+  const { data: emailCampaign } = await admin
+    .from("email_campaigns")
+    .select("id")
+    .eq("property_id", prop!.id)
+    .eq("status", "sent")
+    .limit(1)
+    .single();
   ids = {
     reservation: r!.id,
     campaign: await demoCampaign(admin, prop!.id),
+    emailCampaign: emailCampaign!.id,
+    emailSend: sendId,
+    signup: signup!.id,
     guest: r!.guest_id!,
     token: r!.guest_token!,
     quote: q!.id,

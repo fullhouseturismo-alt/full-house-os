@@ -54,7 +54,10 @@ export const ORG_TABLES = [
   "email_templates",
   "segments",
   "email_campaigns",
+  "email_sends",
   "email_events",
+  "email_preferences",
+  "email_signups",
   "contact_policies",
   "contact_log",
   "consents",
@@ -384,6 +387,18 @@ export async function buildFixture(
     segment_id: segment,
     template_id: template,
   });
+  await add("email_sends", {
+    ...P,
+    campaign_id: campaign,
+    guest_id: guest,
+    recipient_key: guest,
+  });
+  await add("email_signups", {
+    ...P,
+    email: `${tag}@example.test`,
+    text_shown: "Quiero recibir novedades",
+  });
+  await add("email_preferences", { guest_id: guest }, "guest_id");
   await add("email_events", {
     campaign_id: campaign,
     guest_id: guest,

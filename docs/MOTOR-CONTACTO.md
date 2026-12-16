@@ -10,7 +10,7 @@ Los precios viven en `src/integrations/whatsapp/pricing.ts` y en la tabla de ema
 
 | Canal | Costo | Etiqueta |
 | --- | --- | --- |
-| Email de marketing (Resend) | Gratis hasta 1.000 contactos; USD 40 por mes hasta 5.000; envíos ilimitados | VERIFICADO (precio de lista) |
+| Email de marketing (Resend, API de envío) | Gratis 3.000 por mes (100 por día); USD 20 por mes 50.000 | VERIFICADO el 16/12/2026 (precio de lista) |
 | WhatsApp de servicio (el huésped escribió primero, ventana de 24 h) | 1.000 respuestas gratis por número por mes; después USD 0,026 cada una | PROXY |
 | WhatsApp desde anuncio de clic a WhatsApp | Todos los mensajes gratis durante 7 días si se responde dentro de las 24 h | VERIFICADO |
 | Plantilla utility (confirmaciones, recordatorios) | Se cobra siempre, también dentro de la ventana; USD 0,0299 | VERIFICADO (regla) / PROXY (precio) |
@@ -94,6 +94,8 @@ requestContact({
 Cada llamada queda en `contact_log` con decisión, canal, costo estimado, valor esperado, motivo y resultado posterior (entregado, abierto, respondido, reserva).
 
 **Versión provisoria (día 6, `src/domain/contact/`):** misma firma, más `propertyId` y `conversationId` opcional. Ya cumple bajas, consentimiento por canal, horario (reprograma), topes de 1 por semana, 3 por mes y 1 WhatsApp de marketing por mes contados en `contact_log`, silencio de alojado y la escalera conversación abierta, email, plantilla de marketing. Todavía no calcula valor esperado (`expectedValue` va en null), ni presión de contacto, invitación a escribir o retargeting: eso llega el día 14. Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es una respuesta en esa conversación (escalón 1): no cuesta plantilla y no suma a los topes de marketing, pero respeta bajas, horario y silencios.
+
+**Preferencias del huésped (día 13):** desde el pie de cada email la persona elige temas y "como mucho uno por mes" (`email_preferences`). El motor rechaza con `topic_muted` o `chosen_frequency`. Las campañas de email llaman a `requestContact()` una vez por persona, en el momento de salir. Quedan para el día 14 los silencios por reserva futura y por emails sin abrir (6 y 12).
 
 ## Reserva web abandonada (día 10)
 

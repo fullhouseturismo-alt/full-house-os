@@ -1,5 +1,6 @@
-/* Full House OS: web de reservas adentro de la página del hotel. Sin dependencias.
+/* Full House OS: web de reservas o formulario de novedades adentro de la página del hotel. Sin dependencias.
    Uso: <div data-fhos-reservas="slug-del-alojamiento"></div>
+   o    <div data-fhos-novedades="slug-del-alojamiento"></div>
         <script src="https://APP/reservas.js" async></script>
    Opcional: data-lang="en" o "pt". Si la página también carga t.js, pasa la visita y el anuncio. */
 (function () {
@@ -10,10 +11,11 @@
 
   function build(el) {
     if (el.getAttribute("data-fhos-listo")) return;
-    var slug = el.getAttribute("data-fhos-reservas");
+    var news = el.getAttribute("data-fhos-novedades");
+    var slug = news || el.getAttribute("data-fhos-reservas");
     if (!/^[a-z0-9-]{2,80}$/.test(slug || "")) return;
     el.setAttribute("data-fhos-listo", "1");
-    var u = new URL(APP + "/r/" + slug);
+    var u = new URL(APP + "/r/" + slug + (news ? "/novedades" : ""));
     u.searchParams.set("marco", "1");
     var lang = el.getAttribute("data-lang");
     if (lang) u.searchParams.set("lang", lang);
@@ -23,7 +25,7 @@
     });
     var f = document.createElement("iframe");
     f.src = window.FHOS && window.FHOS.carry ? window.FHOS.carry(u.toString()) : u.toString();
-    f.title = "Reservas";
+    f.title = news ? "Novedades" : "Reservas";
     f.style.cssText = "width:100%;border:0;display:block;min-height:420px";
     el.appendChild(f);
     frames.push(f);
@@ -37,7 +39,7 @@
   });
 
   function start() {
-    var els = document.querySelectorAll("[data-fhos-reservas]");
+    var els = document.querySelectorAll("[data-fhos-reservas], [data-fhos-novedades]");
     for (var i = 0; i < els.length; i++) build(els[i]);
   }
   // Espera un momento a t.js para no perder de qué anuncio vino la visita.

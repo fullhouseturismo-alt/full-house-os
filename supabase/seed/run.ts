@@ -1811,8 +1811,7 @@ async function main() {
       name: "Familias que ya vinieron",
       definition: {
         reglas: [
-          { campo: "stays_count", op: ">=", valor: 1 },
-          { campo: "has_children", op: "=", valor: true },
+          { campo: "party", valor: "family" },
         ],
       },
     },
@@ -1820,14 +1819,14 @@ async function main() {
       id: a.uuid(),
       name: "Consultaron y no reservaron",
       definition: {
-        reglas: [{ campo: "opportunity_stage", op: "=", valor: "lost" }],
+        reglas: [{ campo: "asked_not_booked", valor: "true" }],
       },
     },
     {
       id: a.uuid(),
       name: "Todos con consentimiento de email",
       definition: {
-        reglas: [{ campo: "consent", op: "=", valor: "marketing_email" }],
+        reglas: [],
       },
     },
   ];

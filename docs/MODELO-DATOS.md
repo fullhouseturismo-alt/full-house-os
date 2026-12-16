@@ -321,15 +321,23 @@ overbooking_alerts  id, org_id, property_id, reservation_id, conflicting_reserva
 ## Email marketing
 
 ```
-email_domains    id, org_id, property_id, domain, resend_domain_id, spf_ok, dkim_ok, dmarc_ok, verified_at, from_name, from_email
+email_domains    id, org_id, property_id, domain, resend_domain_id, spf_ok, dkim_ok, dmarc_ok, verified_at, from_name, from_email,
+                 status (pending | verified | failed), records jsonb, last_checked_at, last_error. Lo escribe solo el sistema
 email_templates  id, org_id, property_id, name, blocks jsonb, html_cache, version
-segments         id, org_id, property_id, name, definition jsonb (reglas), size_cached, refreshed_at
+segments         id, org_id, property_id, name, definition jsonb ({"reglas":[{"campo","valor"}]}; una regla que no se entiende da cero personas)
 email_campaigns  id, org_id, property_id, name, goal, segment_id, template_id, subject, preview_text, content jsonb,
-                 status (draft | approval | scheduled | sending | sent | cancelled), scheduled_at, sent_at,
-                 source (manual | gap_fill | reactivation), stats jsonb
-email_events     id, org_id, campaign_id null, guest_id, message_id, kind (sent | delivered | opened | clicked | bounced | complained | unsubscribed),
+                 status (draft | approval | scheduled | sending | paused | sent | cancelled), scheduled_at, sent_at,
+                 source (manual | gap_fill | reactivation), topic (offers | news | events), audience_size, paused_reason, is_demo
+email_sends      id, org_id, property_id, campaign_id, guest_id, status (queued | sending | sent | simulated | rejected | cancelled | failed),
+                 reason, contact_log_id, not_before, attempts, provider_id, y la hora de cada cosa (delivered_at, opened_at, clicked_at,
+                 bounced_at, complained_at, unsubscribed_at). Un renglón por persona y campaña. El panel solo lee
+email_preferences guest_id PK, org_id, monthly bool, muted_topics text[]
+email_signups    id, org_id, property_id, email, first_name, status (pending | confirmed), text_shown, ip, confirmed_at
+email_events     id, org_id, campaign_id null, send_id null, external_id unique, guest_id, message_id, kind (sent | delivered | opened | clicked | bounced | complained | unsubscribed),
                  url null, at, raw jsonb
 ```
+
+Funciones: `segment_guests` y `segment_summary` (quiénes y cuántos), `email_block_reason` (por qué no se le puede escribir a alguien: sin email, dado de baja o sin permiso), `start_email_campaign` (arma la cola), `claim_email_sends` (entrega de a tandas y vuelve a controlar la baja en ese momento), `email_usage` y `email_campaign_stats`. La baja vale para la casilla, no solo para la ficha: si hay dos fichas con el mismo email, corta las dos. Desde el panel no se puede borrar una baja, un rebote ni una queja.
 
 ## Motor de contacto
 

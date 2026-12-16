@@ -1990,12 +1990,15 @@ export type Database = {
       }
       email_campaigns: {
         Row: {
+          audience_size: number | null
           content: NonNullable<Json>
           created_at: string
           goal: string | null
           id: string
+          is_demo: boolean
           name: string
           org_id: string
+          paused_reason: string | null
           preview_text: string | null
           property_id: string
           scheduled_at: string | null
@@ -2006,16 +2009,20 @@ export type Database = {
           status: string
           subject: string | null
           template_id: string | null
+          topic: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          audience_size?: number | null
           content?: NonNullable<Json>
           created_at?: string
           goal?: string | null
           id?: string
+          is_demo?: boolean
           name: string
           org_id: string
+          paused_reason?: string | null
           preview_text?: string | null
           property_id: string
           scheduled_at?: string | null
@@ -2026,15 +2033,19 @@ export type Database = {
           status?: string
           subject?: string | null
           template_id?: string | null
+          topic?: string
           updated_at?: string
         }
         Update: {
+          audience_size?: number | null
           content?: NonNullable<Json>
           created_at?: string
           goal?: string | null
           id?: string
+          is_demo?: boolean
           name?: string
           org_id?: string
+          paused_reason?: string | null
           preview_text?: string | null
           property_id?: string
           scheduled_at?: string | null
@@ -2045,6 +2056,7 @@ export type Database = {
           status?: string
           subject?: string | null
           template_id?: string | null
+          topic?: string
           updated_at?: string
         }
         Relationships: [
@@ -2087,10 +2099,14 @@ export type Database = {
           from_email: string | null
           from_name: string | null
           id: string
+          last_checked_at: string | null
+          last_error: string | null
           org_id: string
           property_id: string
+          records: NonNullable<Json>
           resend_domain_id: string | null
           spf_ok: boolean
+          status: string
           updated_at: string
           verified_at: string | null
         }
@@ -2103,10 +2119,14 @@ export type Database = {
           from_email?: string | null
           from_name?: string | null
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
           org_id: string
           property_id: string
+          records?: NonNullable<Json>
           resend_domain_id?: string | null
           spf_ok?: boolean
+          status?: string
           updated_at?: string
           verified_at?: string | null
         }
@@ -2118,10 +2138,14 @@ export type Database = {
           from_email?: string | null
           from_name?: string | null
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
           org_id?: string
           property_id?: string
+          records?: NonNullable<Json>
           resend_domain_id?: string | null
           spf_ok?: boolean
+          status?: string
           updated_at?: string
           verified_at?: string | null
         }
@@ -2147,12 +2171,14 @@ export type Database = {
           at: string
           campaign_id: string | null
           created_at: string
+          external_id: string | null
           guest_id: string | null
           id: string
           kind: string
           message_id: string | null
           org_id: string
           raw: Json | null
+          send_id: string | null
           updated_at: string
           url: string | null
         }
@@ -2161,12 +2187,14 @@ export type Database = {
           at?: string
           campaign_id?: string | null
           created_at?: string
+          external_id?: string | null
           guest_id?: string | null
           id?: string
           kind: string
           message_id?: string | null
           org_id: string
           raw?: Json | null
+          send_id?: string | null
           updated_at?: string
           url?: string | null
         }
@@ -2174,12 +2202,14 @@ export type Database = {
           at?: string
           campaign_id?: string | null
           created_at?: string
+          external_id?: string | null
           guest_id?: string | null
           id?: string
           kind?: string
           message_id?: string | null
           org_id?: string
           raw?: Json | null
+          send_id?: string | null
           updated_at?: string
           url?: string | null
         }
@@ -2203,6 +2233,236 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_events_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: false
+            referencedRelation: "email_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_preferences: {
+        Row: {
+          created_at: string
+          guest_id: string
+          monthly: boolean
+          muted_topics: string[]
+          org_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          guest_id: string
+          monthly?: boolean
+          muted_topics?: string[]
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          guest_id?: string
+          monthly?: boolean
+          muted_topics?: string[]
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_preferences_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: true
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_preferences_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_sends: {
+        Row: {
+          attempts: number
+          bounced_at: string | null
+          campaign_id: string
+          claimed_at: string | null
+          clicked_at: string | null
+          complained_at: string | null
+          contact_log_id: string | null
+          created_at: string
+          delivered_at: string | null
+          guest_id: string
+          id: string
+          not_before: string
+          opened_at: string | null
+          org_id: string
+          property_id: string
+          provider_id: string | null
+          reason: string | null
+          recipient_key: string
+          sent_at: string | null
+          status: string
+          unsubscribed_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          bounced_at?: string | null
+          campaign_id: string
+          claimed_at?: string | null
+          clicked_at?: string | null
+          complained_at?: string | null
+          contact_log_id?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          guest_id: string
+          id?: string
+          not_before?: string
+          opened_at?: string | null
+          org_id: string
+          property_id: string
+          provider_id?: string | null
+          reason?: string | null
+          recipient_key: string
+          sent_at?: string | null
+          status?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          bounced_at?: string | null
+          campaign_id?: string
+          claimed_at?: string | null
+          clicked_at?: string | null
+          complained_at?: string | null
+          contact_log_id?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          guest_id?: string
+          id?: string
+          not_before?: string
+          opened_at?: string | null
+          org_id?: string
+          property_id?: string
+          provider_id?: string | null
+          reason?: string | null
+          recipient_key?: string
+          sent_at?: string | null
+          status?: string
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sends_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "email_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_contact_log_id_fkey"
+            columns: ["contact_log_id"]
+            isOneToOne: false
+            referencedRelation: "contact_log"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sends_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_signups: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          email: string
+          first_name: string | null
+          guest_id: string | null
+          id: string
+          ip: unknown
+          org_id: string
+          property_id: string
+          status: string
+          text_shown: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          email: string
+          first_name?: string | null
+          guest_id?: string | null
+          id?: string
+          ip?: unknown
+          org_id: string
+          property_id: string
+          status?: string
+          text_shown: string
+          updated_at?: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          email?: string
+          first_name?: string | null
+          guest_id?: string | null
+          id?: string
+          ip?: unknown
+          org_id?: string
+          property_id?: string
+          status?: string
+          text_shown?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_signups_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_signups_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_signups_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
             referencedColumns: ["id"]
           },
         ]
@@ -6473,6 +6733,39 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      claim_email_sends: {
+        Args: { p_campaign_id: string; p_limit: number }
+        Returns: {
+          attempts: number
+          bounced_at: string | null
+          campaign_id: string
+          claimed_at: string | null
+          clicked_at: string | null
+          complained_at: string | null
+          contact_log_id: string | null
+          created_at: string
+          delivered_at: string | null
+          guest_id: string
+          id: string
+          not_before: string
+          opened_at: string | null
+          org_id: string
+          property_id: string
+          provider_id: string | null
+          reason: string | null
+          recipient_key: string
+          sent_at: string | null
+          status: string
+          unsubscribed_at: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "email_sends"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       click_id_coverage: {
         Args: { p_property_id: string; p_since: string }
         Returns: {
@@ -6520,6 +6813,38 @@ export type Database = {
           p_user?: string
         }
         Returns: string
+      }
+      email_block_reason: { Args: { p_guest_id: string }; Returns: string }
+      email_campaign_stats: {
+        Args: { p_property_id: string }
+        Returns: {
+          bookings: number
+          bounced: number
+          campaign_id: string
+          clicked: number
+          complained: number
+          delivered: number
+          failed: number
+          opened: number
+          pending: number
+          real_bookings: number
+          recipients: number
+          rejected: number
+          revenue_ars_cents: number
+          revenue_usd_cents: number
+          sent: number
+          simulated: number
+          unsubscribed: number
+          verified_bookings: number
+        }[]
+      }
+      email_usage: {
+        Args: { p_property_id: string }
+        Returns: {
+          account_today: number
+          send_days: number
+          sent_today: number
+        }[]
       }
       ensure_main_folio: { Args: { p_reservation_id: string }; Returns: string }
       folio_charge: {
@@ -6686,6 +7011,23 @@ export type Database = {
         }
         Returns: string[]
       }
+      segment_guests: {
+        Args: { p_property_id: string; p_rules: Json }
+        Returns: {
+          block_reason: string
+          guest_id: string
+        }[]
+      }
+      segment_summary: {
+        Args: { p_property_id: string; p_rules: Json }
+        Returns: {
+          no_consent: number
+          no_email: number
+          reachable: number
+          suppressed: number
+          total: number
+        }[]
+      }
       set_unit_housekeeping: {
         Args: {
           p_notes?: string
@@ -6710,6 +7052,7 @@ export type Database = {
         }
         Returns: string
       }
+      start_email_campaign: { Args: { p_campaign_id: string }; Returns: number }
       store_secret: {
         Args: { p_description?: string; p_name: string; p_secret: string }
         Returns: string

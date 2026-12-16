@@ -29,6 +29,7 @@ export type ContactRequest = {
   conversationId?: string | null;
   purpose: ContactPurpose;
   source: ContactSource;
+  topic?: string;
   priority: number;
   allowedChannels: ContactChannel[];
   window: { notBefore: Date; notAfter: Date };
@@ -95,6 +96,7 @@ export async function loadGuestFacts(
     waConv,
     staying,
     log,
+    preferences,
   ] = await Promise.all([
     db
       .from("guests")
@@ -144,6 +146,11 @@ export async function loadGuestFacts(
       .select("channel, purpose, decision, send_at, created_at")
       .eq("guest_id", req.guestId)
       .gte("created_at", since),
+    db
+      .from("email_preferences")
+      .select("monthly, muted_topics")
+      .eq("guest_id", req.guestId)
+      .maybeSingle(),
   ]);
 
   // El consentimiento vale por la última decisión del huésped para ese canal.
@@ -173,6 +180,8 @@ export async function loadGuestFacts(
       whatsappReplied: (waConv.data ?? []).length > 0,
       serviceWindowExpiresAt: windowExpires,
       staying: (staying.data ?? []).length > 0,
+      emailMonthly: preferences.data?.monthly ?? false,
+      mutedTopics: new Set(preferences.data?.muted_topics ?? []),
       recent: countRecent(log.data ?? [], now),
     },
   };
@@ -198,6 +207,7 @@ export async function requestContact(
   const { facts, policy } = await loadGuestFacts(db, req, now);
   const decision: Decision = decideContact({
     purpose: req.purpose,
+    topic: req.topic,
     allowedChannels: req.allowedChannels,
     window: req.window,
     now,

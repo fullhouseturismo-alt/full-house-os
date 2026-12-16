@@ -23,7 +23,7 @@
 | Mercado Pago Checkout Pro | Señas | Link apto para chat y webhook de confirmación |
 | Channex (marca blanca) | Channel manager | Conexiones certificadas con las OTAs sin años de trámites propios; API abierta |
 | Afip SDK | Factura electrónica de ARCA | Maneja la autenticación y los servicios de ARCA desde Node, con homologación |
-| Resend + React Email | Email transaccional y de marketing | Simple en TypeScript, envíos ilimitados en marketing, plantillas como componentes |
+| Resend + React Email | Email transaccional y de marketing | Simple en TypeScript, barato por volumen, plantillas como componentes |
 | Sentry | Errores | Aviso inmediato y lectura por MCP |
 
 ## Flujos principales
@@ -121,6 +121,14 @@ Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`
 ### 11. Cierre diario
 
 `daily-close` a la hora configurada por alojamiento (03:00 por defecto): carga las noches en las cuentas, marca no-shows según política, recalcula `kpi_daily` del día y manda el reporte por email al dueño y al encargado.
+
+### 12. Campañas de email
+
+1. El editor guarda bloques. La vista previa, la prueba y el envío usan el mismo `renderCampaign`.
+2. Al llegar la hora, `email-campaigns` (cada 5 minutos) arma un renglón en `email_sends` por cada persona del segmento a la que se le puede escribir.
+3. Por tandas: la base vuelve a controlar bajas y permiso, `requestContact()` decide y recién ahí sale por Resend, dentro del tope del día.
+4. Los botones pasan por `/api/email/clic`, que registra el clic y suma `utm_content` con el id del envío. La reserva web lo guarda y así se sabe qué campaña la trajo.
+5. La baja está en `/e/[sendId]` y en el botón de Gmail (`/api/email/baja`). Escribe en `suppressions` y cancela lo que estaba en cola.
 
 ## Patrones de código
 

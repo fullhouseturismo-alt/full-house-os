@@ -6,7 +6,8 @@
 // - horario de 10:00 a 20:30 en la hora del huésped (o del hotel), domingos desde las 11: reprograma;
 // - topes: 1 de marketing por semana, 3 por mes, WhatsApp de marketing 1 por mes;
 // - escalera: conversación abierta, email, plantilla de marketing (solo con consentimiento);
-// - alojado: ninguna venta.
+// - alojado: ninguna venta;
+// - lo que el huésped eligió en el pie de un email: temas que no quiere y como mucho uno por mes.
 // Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es
 // una respuesta en esa conversación (escalón 1 de la escalera): no cuesta plantilla y no suma a
 // los topes de marketing. Sí respeta bajas, horario y silencios.
@@ -34,6 +35,8 @@ export type RejectReason =
   | "monthly_cap"
   | "whatsapp_monthly_cap"
   | "guest_staying"
+  | "topic_muted"
+  | "chosen_frequency"
   | "outside_window";
 
 export const REJECT_REASON_TEXT: Record<RejectReason, string> = {
@@ -44,6 +47,8 @@ export const REJECT_REASON_TEXT: Record<RejectReason, string> = {
   monthly_cap: "Ya recibió 3 mensajes de marketing este mes",
   whatsapp_monthly_cap: "Ya recibió un WhatsApp de marketing este mes",
   guest_staying: "Está alojado: solo mensajes de servicio",
+  topic_muted: "Eligió no recibir emails de este tema",
+  chosen_frequency: "Eligió recibir como mucho un email por mes",
   outside_window: "No hay horario permitido dentro de la ventana pedida",
 };
 
@@ -87,11 +92,16 @@ export type GuestFacts = {
   /** Vencimiento de la ventana de 24 h de su conversación de WhatsApp, si la hay. */
   serviceWindowExpiresAt: Date | null;
   staying: boolean;
+  /** Lo que eligió en la página de preferencias de email. */
+  emailMonthly?: boolean;
+  mutedTopics?: ReadonlySet<string>;
   recent: RecentContacts;
 };
 
 export type DecisionInput = {
   purpose: ContactPurpose;
+  /** Tema del email, si es una campaña. */
+  topic?: string;
   allowedChannels: readonly ContactChannel[];
   window: { notBefore: Date; notAfter: Date };
   now: Date;
@@ -164,7 +174,14 @@ export function nextAllowedTime(
 
 type ChannelCheck =
   | { ok: true; costMicros: number; countsAsMarketing: boolean }
-  | { ok: false; why: "suppressed" | "no_consent" | "unavailable" | "cap" };
+  | { ok: false; why:
+        | "suppressed"
+        | "no_consent"
+        | "unavailable"
+        | "cap"
+        | "topic"
+        | "frequency";
+    };
 
 function isSuppressed(g: GuestFacts, channel: "email" | "whatsapp"): boolean {
   return g.suppressed.has(channel) || g.suppressed.has("all");
@@ -196,6 +213,10 @@ function checkChannel(
         return { ok: false, why: "suppressed" };
       if (marketing && !g.consents.marketingEmail)
         return { ok: false, why: "no_consent" };
+      if (marketing && input.topic && g.mutedTopics?.has(input.topic))
+        return { ok: false, why: "topic" };
+      if (marketing && g.emailMonthly && g.recent.marketingLast30d >= 1)
+        return { ok: false, why: "frequency" };
       return { ok: true, costMicros: 0, countsAsMarketing: marketing };
     }
     case "whatsapp_template_marketing": {
@@ -264,6 +285,10 @@ export function decideContact(input: DecisionInput): Decision {
     return { decision: "rejected", reason: "suppressed" };
   if (blocked.has("no_consent"))
     return { decision: "rejected", reason: "no_consent" };
+  if (blocked.has("topic"))
+    return { decision: "rejected", reason: "topic_muted" };
+  if (blocked.has("frequency"))
+    return { decision: "rejected", reason: "chosen_frequency" };
   return { decision: "rejected", reason: "no_channel" };
 }
 

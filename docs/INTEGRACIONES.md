@@ -206,14 +206,22 @@ Despegar: Channex lo conecta por su programa de marca blanca. Para un hotel real
 
 ## Resend (email transaccional y de marketing)
 
-- Precios (VERIFICADO, precio de lista): transaccional gratis hasta 3.000 emails por mes; marketing gratis hasta 1.000 contactos, USD 40 por mes hasta 5.000 y USD 80 hasta 10.000, con envíos ilimitados.
+- Precios (VERIFICADO el 16/12/2026, precio de lista). Por la API de envío, que es la que usamos: gratis 3.000 por mes con tope de 100 por día y 3 dominios; USD 20 por mes 50.000 y 10 dominios; USD 35 por 100.000; desde USD 90 el plan Scale. El producto de campañas de Resend (Broadcasts) cobra por contacto: gratis 1.000, USD 40 hasta 5.000, USD 80 hasta 10.000. No lo usamos.
 - Dominio: cada hotel autentica su dominio (o un subdominio, ej. `mail.hotel.com.ar`) con SPF, DKIM y DMARC. El panel muestra los registros DNS exactos y verifica.
-- Envíos automáticos (confirmaciones, check-in online, recordatorios) por la API de envío. Campañas por la API de marketing de Resend (contactos, segmentos y envíos masivos; confirmar nombres vigentes en la documentación).
+- Envíos automáticos (confirmaciones, check-in online, recordatorios) por la API de envío. Las campañas salen por la misma API, de a una persona: así cada envío pasa por el motor de contacto, y la lista de huéspedes no se copia a Resend. Resend lo permite para marketing con permiso previo, baja visible y encabezados de baja.
 - Eventos por webhook firmado: entregado, abierto, clic, rebote, queja. Guardar en `email_events` y actualizar `suppressions`.
 - Baja con un clic: encabezados `List-Unsubscribe` y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` en todo email de marketing (lo exigen Gmail y Yahoo para remitentes masivos).
 - Plantillas con React Email.
 - **Implementado** (día 9): envío por la API REST en `src/integrations/resend/`, usado por el reporte del cierre diario. Necesita `RESEND_MODE=live`, `RESEND_API_KEY` y `RESEND_FROM` con dominio verificado; si falta algo, queda simulado y el reporte se ve igual en el panel.
 - **Día 10:** confirmación, seña sin lugar y recordatorio de la reserva web (`src/integrations/web-booking-emails.ts`), en el idioma del huésped. Simulados hasta tener dominio: el texto del recordatorio se lee en Reservas web.
+- **Día 13, campañas** (API REST vigente al 16/12/2026, React Email 6, paquete `react-email`):
+  - Dominios (`resend/domains.ts`): `POST /domains`, `GET /domains/{id}` y `POST /domains/{id}/verify` (asincrónico). DMARC no lo maneja Resend: lo agregamos a la lista y lo controlamos por DNS, en el subdominio y en el dominio principal. El hotel no puede escribir en `email_domains`: todos comparten la cuenta de Resend y uno podría mandar con el dominio de otro.
+  - Envío: hasta 10 pedidos por segundo por cuenta, con `Idempotency-Key` por envío. Una falla pasajera se reintenta hasta 3 veces, cada 10 minutos.
+  - Ritmo: un dominio nuevo arranca con 50 por día y duplica cada día de envío. `EMAIL_DAILY_LIMIT` es el tope de la cuenta entre todos los hoteles (100 en el plan gratis): se sube al cambiar de plan.
+  - Webhook en `/api/webhooks/resend`, firmado con Svix (`RESEND_WEBHOOK_SECRET`). Eventos: `email.delivered`, `email.opened`, `email.bounced`, `email.complained` y `email.suppressed`. Los clics los registra nuestro link, no Resend.
+  - Salud: Resend pide menos de 4% de rebotes y 0,08% de quejas. La campaña se pausa sola antes de poner en riesgo el dominio.
+  - Fotos: se sirven en JPG desde `/api/email/foto` (Outlook no muestra WebP), achicadas con `sharp`.
+  - El alojamiento de demostración siempre simula, aunque Resend esté activado.
 
 ## Meta: públicos personalizados para retargeting
 

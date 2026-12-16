@@ -137,6 +137,11 @@ Un pago simulado baja la seña y el ROAS a HIPÓTESIS.
 | Costo de contacto | gasto en plantillas de WhatsApp + costo de email del mes | Por canal |
 | Costo por reserva de remarketing | costo de contacto / reservas atribuidas a remarketing | |
 | Ingreso de remarketing | facturación de reservas atribuidas a campañas, secuencias y relleno de fechas flojas | VERIFICADO si la reserva entra por el link o el código de la campaña; PROXY si se une por identidad dentro de los 14 días |
+| Emails enviados | envíos que salieron por Resend | VERIFICADO. Los simulados (demo) se cuentan aparte y van como HIPOTESIS |
+| Entregados | avisos de entrega de Resend / enviados | VERIFICADO |
+| Aperturas | personas que abrieron / enviados | PROXY: Gmail y Apple abren solos muchos emails |
+| Clics | personas que tocaron un botón / enviados | VERIFICADO: lo registra nuestro propio link |
+| Reservas de una campaña | reservas directas con seña pagada hasta 30 días después del último clic en esa campaña (`analytics.v_email_bookings`) | VERIFICADO si entró por el link con el id del envío y el pago es real; PROXY si se une por ser la misma persona; HIPOTESIS si el pago es simulado |
 | Tasa de baja | bajas / entregados, por campaña | Alerta arriba de 0,5% |
 | Tasa de queja | quejas de spam / entregados | Alerta arriba de 0,1% |
 | Relleno de fechas flojas | noches vendidas en fechas detectadas como flojas desde que salió la campaña | Comparado contra el mismo período del año anterior cuando hay historia |

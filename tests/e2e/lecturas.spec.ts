@@ -37,6 +37,9 @@ test.beforeAll(async () => {
   ids = {
     reservation: r!.id,
     campaign: await demoCampaign(admin, prop!.id),
+    emailCampaign: "",
+    emailSend: "",
+    signup: "",
     guest: r!.guest_id!,
     token: "",
     quote: "",

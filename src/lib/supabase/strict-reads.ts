@@ -17,8 +17,13 @@ export const READ_FUNCTIONS = new Set([
   "cash_session_expected",
   "click_id_coverage",
   "conversion_health",
+  "email_block_reason",
+  "email_campaign_stats",
+  "email_usage",
   "inventory_free",
   "response_times",
+  "segment_guests",
+  "segment_summary",
   "unit_is_free",
 ]);
 

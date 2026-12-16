@@ -88,10 +88,22 @@ Pedíselo a Milagros o a Verónica. Sin esto el vendedor no puede cotizar.
 | `GA4_MEASUREMENT_ID`, `GA4_API_SECRET` | GA4, flujo de datos web |
 | `TIKTOK_PIXEL_CODE`, `TIKTOK_EVENTS_ACCESS_TOKEN` | TikTok, Administrador de eventos |
 | `MP_ACCESS_TOKEN_TEST`, `MP_WEBHOOK_SECRET` | Mercado Pago Developers, tu aplicación |
-| `RESEND_API_KEY` | Resend |
+| `RESEND_API_KEY`, `RESEND_FROM`, `RESEND_WEBHOOK_SECRET` | Resend (ver abajo, "Activar el email real") |
 | `CHANNEX_API_KEY` | Channex staging, configuración de la cuenta, API keys (`CHANNEX_BASE_URL` ya viene con la dirección de staging) |
 | `AFIPSDK_ACCESS_TOKEN` | Afip SDK, panel de tu cuenta |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN` | Sentry, proyecto, Client Keys y Auth Tokens |
+
+### Activar el email real (día 13)
+
+1. Elegí un subdominio solo para esto, por ejemplo `mail.tudominio.com`. Si algo sale mal, tu correo de todos los días no se afecta.
+2. En resend.com, **Domains** → **Add Domain**, escribí el subdominio. Te muestra los registros DNS.
+3. En donde compraste el dominio (NIC, DonWeb, GoDaddy, Cloudflare), sección DNS, agregá cada registro copiando nombre y valor tal cual. Si el panel suma solo tu dominio al final del nombre, no lo repitas.
+4. Agregá también uno de tipo TXT con nombre `_dmarc` y valor `v=DMARC1; p=none;`, si tu dominio todavía no tiene.
+5. Volvé a Resend y tocá **Verify**. Tarda de minutos a horas.
+6. En Resend, **Webhooks** → **Add Webhook**: dirección `https://full-house-os.vercel.app/api/webhooks/resend`, con los eventos delivered, opened, bounced, complained y suppressed. Copiá el "Signing secret".
+7. Cargá en `.env.local` y en Vercel: `RESEND_FROM` (por ejemplo `Full House <avisos@mail.tudominio.com>`), `RESEND_WEBHOOK_SECRET` y `RESEND_MODE=live`.
+
+Después, el dominio de cada hotel se carga en el panel: **Email** → **Ajustes**. El plan gratis de Resend permite 3 dominios y 100 emails por día entre todos. Al pasar a un plan pago se sube `EMAIL_DAILY_LIMIT`.
 
 ## F. Arrancar
 

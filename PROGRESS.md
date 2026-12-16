@@ -2,9 +2,9 @@
 
 ## Estado actual
 
-- **Día en curso:** 12 terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 13 terminado, con el envío de emails **simulado** hasta tener un dominio. Email tiene campañas, segmentos, plantillas, borrador con Claude, resultados con etiqueta, baja con un clic, preferencias del huésped y formulario de alta para la web. Los huéspedes de la demo nunca reciben un email real, aunque se active el envío. Falta, y depende del dominio de Full House: verificarlo en Resend y ver que la prueba llegue a la bandeja principal de Gmail. Del día 12: terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 13: email marketing)
+- **Próximo comando:** `/siguiente` (día 14: motor de contacto y viaje del huésped)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
 - **Última actualización:** 16/12/2026
@@ -24,7 +24,7 @@
 - [x] Día 10: motor de reservas web
 - [x] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4), simulado hasta tener las cuentas
 - [x] Día 12: centro de pauta (ingesta, atribución, costo por seña, ROAS real, CPQL, lectura de 4 partes, públicos de retargeting), simulado hasta tener las cuentas
-- [ ] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic)
+- [x] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic), simulado hasta tener el dominio
 - [ ] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas)
 - [ ] Día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas
 - [ ] Día 16: satisfacción y reputación (pulso, encuestas, aspectos, mapa, reseñas)
@@ -98,6 +98,20 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 13
+
+Recorrido el 16/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-13.spec.ts`), en un alojamiento de prueba igual a la demo. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**. Ningún huésped recibe nada: el envío es simulado.
+
+1. **El segmento:** menú **Email** → pestaña **Segmentos**. Abajo, "Parejas que vinieron en verano" dice "Son 9. Se les puede escribir a 4." y por qué no al resto.
+2. **La campaña:** pestaña **Campañas** → en "Nombre" escribí Escapada de marzo → **Crear campaña**.
+3. **El borrador:** en "A quién le llega" elegí **Parejas que vinieron en verano**. En "Qué querés lograr" escribí "Que las parejas que ya vinieron vuelvan un fin de semana de marzo" → **Escribir borrador**. Tarda unos 10 segundos. En "Vista previa" mirá cómo queda en **Celular** y en **Computadora** (en el teléfono, la vista previa está abajo de todo).
+4. **Enviarla:** en "Envío", **Enviar campaña** → **Sí, confirmar**. Se abren los resultados: "Enviados" 3, con etiqueta HIPÓTESIS porque es simulado. Gonzalo García figura en "No se le mandó" porque está alojado en este momento.
+5. **La baja:** en "Destinatarios", al lado de Andrés López, **Ver email** → abajo de todo del email, **Darme de baja** → **Darme de baja**.
+6. **La comprobación:** volvé a la pestaña de la campaña → **Hacer una copia**. Ahora dice que le podemos escribir a 3. **Enviar campaña** → **Sí, confirmar**: Andrés López ya no está en la lista, y a los otros no se les manda porque recibieron uno esta semana o están alojados.
+7. **El alta desde la web:** **Volver a Email** → pestaña **Ajustes** → **Ver el formulario** → completá "Nombre" y "Email", marcá la casilla → **Quiero recibirlas** → **Demostración: abrir el link que iría en el email** → **Confirmar mi email**.
+
+No se pudo probar: que un email llegue a Gmail, porque falta el dominio. Hasta entonces, **Mandarme una prueba** avisa que es simulada.
 
 ### Día 12
 
@@ -324,6 +338,9 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
+- **Día 13, activar el email real:** ¿qué dominio de Full House usamos y dónde se administra (NIC, DonWeb, GoDaddy, Cloudflare)? Conviene un subdominio, como `mail.tudominio.com`. Los pasos están en `docs/SETUP-CUENTAS.md`, "Activar el email real". Con eso se prueba la llegada a Gmail, que quedó pendiente.
+- **Día 13, plan de Resend:** el gratis permite 100 emails por día y 3 dominios entre todos los hoteles. El de USD 20 por mes, 50.000 por mes y 10 dominios. Alcanza el gratis para el piloto; hay que pasar al pago antes de sumar el segundo o tercer hotel.
+
 - **Día 12, ver pauta real:** hace falta la app de Meta (sección C de `docs/SETUP-CUENTAS.md`) y el token del usuario del sistema en `META_SYSTEM_USER_TOKEN`, con `META_ADS_MODE=live`. Con eso se elige la cuenta desde Integraciones y se compara el gasto de ayer con el Administrador de anuncios. También destraba el video para la revisión: el guion está en `docs/APP-REVIEW.md`.
 - **Día 12, regla del anuncio cansado:** mirando día contra día marcaba 4 de los 8 anuncios de la demo. Ahora pide frecuencia subiendo 3 días seguidos y, en la última semana, al menos 5% menos de clics salientes (y de hook rate en video) que en la anterior. El 5% es una hipótesis: se ajusta con cuentas reales.
 - **Día 12, TikTok:** sin conector hasta tener la app aprobada o contratar Windsor.ai (USD 19 a 99 por mes).
@@ -396,6 +413,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 16/12/2026: día 13 cerrado con el envío simulado. Email: dominio propio con registros y control de DNS, editor por bloques con vista previa, borrador con Claude, segmentos con cuántos se puede escribir, campañas que pasan por el motor de contacto, baja y preferencias, rebotes y quejas, reservas por campaña y formulario de alta con confirmación. Las pruebas encontraron que "Ahora" podía dejar la campaña en "Programada" por milisegundos de diferencia entre relojes, y que Claude daba por hecho en qué cabaña se había alojado la persona: corregidos. 1062 tests, 74 de 74 punta a punta en celular y en compu (en compu se cayó el servidor local al final y 5 se repitieron aparte), y 6 pruebas de tono (cerca de USD 0,07).
 - 16/12/2026: día 12 cerrado con las plataformas simuladas. Pauta con costo por seña, ROAS real, costo por consulta calificada y tasa de calificada a seña; lectura de 4 partes por conjunto, aviso de anuncio cansado y de consultas peores; origen de cada reserva; bajada diaria de Meta y Google (sin probar con cuentas reales); públicos de retargeting por dentro. En la batería completa de compu fallaron una vez dos pruebas ajenas a la pauta (borrador del vendedor y pago de la seña); repetidas 3 veces pasaron todas, y también en la app publicada. La causa no se confirmó. Commit `d749926` y el siguiente.
 - 16/12/2026: día 11 cerrado con las plataformas simuladas. Conversiones hacia Meta (web, WhatsApp y charla), Google Ads (Data Manager API), TikTok y GA4: una sola vez cada una, email y teléfono cifrados, 8 reintentos con aviso. Píxeles de Meta y TikTok con el mismo id que el servidor (antes la web mandaba a Meta la seña en vez del total: corregido). Pantallas Conversiones e Integraciones, claves en Vault y conexión con Google lista. 959 tests, 6 de concurrencia, punta a punta en celular y compu (las 5 fallas de la primera tanda se corrigieron o eran cruces entre corridas, y se repitieron en verde) y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron las instrucciones ni las respuestas del vendedor. Commit `24a819c`.
 - 16/12/2026: si falla la lectura de un precio, un ajuste o la disponibilidad, no se cotiza: el panel y la web avisan con Reintentar, el vendedor dice que confirma el precio en unos minutos y pasa a una persona, y a los canales no se les manda nada hasta poder leer bien. Sentry encendido en las tareas en segundo plano (antes esas fallas no llegaban). 928 tests, 6 de concurrencia, 128 de 128 punta a punta en celular y compu, y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron sus instrucciones. Commit `f848b65`.
