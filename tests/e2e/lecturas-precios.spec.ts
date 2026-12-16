@@ -50,9 +50,9 @@ async function noOverflow(page: Page) {
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 }
-async function open(page: Page, button: string) {
+async function open(page: Page, button: string, property = h.name) {
   await loginAs(page, user);
-  await pickProperty(page, h.name);
+  await pickProperty(page, property);
   const menu = page.getByRole("button", { name: "Abrir menú" });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole("link", { name: "Reservas", exact: true }).click();
@@ -95,10 +95,12 @@ test("Reserva de grupo: si falla, no carga ningún precio y deja reintentar", as
   await open(page, "Reserva de grupo");
   const notice = page.getByTestId("quote-error");
   const totals = page.getByTestId("group-line").getByLabel(/^Total/);
+  const calculate = page.getByRole("button", {
+    name: "Calcular precios de tarifa",
+  });
+  await expect(calculate).toBeVisible();
   await breakReads(page, "channel_adjustments");
-  await page
-    .getByRole("button", { name: "Calcular precios de tarifa" })
-    .click();
+  await calculate.click();
   await expect(notice).toContainText(NOTICE);
   for (const t of await totals.all()) await expect(t).toHaveValue("");
   await noOverflow(page);
@@ -166,4 +168,26 @@ test("web de reservas: si falla al continuar, avisa y no pierde lo cargado", asy
     .select("id", { count: "exact", head: true })
     .eq("property_id", h.propertyId);
   expect(count).toBe(0);
+});
+
+// Los pasos que hace Matías sobre la demo. Solo mira: no guarda ninguna reserva.
+test("sobre la demo, sin internet no queda un precio viejo y Reintentar lo trae", async ({
+  page,
+  context,
+}) => {
+  await open(page, "Nueva reserva", "Complejo Sierras Demo");
+  const total = page.getByTestId("res-total");
+  const notice = page.getByTestId("quote-error");
+  await expect(page.getByTestId("res-proposal")).toContainText(
+    "Precio de tarifa",
+  );
+  await expect(total).not.toHaveValue("");
+  await context.setOffline(true);
+  await page.getByLabel("Salida").fill(h.day(3));
+  await expect(notice).toContainText(NOTICE);
+  await expect(total).toHaveValue("");
+  await context.setOffline(false);
+  await notice.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByTestId("res-proposal")).toContainText("3 noches");
+  await expect(total).not.toHaveValue("");
 });

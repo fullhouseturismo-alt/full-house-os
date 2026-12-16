@@ -99,6 +99,17 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Aviso cuando no se puede calcular el precio (16/12)
+
+Recorrido el 16/12 en la app publicada, en celular y en compu (`tests/e2e/lecturas-precios.spec.ts`). En el celular, el menú se abre con ☰. Arriba tiene que estar elegido **Complejo Sierras Demo**.
+
+1. Menú **Reservas** → **Nueva reserva**. Bajá hasta "Precio y pago" y esperá a que aparezca "Precio de tarifa".
+2. Cortá internet (apagá el wifi; en el celular, también los datos).
+3. Cambiá la fecha de **Salida** por un día más. Dice "No se pudo calcular el precio, reintentá" y el **Total** queda vacío.
+4. Volvé a conectar y tocá **Reintentar**. Vuelve el precio, ya con las noches nuevas. No hace falta guardar la reserva.
+
+No se puede provocar en la app publicada (tendría que fallar la base): el aviso de la web de reservas y la respuesta del vendedor. Se probaron haciendo fallar las lecturas en desarrollo; el vendedor, con una IA simulada.
+
 ### Aviso cuando no cargan los datos (15/12)
 
 Recorrido el 15/12 en la app publicada, en celular y en compu (`tests/e2e/lecturas.spec.ts`). En el celular, el menú se abre con ☰. Arriba tiene que estar elegido **Complejo Sierras Demo**.
@@ -349,6 +360,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 16/12/2026: si falla la lectura de un precio, un ajuste o la disponibilidad, no se cotiza: el panel y la web avisan con Reintentar, el vendedor dice que confirma el precio en unos minutos y pasa a una persona, y a los canales no se les manda nada hasta poder leer bien. Sentry encendido en las tareas en segundo plano (antes esas fallas no llegaban). 928 tests, 6 de concurrencia, 128 de 128 punta a punta en celular y compu, y recorrido en la app publicada. Sin pruebas con la IA real: no cambiaron sus instrucciones. Commit `f848b65`.
 - 15/12/2026: si falla una lectura del panel, la pantalla avisa "No se pudieron cargar los datos, reintentá" con el botón Reintentar, nunca una lista vacía, y la falla queda en Sentry. Los formularios avisan ahí mismo sin perder lo cargado. 895 tests y 118 de 118 punta a punta en celular y compu. Commit `772ade5`.
 - 15/12/2026: los extras que van con la seña se cobran al 100% por adelantado y, si se cancela, siguen la misma política que la seña (decisión de Matías). 886 tests, 6 de concurrencia y 24 recorridos contra la app publicada. Punta a punta completo en celular y compu: 106 de 108 en la corrida final; las otras 2 (Bandeja y foto de Reservas web, en compu) pasaron 5 de 5 al repetirlas. Commit `b7c8581`.
 
