@@ -338,6 +338,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 15/12/2026: si falla una lectura del panel, la pantalla avisa "No se pudieron cargar los datos, reintentá" con el botón Reintentar, nunca una lista vacía, y la falla queda en Sentry. Los formularios avisan ahí mismo sin perder lo cargado. 895 tests y 118 de 118 punta a punta en celular y compu. Commit `772ade5`.
 - 15/12/2026: los extras que van con la seña se cobran al 100% por adelantado y, si se cancela, siguen la misma política que la seña (decisión de Matías). 886 tests, 6 de concurrencia y 24 recorridos contra la app publicada. Punta a punta completo en celular y compu: 106 de 108 en la corrida final; las otras 2 (Bandeja y foto de Reservas web, en compu) pasaron 5 de 5 al repetirlas. Commit `b7c8581`.
 
 - 15/12/2026: extras en la seña (decisión de Matías). Entran al total, la seña se calcula sobre ese total y cada extra se puede pasar a "Se paga en el hotel". 885 tests, 6 de concurrencia, 106 punta a punta en celular y compu, y 22 contra la app publicada. Commit `fe027cf`.
