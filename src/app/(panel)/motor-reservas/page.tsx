@@ -357,18 +357,16 @@ export default async function MotorReservasPage() {
                     defaultValue={engine.domain}
                   />
                 </Field>
-                <Field
-                  label="ID del píxel de Meta (opcional)"
-                  htmlFor="meta_pixel_id"
-                  hint="Lo da quien maneja tu pauta."
-                >
-                  <Input
-                    id="meta_pixel_id"
-                    name="meta_pixel_id"
-                    inputMode="numeric"
-                    defaultValue={engine.meta_pixel_id}
-                  />
-                </Field>
+                <p className="text-sm text-muted-foreground">
+                  Los píxeles de Meta, TikTok y Google Analytics se cargan en{" "}
+                  <Link
+                    href="/integraciones"
+                    className="underline underline-offset-4"
+                  >
+                    Integraciones
+                  </Link>
+                  .
+                </p>
               </div>
             </ActionForm>
             <div className="mt-5 space-y-1.5 border-t border-border pt-4">

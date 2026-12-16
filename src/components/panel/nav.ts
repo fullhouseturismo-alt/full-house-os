@@ -84,7 +84,7 @@ export const NAV: NavGroup[] = [
     label: "Marketing",
     items: [
       { label: "Pauta", href: "/pauta", icon: Megaphone, day: 12 },
-      { label: "Conversiones", href: "/conversiones", icon: Send, day: 11 },
+      { label: "Conversiones", href: "/conversiones", icon: Send },
       { label: "Email", href: "/email", icon: Mail, day: 13 },
       { label: "Contacto y viaje", href: "/contacto", icon: Bell, day: 14 },
       {
@@ -112,7 +112,7 @@ export const NAV: NavGroup[] = [
     label: "Configuración",
     items: [
       { label: "Alojamientos", href: "/alojamientos", icon: Building2 },
-      { label: "Integraciones", href: "/integraciones", icon: Plug, day: 4 },
+      { label: "Integraciones", href: "/integraciones", icon: Plug },
       { label: "Equipo", href: "/equipo", icon: Wallet, day: 19 },
     ],
   },

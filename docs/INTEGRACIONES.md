@@ -11,7 +11,7 @@ Cada integración vive en `src/integrations/<proveedor>/` con modo real y modo s
 | `lead_qualified`                      | `Lead`                  | `LeadSubmitted`        | Acción "FH Lead calificado" | `SubmitForm`       | `generate_lead`  |
 | `quote_sent`                          | `InitiateCheckout`      | `InitiateCheckout`     | (no se envía)               | `InitiateCheckout` | `begin_checkout` |
 | `booking_started` (motor de reservas) | `InitiateCheckout`      | (no aplica)            | (no se envía)               | `InitiateCheckout` | `begin_checkout` |
-| `deposit_paid`                        | `Purchase`              | `Purchase`             | Acción "FH Seña pagada"     | `CompletePayment`  | `purchase`       |
+| `deposit_paid`                        | `Purchase`              | `Purchase`             | Acción "FH Seña pagada"     | `Purchase`         | `purchase`       |
 
 Decisiones:
 
@@ -19,7 +19,12 @@ Decisiones:
 - Los consumos de la estadía (upsell) quedan en el sistema y en GA4 como ítems; no se reenvían a Meta para no duplicar compras.
 - Las reservas que entran por OTAs no se envían como conversión: no vienen de la pauta propia y ensuciarían el aprendizaje.
 - Toda conversión sale por `outbox` con `dedup_key` = `<plataforma>:<evento>:<id de reserva u oportunidad>`.
-- Teléfono y email siempre normalizados y cifrados con SHA-256 antes de salir.
+- Teléfono y email siempre normalizados y cifrados con SHA-256 antes de salir. En `outbox` no hay datos personales: se leen y se cifran recién al enviar. Si la persona pidió la baja, no viajan su email ni su teléfono.
+- El píxel del navegador y el servidor mandan el mismo `event_id` (`deposit:<cotización>`, `booking_started:<cotización>`) y las plataformas cuentan uno solo. En GA4 las conversiones salen solo del servidor: el navegador manda la visita y nada más.
+- La demo y los pagos simulados también se encolan, marcados como prueba: no llegan a la cuenta de ningún hotel. Solo si están `META_PIXEL_ID`, `META_CAPI_TOKEN` y `META_CAPI_TEST_EVENT_CODE`, el evento web sale al píxel de prueba de Full House.
+- Sin cuenta conectada o sin datos para reconocer a la persona, la conversión queda `skipped` con el motivo. Se puede reenviar desde la pantalla Conversiones.
+- Modos: `META_CAPI_MODE`, `GOOGLE_ADS_MODE`, `TIKTOK_EVENTS_MODE` y `GA4_MODE` (`mock` si no dicen `live`). Las cuentas de cada hotel se cargan en Integraciones; las claves van a Vault.
+- La web propia del hotel conserva su píxel: `/t.js` solo rastrea el origen y las conversiones ocurren en `/r/[slug]`.
 
 ## Meta
 
@@ -63,6 +68,8 @@ Webhook de mensajes y envío por la API de Instagram. Misma bandeja y mismo vend
 
 `POST /{pixel_id}/events` con `event_name`, `event_time`, `event_id` (igual al del pixel del navegador para deduplicar), `action_source: "website"`, `event_source_url`, `user_data` (`em`, `ph` cifrados, `fbc`, `fbp`, `client_ip_address`, `client_user_agent`, `external_id`) y `custom_data` (`value`, `currency`). Probar con `test_event_code`. Token de sistema del dataset; no requiere revisión de app.
 
+Verificado el 16/12/2026 (Graph API v25.0, vigente hasta el 29/7/2028; la última es v27.0): deduplica por `event_name` + `event_id` dentro de 48 horas, acepta eventos de hasta 7 días y en `website` exige `event_source_url` y `client_user_agent`. Los eventos con código de prueba también entran al Administrador de eventos: no usar el píxel de un hotel para probar. Una conversación que no vino de un anuncio sale con `action_source: "chat"`.
+
 ### Conversions API para mensajería
 
 `POST /{dataset_id}/events` con `action_source: "business_messaging"`, `messaging_channel: "whatsapp"` y `user_data` con `whatsapp_business_account_id` y `ctwa_clid`. El dataset se crea asociado a la WABA. Meta no deduplica estos eventos: la deduplicación es nuestra. Solo acepta una lista cerrada de nombres de evento (confirmar la lista vigente; incluye `Purchase`, `LeadSubmitted`, `InitiateCheckout`).
@@ -79,12 +86,14 @@ Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto exist
 
 - **Google Ads API.** Desde el 10/9/2026 el developer token dejó de usarse: el nivel de acceso va atado al proyecto de Google Cloud que genera las credenciales OAuth. Explorer se pide desde la página de la Google Ads API en ese proyecto; Basic pide verificación de marca y se revisa en minutos (VERIFICADO). Autenticación OAuth con la cuenta administradora de Full House y encabezado `login-customer-id`. Usar la API REST si la librería pide token.
   - Lectura: `googleAds:searchStream` con GAQL a nivel campaña y grupo.
-  - Conversiones: `uploadClickConversions` con `gclid` (o `gbraid`/`wbraid`), acción, fecha y hora con zona, valor y moneda. Sin gclid: conversiones mejoradas con email y teléfono cifrados.
-- **GA4.** Envío por Measurement Protocol (`measurement_id` + `api_secret`, con `client_id` capturado de la cookie `_ga` por el script de rastreo). Lectura opcional por Data API con cuenta de servicio.
+  - Conversiones: **Data Manager API**, `POST https://datamanager.googleapis.com/v1/events:ingest` (verificado el 16/12/2026). Desde el 15/6/2026 las integraciones nuevas no pueden usar `uploadClickConversions`. Lleva `gclid` (o `gbraid`/`wbraid`), email y teléfono cifrados, valor y moneda, y `transactionId` para no duplicar. Hay que habilitarla en el proyecto de Google Cloud junto con la Google Ads API.
+  - Conexión: botón "Conectar con Google" en Integraciones (solo Full House), con los permisos `datamanager` y `adwords`. Dirección de vuelta para cargar en Google Cloud: `https://full-house-os.vercel.app/api/integrations/google/callback`. El permiso queda en Vault.
+  - En cada cuenta hay que crear dos acciones de conversión de importación por clics, "FH Lead calificado" y "FH Seña pagada", y cargar sus ID en Integraciones.
+- **GA4.** Envío por Measurement Protocol (`measurement_id` + `api_secret`, con `client_id` capturado de la cookie `_ga` por el script de rastreo). La API responde bien aunque el evento esté mal, por eso antes se valida contra `/debug/mp/collect`. Acepta eventos de hasta 72 horas (verificado el 16/12/2026). Lectura opcional por Data API con cuenta de servicio.
 
 ## TikTok
 
-- **Events API:** `POST https://business-api.tiktok.com/open_api/v1.3/event/track/` con encabezado `Access-Token` (generado en el Administrador de eventos, sin revisión de app), código de pixel, evento, `event_id`, `ttclid` y datos cifrados. Confirmar versión.
+- **Events API:** `POST https://business-api.tiktok.com/open_api/v1.3/event/track/` con encabezado `Access-Token` (generado en el Administrador de eventos, sin revisión de app), código de pixel, evento, `event_id`, `ttclid` y datos cifrados. El evento de compra es `Purchase` y deduplica por `event` + `event_id` en 48 horas (verificado el 16/12/2026 en el centro de ayuda). **Falta confirmar el formato exacto del cuerpo con la primera cuenta real:** la documentación técnica de TikTok no se pudo leer.
 - **Marketing API (reportes):** requiere app aprobada y autorización de cada cuenta publicitaria. Plan B: Windsor.ai o CSV.
 
 ## Mercado Pago
@@ -242,7 +251,7 @@ Puente de lectura de Meta, Google y TikTok mientras salen aprobaciones. Planes d
 
 ## Script de rastreo /t.js (día 3)
 
-- Se pega en la web del hotel: `<script src="https://APP/t.js" data-property="slug" async></script>`. Pesa menos de 5 KB y no tiene dependencias.
+- Se pega en la web del hotel: `<script src="https://APP/t.js" data-property="slug" async></script>`. Pesa unos 6 KB y no tiene dependencias.
 - Cookies propias del dominio del hotel por 90 días: `fhos_aid` (visitante anónimo), `fhos_attr` (UTM e IDs de clic, último toque) y `fhos_rc` (código ref). Si llega un `fbclid` arma `fbc` como `fb.1.<milisegundos>.<fbclid>`; el client id de GA sale de `_ga`.
 - Suma `ref:XXXX` al texto de todo link a wa.me o api.whatsapp.com y manda `whatsapp_click`. Expone `window.FHOS.track()` e `identify()`.
 - `/api/track` acepta solo los eventos web permitidos, hasta 16 KB, con límite de 120 pedidos por minuto por IP. El límite vive en memoria de cada instancia de Vercel: frena abusos simples, no es global.

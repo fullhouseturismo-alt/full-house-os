@@ -1,5 +1,6 @@
 // Último paso de la reserva web: pagar la seña y ver cómo quedó. El id de la dirección es la llave,
 // así que la página no se indexa ni le pasa su dirección a otros sitios.
+import { conversionEventId } from "@/domain/conversions/mapping";
 import * as Sentry from "@sentry/nextjs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -104,15 +105,16 @@ export default async function ReservaPage({
       pixelEvent={
         confirmed
           ? {
-              name: "Purchase",
-              id: `deposit:${q.id}`,
-              value: deposit / 100,
+              event: "deposit_paid",
+              id: conversionEventId("deposit_paid", q.id),
+              // El mismo valor que manda el servidor: el total de la reserva, no la seña.
+              value: total / 100,
               currency: q.currency,
             }
           : q.status === "sent" && !estado
             ? {
-                name: "InitiateCheckout",
-                id: `booking_started:${q.id}`,
+                event: "booking_started",
+                id: conversionEventId("booking_started", q.id),
                 value: total / 100,
                 currency: q.currency,
               }

@@ -417,10 +417,15 @@ describe("webhook de Mercado Pago", () => {
     const { data: outbox } = await db
       .from("outbox")
       .select("kind, payload")
-      .eq("dedup_key", `capi:deposit:${quote}`);
-    expect(outbox).toHaveLength(1);
-    expect(outbox![0]!.kind).toBe("meta_capi_messaging");
-    expect(JSON.stringify(outbox![0]!.payload)).not.toMatch(/@|\+549/);
+      .like("dedup_key", `%:deposit_paid:${quote}`);
+    // Una por plataforma, sin datos personales.
+    expect(outbox!.map((o) => o.kind).sort()).toEqual([
+      "ga4_event",
+      "google_click_conversion",
+      expect.stringMatching(/^meta_capi_/),
+      "tiktok_event",
+    ]);
+    expect(JSON.stringify(outbox)).not.toMatch(/@|\+549/);
 
     const { data: msgs } = await db
       .from("messages")
@@ -567,7 +572,7 @@ describe("webhook de Mercado Pago", () => {
     const { count: conv } = await db
       .from("outbox")
       .select("id", { count: "exact", head: true })
-      .eq("dedup_key", `capi:deposit:${quote}`);
+      .like("dedup_key", `%:deposit_paid:${quote}`);
     expect(conv).toBe(0);
 
     // Repetir la notificación no crea otra tarea ni otro aviso.
@@ -632,15 +637,15 @@ describe("transferencia y pago de prueba", () => {
     const { count: conv } = await db
       .from("outbox")
       .select("id", { count: "exact", head: true })
-      .eq("dedup_key", `capi:deposit:${quote}`);
-    expect(conv).toBe(1);
+      .like("dedup_key", `%:deposit_paid:${quote}`);
+    expect(conv).toBe(4);
 
     expect((await confirmTransfer(db, input, rec.notices)).status).toBe(
       "duplicate",
     );
   });
 
-  it("pago de prueba de la página simulada: mismo flujo, evento HIPÓTESIS y sin conversiones", async () => {
+  it("pago de prueba de la página simulada: mismo flujo, evento HIPÓTESIS y conversiones marcadas como prueba", async () => {
     process.env.MP_MODE = "mock";
     try {
       const quote = await newQuote({
@@ -671,11 +676,12 @@ describe("transferencia y pago de prueba", () => {
         .eq("dedup_key", `deposit:${quote}`)
         .single();
       expect(ev!.confidence).toBe("hypothesis");
-      const { count } = await db
+      const { data: sent } = await db
         .from("outbox")
-        .select("id", { count: "exact", head: true })
-        .eq("dedup_key", `capi:deposit:${quote}`);
-      expect(count).toBe(0);
+        .select("payload")
+        .like("dedup_key", `%:deposit_paid:${quote}`);
+      expect(sent).toHaveLength(4);
+      for (const o of sent!) expect(o.payload).toMatchObject({ test: true });
     } finally {
       process.env.MP_MODE = "test";
     }

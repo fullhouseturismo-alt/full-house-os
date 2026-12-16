@@ -78,7 +78,17 @@ export const WEB_EVENT_NAMES = [
 
 export type ClickIds = Partial<
   Record<
-    "fbclid" | "gclid" | "ttclid" | "ctwa_clid" | "fbp" | "fbc" | "ga",
+    | "fbclid"
+    | "gclid"
+    | "gbraid"
+    | "wbraid"
+    | "ttclid"
+    | "ctwa_clid"
+    | "fbp"
+    | "fbc"
+    | "ttp"
+    | "ga"
+    | "ga_session",
     string
   >
 >;
@@ -109,6 +119,8 @@ export function confidenceFor(
   if (source !== "web") return "verified";
   return clickIds.fbclid ||
     clickIds.gclid ||
+    clickIds.gbraid ||
+    clickIds.wbraid ||
     clickIds.ttclid ||
     clickIds.ctwa_clid
     ? "verified"
@@ -121,7 +133,7 @@ export function adPlatformFor(
   utm: Utm = {},
 ): "meta" | "google" | "tiktok" | null {
   if (clickIds.fbclid || clickIds.ctwa_clid) return "meta";
-  if (clickIds.gclid) return "google";
+  if (clickIds.gclid || clickIds.gbraid || clickIds.wbraid) return "google";
   if (clickIds.ttclid) return "tiktok";
   const source = utm.utm_source?.toLowerCase() ?? "";
   if (/(meta|facebook|instagram|fb|ig)/.test(source)) return "meta";
@@ -185,7 +197,9 @@ export function eventRow(
     currency: input.currency ?? null,
     confidence: input.confidence ?? confidenceFor(input.source, clickIds),
     dedup_key: input.dedupKey.slice(0, 200),
-    properties: clean(input.properties ?? {}) as { [key: string]: Json | undefined },
+    properties: clean(input.properties ?? {}) as {
+      [key: string]: Json | undefined;
+    },
   };
 }
 

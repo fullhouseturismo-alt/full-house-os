@@ -64,7 +64,7 @@
 
 ### 4. Conversiones salientes
 
-Tarea programada cada minuto `dispatch-outbox`: toma pendientes por lote, llama al adaptador, guarda respuesta, reintenta con espera exponencial hasta 8 intentos, después `dead` con alerta.
+Tarea programada cada minuto `dispatch-outbox`: toma pendientes por lote, llama al adaptador, guarda respuesta, reintenta con espera exponencial hasta 8 intentos, después `dead` con alerta en Sentry y aviso en Inicio. Las conversiones se encolan con `enqueueConversions()` (`src/domain/conversions/`) y las toma `claim_conversions()`, que impide que dos procesos manden la misma. La pantalla Conversiones muestra el estado real y deja enviar en el momento.
 
 ### 5. Ingesta de pauta
 

@@ -11,6 +11,7 @@ import { readSearch, stayRequest } from "@/domain/booking-engine/params";
 import { startWebBooking } from "@/domain/booking-engine/start";
 import { TEXTS } from "@/domain/booking-engine/texts";
 import { track } from "@/domain/events/track";
+import { ClickIdsSchema, UtmSchema } from "@/domain/events/visit-schema";
 import { settleDeposit } from "@/domain/pms/deposit";
 import { HOLD_MINUTES, holdForQuote, tooManyHolds } from "@/domain/pms/hold";
 import { cancelFollowups } from "@/domain/sales/followups";
@@ -39,25 +40,8 @@ const Visit = z
       .optional()
       .catch(undefined),
     url: str(1000),
-    utm: z
-      .object({
-        utm_source: str(200),
-        utm_medium: str(200),
-        utm_campaign: str(200),
-        utm_content: str(200),
-        utm_term: str(200),
-      })
-      .catch({}),
-    clk: z
-      .object({
-        fbclid: str(500),
-        gclid: str(500),
-        ttclid: str(500),
-        fbp: str(200),
-        fbc: str(600),
-        ga: str(100),
-      })
-      .catch({}),
+    utm: UtmSchema.catch({}),
+    clk: ClickIdsSchema.catch({}),
   })
   .catch({ utm: {}, clk: {} });
 

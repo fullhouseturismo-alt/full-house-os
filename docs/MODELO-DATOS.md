@@ -125,7 +125,7 @@ offer_category        food | drinks | kids | spa | experience | upgrade | late_c
 offer_window          booking | pre_arrival_7d | pre_arrival_72h | pre_arrival_24h | arrival_day | first_evening | mid_stay | pre_checkout | post_stay
 ad_platform           meta | google | tiktok
 outbox_kind           meta_capi_web | meta_capi_messaging | google_click_conversion | google_enhanced_conversion | tiktok_event | ga4_event | whatsapp_message | email | channex_ari | meta_custom_audience
-outbox_status         pending | sent | failed | dead
+outbox_status         pending | sent | failed | dead | skipped
 housekeeping_status   dirty | clean | inspected | out_of_service
 contact_channel       whatsapp_session | email | whatsapp_invite | retargeting | whatsapp_template_marketing | whatsapp_template_utility
 contact_purpose       marketing | relationship | service | recovery
@@ -409,8 +409,9 @@ rule_runs          id, org_id, rule_id, target_external_id, evaluated_at, matche
 integrations     id, org_id, property_id, provider (whatsapp | instagram | mercadopago | channex | pxsol | ical | afipsdk | meta_ads | google_ads | tiktok_ads | ga4 | resend),
                  external_ids jsonb (ej. phone_number_id, waba_id, pixel_id), secret_id (Vault), status, last_check_at, last_error
 webhook_events   id, provider, external_id, received_at, payload jsonb, processed_at, error   unique (provider, external_id)
-outbox           id, org_id, kind outbox_kind, payload jsonb, dedup_key unique, status, attempts, next_attempt_at,
-                 last_error, response jsonb, sent_at
+outbox           id, org_id, property_id, kind outbox_kind, payload jsonb, dedup_key unique, status, attempts, next_attempt_at,
+                 last_error, response jsonb, sent_at, simulated
+                 funciones: claim_conversions (solo servidor), conversion_health, click_id_coverage (respetan RLS)
 ai_runs          id, org_id, property_id, purpose, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
                  cost_micros, latency_ms, conversation_id, success, error
 eval_runs        id, suite, prompt_version, cases_total, passed, scores jsonb, report_path

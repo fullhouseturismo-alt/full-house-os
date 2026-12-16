@@ -63,7 +63,9 @@ test.afterAll(async () => {
   await deleteWebHotel(admin, web);
 });
 
-async function visit(page: Page, route: string) {
+/** Cada pantalla en su pestaña: muchas seguidas en la misma dejan al navegador sin recursos. */
+async function visit(from: Page, route: string) {
+  const page = await from.context().newPage();
   const errors: string[] = [];
   const onError = (e: Error) => errors.push(e.message);
   page.on("pageerror", onError);
@@ -83,7 +85,7 @@ async function visit(page: Page, route: string) {
     .soft(width, `${route}: no se va de ancho`)
     .toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
   expect.soft(errors, `${route}: sin errores`).toEqual([]);
-  page.off("pageerror", onError);
+  await page.close();
 }
 
 const of = (access: string) =>

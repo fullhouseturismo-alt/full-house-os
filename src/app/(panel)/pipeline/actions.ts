@@ -3,6 +3,7 @@
 // (RLS); el evento se registra con la clave secreta.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
 import { stageChange } from "@/domain/sales/stage";
 import { getPanelContext } from "@/lib/auth";
@@ -77,6 +78,15 @@ export async function moveOpportunityAction(
         lost_reason: change.patch.lost_reason ?? undefined,
       },
     });
+    if (change.event === "lead_qualified")
+      await enqueueConversions(createServiceClient(), {
+        event: change.event,
+        orgId: opp.org_id,
+        propertyId: opp.property_id,
+        sourceId: opp.id,
+        opportunityId: opp.id,
+        guestId: opp.guest_id,
+      });
   }
   revalidatePath("/pipeline");
   return { ok: true };

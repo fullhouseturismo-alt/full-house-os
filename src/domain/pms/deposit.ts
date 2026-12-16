@@ -5,7 +5,12 @@
 // pago, crea tarea urgente y alerta, y le escribe al huésped con cuidado.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { bookExtras, extrasTotal, readExtras } from "@/domain/booking-engine/confirm";
+import {
+  bookExtras,
+  extrasTotal,
+  readExtras,
+} from "@/domain/booking-engine/confirm";
+import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
 import { stageChange } from "@/domain/sales/stage";
 import { markQuotePaid } from "@/domain/sales/quotes";
@@ -328,41 +333,6 @@ async function reserve(
   return { ok: true, reservationId: created.value.reservationId };
 }
 
-/** Conversión de compra hacia Meta (la despacha dispatch-outbox). Sin datos personales acá. */
-async function enqueueConversion(
-  db: Db,
-  q: LoadedQuote,
-  input: DepositInput,
-  reservationId: string,
-  conversationId: string | null,
-  convChannel: ConvChannel | null,
-) {
-  const messaging = convChannel === "whatsapp" || convChannel === "instagram";
-  await db.from("outbox").upsert(
-    {
-      org_id: q.org_id,
-      kind: messaging ? "meta_capi_messaging" : "meta_capi_web",
-      dedup_key: `capi:deposit:${q.id}`,
-      payload: {
-        event_name: "Purchase",
-        event_id: `deposit:${q.id}`,
-        property_id: q.property_id,
-        guest_id: q.guest_id,
-        reservation_id: reservationId,
-        quote_id: q.id,
-        conversation_id: conversationId,
-        action_source: messaging ? "business_messaging" : "website",
-        messaging_channel: messaging ? convChannel : null,
-        value_cents: input.amountCents,
-        reservation_total_cents: Number(q.total_cents) + extrasTotal(q.extras),
-        currency: input.currency,
-        event_time: (input.paidAt ?? new Date()).toISOString(),
-      } as NonNullable<Json>,
-    },
-    { onConflict: "dedup_key", ignoreDuplicates: true },
-  );
-}
-
 export async function settleDeposit(
   db: Db,
   input: DepositInput,
@@ -493,23 +463,29 @@ export async function settleDeposit(
   await postPaymentToFolio(db, q, input, paymentId, reservationId);
   if (web)
     // La reserva ya está confirmada y cobrada: si fallan los extras, se avisa y se sigue.
-    await bookExtras(db, q, reservationId, items.data.check_in, guestName).catch(
-      async (err: unknown) => {
-        console.error("extras de la reserva web", q.id, err);
-        await db.from("tasks").insert({
-          org_id: q.org_id,
-          property_id: q.property_id,
-          reservation_id: reservationId,
-          type: "request",
-          priority: "high",
-          origin: "system",
-          title: `Cargar a mano los extras de ${guestName ?? "un huésped"}`,
-          details: `Reservó por la web y los extras no se cargaron en su cuenta: ${readExtras(q.extras)
-            .map((e) => `${e.quantity} x ${e.name}`)
-            .join(", ")}.`,
-        });
-      },
-    );
+    await bookExtras(
+      db,
+      q,
+      reservationId,
+      items.data.check_in,
+      guestName,
+    ).catch(async (err: unknown) => {
+      console.error("extras de la reserva web", q.id, err);
+      await db.from("tasks").insert({
+        org_id: q.org_id,
+        property_id: q.property_id,
+        reservation_id: reservationId,
+        type: "request",
+        priority: "high",
+        origin: "system",
+        title: `Cargar a mano los extras de ${guestName ?? "un huésped"}`,
+        details: `Reservó por la web y los extras no se cargaron en su cuenta: ${readExtras(
+          q.extras,
+        )
+          .map((e) => `${e.quantity} x ${e.name}`)
+          .join(", ")}.`,
+      });
+    });
   const { data: res } = await db
     .from("reservations")
     .select("guest_token")
@@ -548,15 +524,21 @@ export async function settleDeposit(
     },
   });
 
-  if (!input.simulated)
-    await enqueueConversion(
-      db,
-      q,
-      input,
-      reservationId,
-      conversationId,
-      convChannel,
-    );
+  // El valor es el total de la reserva, no la seña: así la pauta aprende a traer mejores estadías.
+  await enqueueConversions(db, {
+    event: "deposit_paid",
+    orgId: q.org_id,
+    propertyId: q.property_id,
+    sourceId: q.id,
+    quoteId: q.id,
+    opportunityId: q.opportunity_id,
+    guestId: q.guest_id,
+    conversationId,
+    valueCents: Number(q.total_cents) + extrasTotal(q.extras),
+    currency,
+    occurredAt: paidAt,
+    simulated: input.simulated,
+  });
 
   const guestLink = `${input.appBaseUrl.replace(/\/$/, "")}/g/${guestToken}`;
   let guestNotified = false;

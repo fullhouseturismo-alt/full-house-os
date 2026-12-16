@@ -11,6 +11,7 @@ import {
   type TrackInput,
   type Utm,
 } from "@/domain/events/track";
+import { ClickIdsSchema, UtmSchema } from "@/domain/events/visit-schema";
 import { normalizeEmail, normalizePhone } from "@/domain/identity/normalize";
 import { resolveGuest } from "@/domain/identity/resolve";
 import { rateLimit } from "@/lib/rate-limit";
@@ -22,27 +23,8 @@ const str = (max: number) => z.string().trim().max(max).optional();
 const Body = z.object({
   p: z.string().regex(/^[a-z0-9-]{2,80}$/),
   aid: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
-  utm: z
-    .object({
-      utm_source: str(200),
-      utm_medium: str(200),
-      utm_campaign: str(200),
-      utm_content: str(200),
-      utm_term: str(200),
-    })
-    .partial()
-    .optional(),
-  clk: z
-    .object({
-      fbclid: str(500),
-      gclid: str(500),
-      ttclid: str(500),
-      fbp: str(200),
-      fbc: str(600),
-      ga: str(100),
-    })
-    .partial()
-    .optional(),
+  utm: UtmSchema.optional(),
+  clk: ClickIdsSchema.optional(),
   rc: z
     .string()
     .regex(/^[A-Z0-9]{4,8}$/)
@@ -213,19 +195,17 @@ export async function POST(request: NextRequest) {
   await track(db, events);
 
   if (body.rc && body.e.some((e) => e.n === "whatsapp_click")) {
-    await db
-      .from("tracking_refs")
-      .upsert(
-        {
-          org_id: orgId,
-          property_id: property.id,
-          code: body.rc,
-          anonymous_id: body.aid,
-          utm,
-          click_ids: clickIds,
-        },
-        { onConflict: "org_id,code", ignoreDuplicates: true },
-      );
+    await db.from("tracking_refs").upsert(
+      {
+        org_id: orgId,
+        property_id: property.id,
+        code: body.rc,
+        anonymous_id: body.aid,
+        utm,
+        click_ids: clickIds,
+      },
+      { onConflict: "org_id,code", ignoreDuplicates: true },
+    );
   }
 
   return NextResponse.json(

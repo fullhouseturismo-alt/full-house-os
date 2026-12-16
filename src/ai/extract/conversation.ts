@@ -12,6 +12,7 @@ import {
   EXTRACT_SYSTEM,
 } from "@/ai/prompts/extract";
 import { callClaudeJson } from "@/ai/structured";
+import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
 import {
   INTENTS,
@@ -292,7 +293,7 @@ export async function extractConversation(
       }
     }
     await db.from("opportunities").update(patch).eq("id", opp.id);
-    if (event === "lead_qualified")
+    if (event === "lead_qualified") {
       await track(db, {
         orgId: conv.org_id,
         propertyId: conv.property_id,
@@ -304,6 +305,16 @@ export async function extractConversation(
         channel: conv.channel,
         properties: { opportunity_id: opp.id, by: "extraction" },
       });
+      await enqueueConversions(db, {
+        event,
+        orgId: conv.org_id,
+        propertyId: conv.property_id,
+        sourceId: opp.id,
+        opportunityId: opp.id,
+        guestId: conv.guest_id,
+        conversationId,
+      });
+    }
   }
 
   if (conv.guest_id && Object.keys(plan.guest).length)

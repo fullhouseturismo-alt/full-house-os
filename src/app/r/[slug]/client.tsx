@@ -1,7 +1,6 @@
 "use client";
-// Partes de la web de reservas que corren en el teléfono del huésped: rastreo de la visita, píxel
-// del hotel, buscador de fechas y formulario de datos.
-import Script from "next/script";
+// Partes de la web de reservas que corren en el teléfono del huésped: rastreo de la visita,
+// buscador de fechas y formulario de datos.
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { webTotals } from "@/domain/booking-engine/extras";
@@ -15,7 +14,6 @@ type Fhos = { track: (n: string, p?: object) => void; visit?: () => object };
 declare global {
   interface Window {
     FHOS?: Fhos;
-    fbq?: (...args: unknown[]) => void;
   }
 }
 
@@ -45,24 +43,6 @@ export function Tracker({ view, frame }: { view: boolean; frame: boolean }) {
     return () => ro.disconnect();
   }, [frame]);
   return null;
-}
-
-/** Píxel de Meta del hotel. El eventID es el mismo que sale del servidor, así Meta cuenta uno solo. */
-export function Pixel({
-  id,
-  event,
-}: {
-  id: string;
-  event?: { name: string; id: string; value: number; currency: string };
-}) {
-  const track = event
-    ? `fbq('track',${JSON.stringify(event.name)},${JSON.stringify({ value: event.value, currency: event.currency })},{eventID:${JSON.stringify(event.id)}});`
-    : "";
-  return (
-    <Script id={`meta-${event?.name ?? "vista"}`} strategy="afterInteractive">
-      {`if(!window.fbq){!function(f,b,e,v,n,t,s){n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',${JSON.stringify(id)});}fbq('track','PageView');${track}`}
-    </Script>
-  );
 }
 
 /** Vuelve a pedir la página cada 4 segundos, hasta 2 minutos, mientras se registra el pago. */

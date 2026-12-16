@@ -4,7 +4,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createQuote, previewQuote } from "@/domain/booking/load";
 import type { StayRequest } from "@/domain/booking/stay";
-import { attachAnonymousEvents, track, type ClickIds, type Utm } from "@/domain/events/track";
+import { enqueueConversions } from "@/domain/conversions/enqueue";
+import {
+  attachAnonymousEvents,
+  track,
+  type ClickIds,
+  type Utm,
+} from "@/domain/events/track";
 import { normalizeEmail, normalizePhone } from "@/domain/identity/normalize";
 import { addIdentities, resolveGuest } from "@/domain/identity/resolve";
 import { holdForQuote, tooManyHolds } from "@/domain/pms/hold";
@@ -34,7 +40,13 @@ export type StartInput = {
   unitTypeId: string;
   ratePlanId: string;
   extras: { offerId: string; quantity: number }[];
-  guest: { firstName: string; lastName: string; email: string; phone: string; comment?: string };
+  guest: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    comment?: string;
+  };
   consents: { email: boolean; whatsapp: boolean };
   attribution: Attribution;
   /** Reserva que esta misma persona dejó a medias: se suelta esa fecha y se guarda la nueva. */
@@ -42,8 +54,16 @@ export type StartInput = {
   now?: Date;
 };
 
-export type StartError = "name" | "email" | "phone" | "unavailable" | "unverified" | "invalid" | "busy";
-export type StartResult = { ok: true; quoteId: string } | { ok: false; error: StartError };
+export type StartError =
+  | "name"
+  | "email"
+  | "phone"
+  | "unavailable"
+  | "unverified"
+  | "invalid"
+  | "busy";
+export type StartResult =
+  { ok: true; quoteId: string } | { ok: false; error: StartError };
 
 /** Extra guardado en quotes.extras. */
 export type WebExtra = {
@@ -56,7 +76,13 @@ export type WebExtra = {
   impression_id: string | null;
 };
 
-async function webOpportunity(db: Db, i: StartInput, guestId: string, valueCents: number, now: Date) {
+async function webOpportunity(
+  db: Db,
+  i: StartInput,
+  guestId: string,
+  valueCents: number,
+  now: Date,
+) {
   const iso = now.toISOString();
   const patch = {
     check_in: i.stay.checkIn,
@@ -81,7 +107,10 @@ async function webOpportunity(db: Db, i: StartInput, guestId: string, valueCents
     .limit(1)
     .maybeSingle();
   if (open) {
-    const { error } = await db.from("opportunities").update(patch).eq("id", open.id);
+    const { error } = await db
+      .from("opportunities")
+      .update(patch)
+      .eq("id", open.id);
     if (error) throw new Error(`oportunidad: ${error.message}`);
     return open.id;
   }
@@ -102,7 +131,10 @@ async function webOpportunity(db: Db, i: StartInput, guestId: string, valueCents
   return data.id;
 }
 
-export async function startWebBooking(db: Db, i: StartInput): Promise<StartResult> {
+export async function startWebBooking(
+  db: Db,
+  i: StartInput,
+): Promise<StartResult> {
   const now = i.now ?? new Date();
   const p = i.property;
   const base = { org_id: p.orgId, property_id: p.id };
@@ -126,17 +158,32 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
   };
   const a = i.attribution;
   const ip = a.ip && /^[0-9a-fA-F.:]{3,45}$/.test(a.ip) ? a.ip : null;
-  if (await tooManyHolds(db, p.id, ip, i.previousQuoteId)) return { ok: false, error: "busy" };
+  if (await tooManyHolds(db, p.id, ip, i.previousQuoteId))
+    return { ok: false, error: "busy" };
   const [preview, offers] = await Promise.all([
     previewQuote(db, stay),
     loadWebOffers(db, p.id, p.currency),
   ]);
   if (!preview.ok)
-    return { ok: false, error: preview.reason.startsWith("unknown") ? "invalid" : "unavailable" };
+    return {
+      ok: false,
+      error: preview.reason.startsWith("unknown") ? "invalid" : "unavailable",
+    };
   if (!preview.verified) return { ok: false, error: "unverified" };
   if (preview.depositCents <= 0) return { ok: false, error: "invalid" };
-  const chosen = i.extras.map((e) => ({ ...e, offer: offers.find((o) => o.id === e.offerId) }));
-  if (chosen.some((e) => !e.offer || !Number.isInteger(e.quantity) || e.quantity < 1 || e.quantity > 10))
+  const chosen = i.extras.map((e) => ({
+    ...e,
+    offer: offers.find((o) => o.id === e.offerId),
+  }));
+  if (
+    chosen.some(
+      (e) =>
+        !e.offer ||
+        !Number.isInteger(e.quantity) ||
+        e.quantity < 1 ||
+        e.quantity > 10,
+    )
+  )
     return { ok: false, error: "invalid" };
 
   const { guestId, created } = await resolveGuest(
@@ -155,9 +202,15 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     fbc: a.clickIds?.fbc,
     ga_client_id: a.clickIds?.ga,
   });
-  if (a.anonymousId) await attachAnonymousEvents(db, p.orgId, a.anonymousId, guestId);
-  const { data: g } = await db.from("guests").select("first_name, last_name").eq("id", guestId).single();
-  if (created) await db.from("guests").update({ language: i.lang }).eq("id", guestId);
+  if (a.anonymousId)
+    await attachAnonymousEvents(db, p.orgId, a.anonymousId, guestId);
+  const { data: g } = await db
+    .from("guests")
+    .select("first_name, last_name")
+    .eq("id", guestId)
+    .single();
+  if (created)
+    await db.from("guests").update({ language: i.lang }).eq("id", guestId);
 
   const t = TEXTS[i.lang];
   const consent = (kind: string, text: string) => ({
@@ -171,8 +224,12 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
   });
   const granted = [
     consent("data_processing", t.dataText(p.name)),
-    ...(i.consents.email ? [consent("marketing_email", t.consentEmail(p.name))] : []),
-    ...(i.consents.whatsapp ? [consent("marketing_whatsapp", t.consentWhatsapp(p.name))] : []),
+    ...(i.consents.email
+      ? [consent("marketing_email", t.consentEmail(p.name))]
+      : []),
+    ...(i.consents.whatsapp
+      ? [consent("marketing_whatsapp", t.consentWhatsapp(p.name))]
+      : []),
   ];
   const { error: consentError } = await db.from("consents").insert(granted);
   if (consentError) throw new Error(`consentimientos: ${consentError.message}`);
@@ -182,14 +239,24 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
   const known = [g?.first_name, g?.last_name].filter(Boolean).join(" ");
   const requests = [
     p.engine.benefit && `Beneficio por reservar directo: ${p.engine.benefit}`,
-    known.toLowerCase() !== fullName.toLowerCase() && `Reservó por la web: ${fullName}`,
-    i.guest.comment?.trim() && `Comentario: ${i.guest.comment.trim().slice(0, 500)}`,
+    known.toLowerCase() !== fullName.toLowerCase() &&
+      `Reservó por la web: ${fullName}`,
+    i.guest.comment?.trim() &&
+      `Comentario: ${i.guest.comment.trim().slice(0, 500)}`,
   ].filter(Boolean);
 
   const { data: shown, error: shownError } = offers.length
     ? await db
         .from("offer_impressions")
-        .insert(offers.map((o) => ({ ...base, offer_id: o.id, guest_id: guestId, window: o.window, channel: "web" })))
+        .insert(
+          offers.map((o) => ({
+            ...base,
+            offer_id: o.id,
+            guest_id: guestId,
+            window: o.window,
+            channel: "web",
+          })),
+        )
         .select("id, offer_id")
     : { data: [], error: null };
   if (shownError) throw new Error(`extras: ${shownError.message}`);
@@ -202,7 +269,8 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     impression_id: shown?.find((s) => s.offer_id === e.offerId)?.id ?? null,
   }));
 
-  const cents = (list: WebExtra[]) => list.reduce((s, e) => s + e.quantity * e.unit_price_cents, 0);
+  const cents = (list: WebExtra[]) =>
+    list.reduce((s, e) => s + e.quantity * e.unit_price_cents, 0);
   const totalCents = preview.totalCents + cents(extras);
   const opportunityId = await webOpportunity(db, i, guestId, totalCents, now);
   const q = await createQuote(db, {
@@ -247,7 +315,8 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     .eq("guest_id", guestId)
     .eq("step", "web_2h")
     .eq("status", "scheduled");
-  for (const f of previous ?? []) await cancelFollowups(db, { quoteId: f.quote_id, reason: "replaced" });
+  for (const f of previous ?? [])
+    await cancelFollowups(db, { quoteId: f.quote_id, reason: "replaced" });
   const { error: followupError } = await db.from("quote_followups").insert({
     ...base,
     quote_id: q.quoteId,
@@ -275,28 +344,24 @@ export async function startWebBooking(db: Db, i: StartInput): Promise<StartResul
     clickIds: a.clickIds,
     valueCents: totalCents,
     currency: p.currency,
-    properties: { quote_id: q.quoteId, opportunity_id: opportunityId, language: i.lang },
+    properties: {
+      quote_id: q.quoteId,
+      opportunity_id: opportunityId,
+      language: i.lang,
+    },
   });
-  // Hacia Meta con la misma clave que el píxel de la página (la despacha el circuito del día 11).
-  if (!p.isDemo)
-    await db.from("outbox").upsert(
-      {
-        org_id: p.orgId,
-        kind: "meta_capi_web",
-        dedup_key: `capi:${eventId}`,
-        payload: {
-          event_name: "InitiateCheckout",
-          event_id: eventId,
-          property_id: p.id,
-          guest_id: guestId,
-          quote_id: q.quoteId,
-          action_source: "website",
-          value_cents: totalCents,
-          currency: p.currency,
-          event_time: now.toISOString(),
-        },
-      },
-      { onConflict: "dedup_key", ignoreDuplicates: true },
-    );
+  // Hacia las plataformas, con la misma clave que el píxel de la página.
+  await enqueueConversions(db, {
+    event: "booking_started",
+    orgId: p.orgId,
+    propertyId: p.id,
+    sourceId: q.quoteId,
+    quoteId: q.quoteId,
+    opportunityId,
+    guestId,
+    valueCents: totalCents,
+    currency: p.currency,
+    occurredAt: now,
+  });
   return { ok: true, quoteId: q.quoteId };
 }

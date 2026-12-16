@@ -16,6 +16,8 @@
     "utm_term",
     "fbclid",
     "gclid",
+    "gbraid",
+    "wbraid",
     "ttclid",
   ];
 
@@ -88,11 +90,16 @@
       o = {
         fbclid: at.fbclid,
         gclid: at.gclid,
+        gbraid: at.gbraid,
+        wbraid: at.wbraid,
         ttclid: at.ttclid,
+        ttp: gc("_ttp"),
         fbp: gc("_fbp"),
         fbc: gc("_fbc") || at.fbc,
       };
     if (ga) o.ga = ga.split(".").slice(-2).join(".");
+    var gs = document.cookie.match(/(?:^|; )_ga_[A-Z0-9]+=GS\d\.\d\.s?(\d{9,})/);
+    if (gs) o.ga_session = gs[1];
     for (var k in o) if (!o[k]) delete o[k];
     return o;
   }

@@ -79,17 +79,20 @@ test("cada pantalla del panel avisa si falla una lectura", async ({ page }) => {
     (r) => SCREENS[r]!.access === "panel",
   );
   for (const route of routes) {
-    await openPage(page, SCREENS[route]!.url(ids));
-    if (published || ONLY_PROPERTIES.includes(route)) {
-      await expect.soft(page.locator("h1, h2").first(), route).toBeVisible();
-      await expect.soft(notice(page), route).toHaveCount(0);
+    const tab = await page.context().newPage();
+    await openPage(tab, SCREENS[route]!.url(ids));
+    // Inicio además lee las conversiones rechazadas, así que también avisa.
+    if (published || (route !== "/" && ONLY_PROPERTIES.includes(route))) {
+      await expect.soft(tab.locator("h1, h2").first(), route).toBeVisible();
+      await expect.soft(notice(tab), route).toHaveCount(0);
     } else {
-      await expect.soft(notice(page), route).toContainText(NOTICE);
+      await expect.soft(notice(tab), route).toContainText(NOTICE);
       await expect
-        .soft(page.getByRole("main").getByText(/Todavía no hay|No hay/), route)
+        .soft(tab.getByRole("main").getByText(/Todavía no hay|No hay/), route)
         .toHaveCount(0);
-      await noOverflow(page);
+      await noOverflow(tab);
     }
+    await tab.close();
   }
 });
 

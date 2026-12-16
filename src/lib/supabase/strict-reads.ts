@@ -12,6 +12,8 @@ export const READ_FUNCTIONS = new Set([
   "can_read",
   "can_view_guest_docs",
   "cash_session_expected",
+  "click_id_coverage",
+  "conversion_health",
   "inventory_free",
   "response_times",
   "unit_is_free",

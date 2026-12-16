@@ -6,9 +6,16 @@ export const LANGS = ["es", "en", "pt"] as const;
 export type Lang = (typeof LANGS)[number];
 
 export const langFrom = (v: unknown): Lang =>
-  LANGS.find((l) => l === String(v ?? "").slice(0, 2).toLowerCase()) ?? "es";
+  LANGS.find(
+    (l) =>
+      l ===
+      String(v ?? "")
+        .slice(0, 2)
+        .toLowerCase(),
+  ) ?? "es";
 
-export const HOSTNAME = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
+export const HOSTNAME =
+  /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 
 const text = (max: number) => z.string().trim().max(max).catch("").default("");
 
@@ -24,9 +31,31 @@ export const BookingEngineSettings = z.object({
   /** Regalo por reservar directo. Nunca es una baja de precio. */
   benefit: text(160),
   /** Teléfono para dudas, con código de país. */
-  whatsapp: z.string().regex(/^\+[1-9]\d{6,14}$/).or(z.literal("")).catch("").default(""),
+  whatsapp: z
+    .string()
+    .regex(/^\+[1-9]\d{6,14}$/)
+    .or(z.literal(""))
+    .catch("")
+    .default(""),
   domain: z.string().regex(HOSTNAME).or(z.literal("")).catch("").default(""),
-  meta_pixel_id: z.string().regex(/^\d{5,20}$/).or(z.literal("")).catch("").default(""),
+  meta_pixel_id: z
+    .string()
+    .regex(/^\d{5,20}$/)
+    .or(z.literal(""))
+    .catch("")
+    .default(""),
+  tiktok_pixel_code: z
+    .string()
+    .regex(/^[A-Z0-9]{10,40}$/)
+    .or(z.literal(""))
+    .catch("")
+    .default(""),
+  ga4_measurement_id: z
+    .string()
+    .regex(/^G-[A-Z0-9]{4,20}$/)
+    .or(z.literal(""))
+    .catch("")
+    .default(""),
   /** Texto en castellano -> traducciones. Si el texto cambia, vuelve a verse en castellano. */
   translations: z
     .record(z.string(), z.object({ en: z.string(), pt: z.string() }))
@@ -35,7 +64,9 @@ export const BookingEngineSettings = z.object({
 });
 export type BookingEngineSettings = z.infer<typeof BookingEngineSettings>;
 
-export function bookingEngineSettings(settings: unknown): BookingEngineSettings {
+export function bookingEngineSettings(
+  settings: unknown,
+): BookingEngineSettings {
   const raw =
     settings && typeof settings === "object"
       ? (settings as Record<string, unknown>).booking_engine

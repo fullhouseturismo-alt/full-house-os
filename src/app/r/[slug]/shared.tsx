@@ -8,7 +8,8 @@ import { hotelText, LANGS, readableOn, type Lang } from "@/domain/booking-engine
 import { HTML_LANG, LANG_NAME, TEXTS } from "@/domain/booking-engine/texts";
 import { photoUrl } from "@/lib/photos";
 import { createServiceReader } from "@/lib/supabase/server";
-import { Pixel, Tracker } from "./client";
+import { Tracker } from "./client";
+import { Pixels, type PixelEvent } from "./pixels";
 
 /** Alojamiento publicado. "dominio--x" llega del proxy cuando el hotel usa su propio dominio. */
 export const getWebProperty = cache(async (slug: string): Promise<WebProperty> => {
@@ -35,7 +36,7 @@ export function Shell({
   /** Adentro del marco de la web del hotel: sin encabezado ni pie. */
   frame?: boolean;
   view?: boolean;
-  pixelEvent?: { name: "InitiateCheckout" | "Purchase"; id: string; value: number; currency: string };
+  pixelEvent?: PixelEvent;
   children: ReactNode;
 }) {
   const t = TEXTS[lang];
@@ -56,7 +57,13 @@ export function Shell({
       {/* Después de activarse la página: t.js marca los links y React tiene que encontrarlos intactos. */}
       <Script src="/t.js" data-property={p.slug} strategy="afterInteractive" />
       <Tracker view={view} frame={frame} />
-      {engine.meta_pixel_id && <Pixel id={engine.meta_pixel_id} event={pixelEvent} />}
+      <Pixels
+        // La demo usa el píxel de prueba de Full House, si está cargado.
+        meta={engine.meta_pixel_id || (p.isDemo ? process.env.META_PIXEL_ID : "") || ""}
+        tiktok={engine.tiktok_pixel_code}
+        ga4={engine.ga4_measurement_id}
+        event={pixelEvent}
+      />
       {!frame && (
         <header className="border-b border-border">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">

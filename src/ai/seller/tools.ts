@@ -16,6 +16,7 @@ import {
 } from "@/domain/booking/stay";
 import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
 import { readFailure, type ReadFailure } from "@/ai/seller/read-failure";
+import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
 import { scheduleQuoteFollowups } from "@/domain/sales/followups";
 import { stageChange } from "@/domain/sales/stage";
@@ -26,7 +27,15 @@ import { LOST_REASONS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { strictReads } from "@/lib/supabase/strict-reads";
 
-const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const WEEKDAYS = [
+  "domingo",
+  "lunes",
+  "martes",
+  "miércoles",
+  "jueves",
+  "viernes",
+  "sábado",
+];
 
 /** "domingo 21/02/2027": el día de la semana sale del calendario, no del modelo. */
 export function dayLabel(iso: string): string {
@@ -473,6 +482,17 @@ const handlers: Record<string, Handler> = {
       currency: ctx.currency,
       properties: { quote_id: q.quoteId, by: "ai" },
     });
+    await enqueueConversions(ctx.db, {
+      event: "quote_sent",
+      orgId: ctx.orgId,
+      propertyId: ctx.propertyId,
+      sourceId: q.quoteId,
+      quoteId: q.quoteId,
+      opportunityId: ctx.opportunityId,
+      guestId: ctx.guestId,
+      valueCents: q.totalCents,
+      currency: ctx.currency,
+    });
     // Seguimientos a 24 h, 72 h y 7 días si queda sin seña (docs/AGENTE-VENDEDOR.md).
     await scheduleQuoteFollowups(ctx.db, q.quoteId).catch(() => null);
     return {
@@ -807,6 +827,15 @@ async function moveStage(
         lost_reason: change.patch.lost_reason ?? undefined,
       },
     });
+    if (change.event === "lead_qualified")
+      await enqueueConversions(ctx.db, {
+        event: change.event,
+        orgId: ctx.orgId,
+        propertyId: ctx.propertyId,
+        sourceId: ctx.opportunityId,
+        opportunityId: ctx.opportunityId,
+        guestId: ctx.guestId,
+      });
   }
   return true;
 }
@@ -840,7 +869,9 @@ export async function runSellerTool(
     ctx.effects.readFailed = readFailure(err);
     // Las lecturas fallidas ya quedaron en Sentry con su detalle.
     if (!ctx.effects.readFailed)
-      Sentry.captureException(err, { tags: { area: "vendedor", herramienta: name } });
+      Sentry.captureException(err, {
+        tags: { area: "vendedor", herramienta: name },
+      });
     return {
       result: {
         error: "Falló la herramienta. Decí que lo confirmás y derivá.",

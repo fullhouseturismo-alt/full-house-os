@@ -69,3 +69,36 @@ export function hashIdentity(kind: string, value: string): string {
       : value.trim().toLowerCase();
   return createHash("sha256").update(base).digest("hex");
 }
+
+/** Gmail ignora los puntos y lo que va después de "+": Google pide sacarlos antes de cifrar. */
+function googleEmail(email: string): string {
+  const [local = "", domain = ""] = email.split("@");
+  if (domain !== "gmail.com" && domain !== "googlemail.com") return email;
+  return `${local.replace(/\+.*$/, "").replace(/\./g, "")}@${domain}`;
+}
+
+/**
+ * Email o teléfono cifrados como los pide cada plataforma. Meta: teléfono solo con dígitos (en
+ * celulares argentinos con y sin el 9, porque la gente lo carga de las dos formas). Google y
+ * TikTok: teléfono con "+". Devuelve [] si el dato no sirve.
+ */
+export function hashForPlatform(
+  platform: "meta" | "google" | "tiktok",
+  kind: "email" | "phone",
+  value: string,
+): string[] {
+  const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+  if (kind === "email") {
+    const email = normalizeEmail(value);
+    if (!email) return [];
+    return [sha(platform === "google" ? googleEmail(email) : email)];
+  }
+  const phone = normalizePhone(value);
+  if (!phone) return [];
+  if (platform !== "meta") return [sha(phone)];
+  const digits = phone.slice(1);
+  return [
+    sha(digits),
+    ...(digits.startsWith("549") ? [sha(`54${digits.slice(3)}`)] : []),
+  ];
+}

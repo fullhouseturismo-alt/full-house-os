@@ -79,9 +79,6 @@ export async function saveBookingEngineAction(
     .replace(/\/.*$/, "");
   if (domain && !HOSTNAME.test(domain))
     return no("Revisá el dominio. Ejemplo: reservas.tuhotel.com");
-  const pixel = str(fd, "meta_pixel_id");
-  if (pixel && !/^\d{5,20}$/.test(pixel))
-    return no("El ID del píxel de Meta son solo números.");
   const color = str(fd, "color");
   if (!/^#[0-9a-fA-F]{6}$/.test(color)) return no("Elegí un color.");
   if (domain) {
@@ -101,7 +98,6 @@ export async function saveBookingEngineAction(
     benefit: str(fd, "benefit").slice(0, 160),
     whatsapp,
     domain,
-    meta_pixel_id: pixel,
   });
   if (!(await save(o, next))) return no(FAILED);
   return {

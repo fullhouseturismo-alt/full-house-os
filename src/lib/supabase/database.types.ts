@@ -4209,8 +4209,10 @@ export type Database = {
           next_attempt_at: string
           org_id: string
           payload: NonNullable<Json>
+          property_id: string | null
           response: Json | null
           sent_at: string | null
+          simulated: boolean
           status: Database["public"]["Enums"]["outbox_status"]
           updated_at: string
         }
@@ -4225,8 +4227,10 @@ export type Database = {
           next_attempt_at?: string
           org_id: string
           payload: NonNullable<Json>
+          property_id?: string | null
           response?: Json | null
           sent_at?: string | null
+          simulated?: boolean
           status?: Database["public"]["Enums"]["outbox_status"]
           updated_at?: string
         }
@@ -4240,8 +4244,10 @@ export type Database = {
           next_attempt_at?: string
           org_id?: string
           payload?: NonNullable<Json>
+          property_id?: string | null
           response?: Json | null
           sent_at?: string | null
+          simulated?: boolean
           status?: Database["public"]["Enums"]["outbox_status"]
           updated_at?: string
         }
@@ -4251,6 +4257,13 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outbox_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
             referencedColumns: ["id"]
           },
         ]
@@ -6215,6 +6228,40 @@ export type Database = {
         }
         Returns: number
       }
+      claim_conversions: {
+        Args: { p_limit?: number; p_now?: string; p_property_id?: string }
+        Returns: {
+          attempts: number
+          created_at: string
+          dedup_key: string
+          id: string
+          kind: Database["public"]["Enums"]["outbox_kind"]
+          last_error: string | null
+          next_attempt_at: string
+          org_id: string
+          payload: NonNullable<Json>
+          property_id: string | null
+          response: Json | null
+          sent_at: string | null
+          simulated: boolean
+          status: Database["public"]["Enums"]["outbox_status"]
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outbox"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      click_id_coverage: {
+        Args: { p_property_id: string; p_since: string }
+        Returns: {
+          channel: string
+          leads: number
+          with_click_id: number
+        }[]
+      }
       close_cash_session: {
         Args: {
           p_counted: Json
@@ -6223,6 +6270,16 @@ export type Database = {
           p_user?: string
         }
         Returns: number
+      }
+      conversion_health: {
+        Args: { p_property_id: string; p_since: string }
+        Returns: {
+          kind: Database["public"]["Enums"]["outbox_kind"]
+          last_sent_at: string
+          simulated: boolean
+          status: Database["public"]["Enums"]["outbox_status"]
+          total: number
+        }[]
       }
       create_client_property: {
         Args: {
@@ -6533,7 +6590,7 @@ export type Database = {
         | "email"
         | "channex_ari"
         | "meta_custom_audience"
-      outbox_status: "pending" | "sent" | "failed" | "dead"
+      outbox_status: "pending" | "sent" | "failed" | "dead" | "skipped"
       payment_status:
         | "pending"
         | "approved"
@@ -6781,7 +6838,7 @@ export const Constants = {
         "channex_ari",
         "meta_custom_audience",
       ],
-      outbox_status: ["pending", "sent", "failed", "dead"],
+      outbox_status: ["pending", "sent", "failed", "dead", "skipped"],
       payment_status: [
         "pending",
         "approved",
