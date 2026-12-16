@@ -187,37 +187,31 @@ export async function quoteStayAction(
     return { ok: false, message: INVENTORY_ERROR_TEXT.fechas_invalidas };
   const access = await accessProperty(q.propertyId);
   if (!access) return { ok: false, message: NO_PERMISSION };
-  try {
-    const data = await loadStayData(
-      access.supabase,
-      q.propertyId,
-      q.checkIn,
-      q.checkOut,
-    );
-    const proposal = proposeStay(
-      data,
-      {
-        checkIn: q.checkIn,
-        checkOut: q.checkOut,
-        adults: q.adults,
-        children: q.children,
-        childrenAges: q.childrenAges,
-      },
-      q.unitTypeId,
-      q.ratePlanId,
-    );
-    if (!proposal)
-      return {
-        ok: false,
-        message: "Ese tipo de unidad no es de este alojamiento.",
-      };
-    return { ok: true, value: proposal };
-  } catch {
+  // Si falla una lectura se corta: el formulario avisa y deja reintentar (attempt).
+  const data = await loadStayData(
+    access.supabase,
+    q.propertyId,
+    q.checkIn,
+    q.checkOut,
+  );
+  const proposal = proposeStay(
+    data,
+    {
+      checkIn: q.checkIn,
+      checkOut: q.checkOut,
+      adults: q.adults,
+      children: q.children,
+      childrenAges: q.childrenAges,
+    },
+    q.unitTypeId,
+    q.ratePlanId,
+  );
+  if (!proposal)
     return {
       ok: false,
-      message: "No se pudo cotizar ahora. Podés cargar el precio a mano.",
+      message: "Ese tipo de unidad no es de este alojamiento.",
     };
-  }
+  return { ok: true, value: proposal };
 }
 
 // ------------------------------------------------------------------ huéspedes

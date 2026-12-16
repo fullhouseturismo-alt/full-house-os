@@ -8,6 +8,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { ClientOptions } from "./client";
 import { appUrl, mercadoPagoFor, mpMode } from "./index";
 import { centsToDecimal, MercadoPagoError } from "./types";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -29,10 +30,11 @@ export type PaymentLink = {
  * mismo que la fecha guardada: sin fecha guardada no hay link.
  */
 export async function createDepositLink(
-  db: Db,
+  raw: Db,
   quoteId: string,
   opts: ClientOptions = {},
 ): Promise<PaymentLink | null> {
+  const db = strictReads(raw);
   const { data: quote } = await db
     .from("quotes")
     .select(

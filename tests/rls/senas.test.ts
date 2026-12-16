@@ -19,6 +19,8 @@ vi.mock("next/server", async (orig) => ({
   ...(await orig<typeof import("next/server")>()),
   after: (fn: () => Promise<unknown>) => pending.push(fn()),
 }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const db = adminClient();

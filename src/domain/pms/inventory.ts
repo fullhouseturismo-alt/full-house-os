@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { addDays } from "@/domain/booking/stay";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -202,6 +203,12 @@ export async function createReservation(
     special_requests: r.specialRequests ?? null,
     is_demo: r.isDemo ?? false,
   };
+  // Se lee antes de reservar: si fallara después, la reserva quedaría hecha sin avisar a los canales.
+  const { data: prop } = await strictReads(db)
+    .from("properties")
+    .select("org_id")
+    .eq("id", r.propertyId)
+    .maybeSingle();
   const { data, error } = await db.rpc("reserve_inventory", {
     p_property_id: r.propertyId,
     p_unit_type_id: r.unitTypeId,
@@ -212,13 +219,8 @@ export async function createReservation(
   });
   if (error || !data)
     return { ok: false, error: inventoryError(error), detail: error?.message };
-  const { data: row } = await db
-    .from("reservations")
-    .select("org_id")
-    .eq("id", data)
-    .single();
-  if (row) {
-    await audit(db, row.org_id, actor, "reservation_created", data, {
+  if (prop) {
+    await audit(db, prop.org_id, actor, "reservation_created", data, {
       unit_type_id: r.unitTypeId,
       unit_id: r.unitId ?? null,
       check_in: r.checkIn,
@@ -228,7 +230,7 @@ export async function createReservation(
     });
     await enqueueAriPush(
       db,
-      row.org_id,
+      prop.org_id,
       r.propertyId,
       [r.unitTypeId],
       r.checkIn,
@@ -248,10 +250,11 @@ export type Move = {
 };
 
 export async function moveReservation(
-  db: Db,
+  raw: Db,
   m: Move,
   actor: Actor,
 ): Promise<Result<null>> {
+  const db = strictReads(raw);
   const { data: before } = await db
     .from("reservations")
     .select(
@@ -260,6 +263,13 @@ export async function moveReservation(
     .eq("id", m.reservationId)
     .maybeSingle();
   if (!before) return { ok: false, error: "reserva_inexistente" };
+  const { data: unit } = m.unitId
+    ? await db
+        .from("units")
+        .select("unit_type_id")
+        .eq("id", m.unitId)
+        .maybeSingle()
+    : { data: null };
   const { error } = await db.rpc("move_reservation", {
     p_reservation_id: m.reservationId,
     p_check_in: m.checkIn,
@@ -269,11 +279,21 @@ export async function moveReservation(
   });
   if (error)
     return { ok: false, error: inventoryError(error), detail: error.message };
-  const { data: after } = await db
+  // Ya se movió: si esta lectura falla queda en Sentry, pero a los canales se les avisa igual.
+  const after = await db
     .from("reservations")
     .select("unit_type_id, reservation_units(unit_id)")
     .eq("id", m.reservationId)
-    .single();
+    .single()
+    .then(
+      (r) => r.data,
+      () => null,
+    );
+  const typeAfter =
+    after?.unit_type_id ??
+    m.unitTypeId ??
+    unit?.unit_type_id ??
+    before.unit_type_id;
   await audit(db, before.org_id, actor, "reservation_moved", m.reservationId, {
     from: {
       check_in: before.check_in,
@@ -284,7 +304,7 @@ export async function moveReservation(
     to: {
       check_in: m.checkIn,
       check_out: m.checkOut,
-      unit_type_id: after?.unit_type_id,
+      unit_type_id: typeAfter,
       unit_id: after?.reservation_units[0]?.unit_id ?? null,
     },
   });
@@ -294,7 +314,7 @@ export async function moveReservation(
     db,
     before.org_id,
     before.property_id,
-    [before.unit_type_id, after?.unit_type_id ?? before.unit_type_id],
+    [before.unit_type_id, typeAfter],
     from,
     addDays(to, -1),
     { scope: "availability" },
@@ -305,13 +325,14 @@ export async function moveReservation(
 const ACTIVE: Status[] = ["tentative", "confirmed", "checked_in"];
 
 async function setStatus(
-  db: Db,
+  raw: Db,
   reservationId: string,
   status: Status,
   actor: Actor,
   extra: { cancel_reason?: string; cancelled_at?: string } = {},
   from: Status[] = ACTIVE,
 ): Promise<Result<null>> {
+  const db = strictReads(raw);
   const { data: r } = await db
     .from("reservations")
     .select("org_id, property_id, unit_type_id, check_in, check_out, status")
@@ -399,10 +420,11 @@ export async function markNoShow(
 
 /** Pasa una reserva tentativa a confirmada (seña o garantía). No cambia el inventario. */
 export async function confirmReservation(
-  db: Db,
+  raw: Db,
   reservationId: string,
   actor: Actor,
 ): Promise<Result<null>> {
+  const db = strictReads(raw);
   const { data: r } = await db
     .from("reservations")
     .select("org_id, status")

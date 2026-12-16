@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { toLocalDateString } from "@/lib/dates";
-import { errorText, fetchAllPages } from "@/lib/supabase/pages";
+import { fetchAllPages } from "@/lib/supabase/pages";
 import {
   quoteStay,
   type QuoteData,
@@ -14,6 +14,7 @@ import {
 } from "./quote";
 import { activeHold } from "@/domain/pms/hold";
 import { addDays, type StayRequest } from "./stay";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -24,16 +25,18 @@ export type { RatePlanInfo } from "./quote";
  * Datos del cotizador entre `from` y `to` (el día `to` incluido, para restricciones de salida).
  * Trae las restricciones de todos los canales: el filtro por canal lo hace el cotizador. Con
  * canal, la disponibilidad tiene en cuenta los bloqueos de cupo de ese canal (channel_buffer).
+ * Si falla cualquier lectura, corta: sin un ajuste o una restricción el precio saldría mal.
  * `holdQuoteId`: reserva web a medias de quien mira; la fecha que tiene guardada no le juega en contra.
  */
 export async function loadStayData(
-  db: Db,
+  raw: Db,
   propertyId: string,
   from: string,
   to: string,
   channel?: Channel | null,
   holdQuoteId?: string | null,
 ): Promise<QuoteData> {
+  const db = strictReads(raw);
   const [types, avail, restr, rates, plans, channelAdj, payRules, hold] =
     await Promise.all([
       db
@@ -97,9 +100,6 @@ export async function loadStayData(
     hold?.unitTypeId === typeId && night >= hold.startsOn && night < hold.endsOn
       ? 1
       : 0;
-  if (avail.error) throw new Error(`availability: ${errorText(avail.error)}`);
-  for (const r of [types, restr, rates, plans])
-    if (r.error) throw new Error(`cotizador: ${errorText(r.error)}`);
   return {
     unitTypes: (types.data ?? []).map((t) => ({
       id: t.id,

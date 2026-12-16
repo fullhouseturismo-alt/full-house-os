@@ -22,7 +22,7 @@ import {
 } from "@/domain/booking-engine/texts";
 import { appUrl } from "@/integrations/mercadopago";
 import { photoUrl } from "@/lib/photos";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import { ownQuoteId } from "@/lib/web-hold";
 import { SearchForm } from "./client";
 import {
@@ -90,7 +90,7 @@ export default async function BookingPage({
     }),
   );
   const keep = { ...carry, marco: frame ? "1" : null };
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const req = stayRequest(s);
   const holdQuoteId = await ownQuoteId();
   const [types, found] = await Promise.all([

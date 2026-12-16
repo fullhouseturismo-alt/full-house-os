@@ -30,6 +30,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { GuestPicker, guestPayload, type GuestValue } from "./guest-picker";
 import { isOtaChannel } from "./reservation-style";
 import { attempt } from "@/lib/load-error";
+import { QuoteError } from "@/components/quote-error";
 
 type Channel = Database["public"]["Enums"]["booking_channel"];
 
@@ -145,6 +146,10 @@ export function ReservationForm({
   const [notes, setNotes] = useState("");
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  // No se pudo leer el precio: no hay cotización hasta que se reintente.
+  const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [tries, setTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -160,6 +165,7 @@ export function ReservationForm({
     if (!typeId || !checkIn || !checkOut || nights < 1 || !agesComplete) return;
     let cancelled = false;
     const t = setTimeout(async () => {
+      setQuoting(true);
       const r = await attempt(() =>
         quoteStayAction({
           propertyId,
@@ -173,15 +179,17 @@ export function ReservationForm({
         }),
       );
       if (cancelled) return;
-      if (r.ok) {
-        setProposal(r.value);
-        setQuoteError(null);
-        if (!totalTouched && r.value.totalCents !== null)
-          setTotal(centsToInput(r.value.totalCents));
-      } else {
-        setProposal(null);
-        setQuoteError(r.message);
-      }
+      setQuoting(false);
+      setQuoteFailed(!r.ok && "failed" in r);
+      setProposal(r.ok ? r.value : null);
+      setQuoteError(r.ok ? null : r.message);
+      // Sin precio para estas fechas no queda cargado el de la cotización anterior.
+      if (!totalTouched)
+        setTotal(
+          r.ok && r.value.totalCents !== null
+            ? centsToInput(r.value.totalCents)
+            : "",
+        );
     }, 350);
     return () => {
       cancelled = true;
@@ -200,6 +208,7 @@ export function ReservationForm({
     totalTouched,
     nights,
     agesComplete,
+    tries,
   ]);
 
   const totalCents = total.trim() ? parseMoneyToCents(total) : 0n;
@@ -214,6 +223,10 @@ export function ReservationForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (quoteFailed && !total.trim())
+      return setError(
+        "No se pudo calcular el precio. Tocá Reintentar o cargá el total a mano.",
+      );
     if (totalCents === null || totalCents < 0n)
       return setError("El total no es un monto válido. Ejemplo: 150.000");
     if (paidCents === null || paidCents < 0n)
@@ -474,7 +487,12 @@ export function ReservationForm({
           aria-live="polite"
           data-testid="res-proposal"
         >
-          {quoteError ? (
+          {quoteFailed ? (
+            <QuoteError
+              pending={quoting}
+              retry={() => setTries((n) => n + 1)}
+            />
+          ) : quoteError ? (
             <p>{quoteError}</p>
           ) : !proposal ? (
             <p className="text-muted-foreground">

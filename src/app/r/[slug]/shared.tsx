@@ -7,12 +7,12 @@ import { loadWebProperty, slugForDomain, type WebProperty } from "@/domain/booki
 import { hotelText, LANGS, readableOn, type Lang } from "@/domain/booking-engine/settings";
 import { HTML_LANG, LANG_NAME, TEXTS } from "@/domain/booking-engine/texts";
 import { photoUrl } from "@/lib/photos";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import { Pixel, Tracker } from "./client";
 
 /** Alojamiento publicado. "dominio--x" llega del proxy cuando el hotel usa su propio dominio. */
 export const getWebProperty = cache(async (slug: string): Promise<WebProperty> => {
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const host = slug.startsWith("dominio--") ? slug.slice(9) : null;
   const real = host ? await slugForDomain(db, host) : slug;
   const p = real ? await loadWebProperty(db, real) : null;

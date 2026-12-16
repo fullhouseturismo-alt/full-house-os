@@ -6,6 +6,7 @@ import { z } from "zod";
 import { addDays } from "@/domain/booking/stay";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { enqueueAriPush } from "./inventory";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -29,12 +30,29 @@ const Held = z.object({
     .nullish(),
 });
 
+/** Lo que se guarda, según la cotización. */
+const Stay = z.object({
+  unit_type_id: z.uuid(),
+  check_in: z.string(),
+  check_out: z.string(),
+});
+
 /** Guarda la fecha de una cotización web. `replaces`: la que esta misma persona tenía a medias. */
 export async function holdForQuote(
   db: Db,
   quoteId: string,
   replaces?: string | null,
 ): Promise<HoldResult> {
+  // Se lee antes: si fallara después, la fecha quedaría guardada sin avisar a los canales. Y el bloqueo
+  // puede no estar más al instante, si la reserva entró justo.
+  const { data: q } = await strictReads(db)
+    .from("quotes")
+    .select("org_id, property_id, items")
+    .eq("id", quoteId)
+    .maybeSingle();
+  const stay = Stay.safeParse(q?.items);
+  if (!q || !stay.success) return { ok: false, error: "cotizacion_invalida" };
+  const s = stay.data;
   const { data, error } = await db.rpc("hold_inventory", {
     p_quote_id: quoteId,
     p_minutes: HOLD_MINUTES,
@@ -50,22 +68,15 @@ export async function holdForQuote(
   const held = Held.parse(data);
   if (!held.created) return { ok: true, expiresAt: held.expires_at };
 
-  const { data: b, error: readError } = await db
-    .from("inventory_blocks")
-    .select("org_id, property_id, unit_type_id, unit_id, starts_on, ends_on")
-    .eq("id", held.block_id)
-    .single();
-  if (readError) throw new Error(`guardar la fecha: ${readError.message}`);
   await db.from("audit_log").insert({
-    org_id: b.org_id,
+    org_id: q.org_id,
     action: "web_hold_created",
     entity: "inventory_block",
     entity_id: held.block_id,
     diff: {
       quote_id: quoteId,
-      unit_id: b.unit_id,
-      starts_on: b.starts_on,
-      ends_on: b.ends_on,
+      starts_on: s.check_in,
+      ends_on: s.check_out,
       expires_at: held.expires_at,
       source: "web",
     } as NonNullable<Json>,
@@ -73,8 +84,8 @@ export async function holdForQuote(
   const push = (typeId: string, from: string, to: string, notBefore?: Date) =>
     enqueueAriPush(
       db,
-      b.org_id,
-      b.property_id,
+      q.org_id,
+      q.property_id,
       [typeId],
       from,
       addDays(to, -1),
@@ -83,12 +94,12 @@ export async function holdForQuote(
         notBefore,
       },
     );
-  await push(b.unit_type_id, b.starts_on, b.ends_on);
+  await push(s.unit_type_id, s.check_in, s.check_out);
   // Se manda la disponibilidad real de ese momento: si pagó, sigue cerrada; si no, se reabre.
   await push(
-    b.unit_type_id,
-    b.starts_on,
-    b.ends_on,
+    s.unit_type_id,
+    s.check_in,
+    s.check_out,
     new Date(new Date(held.expires_at).getTime() + REOPEN_MARGIN_MS),
   );
   if (held.released)
@@ -109,10 +120,11 @@ export type ActiveHold = {
 
 /** La fecha guardada y vigente de una cotización, o null. */
 export async function activeHold(
-  db: Db,
+  raw: Db,
   quoteId: string,
   now = new Date(),
 ): Promise<ActiveHold | null> {
+  const db = strictReads(raw);
   const { data, error } = await db
     .from("inventory_blocks")
     .select("unit_type_id, starts_on, ends_on, expires_at")
@@ -133,11 +145,12 @@ export async function activeHold(
 
 /** true si desde esa conexión ya hay demasiadas fechas guardadas en el alojamiento. */
 export async function tooManyHolds(
-  db: Db,
+  raw: Db,
   propertyId: string,
   ip: string | null,
   exceptQuoteId?: string | null,
 ): Promise<boolean> {
+  const db = strictReads(raw);
   if (!ip) return false;
   let q = db
     .from("inventory_blocks")

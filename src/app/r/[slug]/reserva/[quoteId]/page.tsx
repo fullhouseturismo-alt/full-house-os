@@ -26,7 +26,7 @@ import {
   isMercadoPagoMock,
 } from "@/integrations/mercadopago/checkout";
 import { activeHold, HOLD_MINUTES } from "@/domain/pms/hold";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import {
   holdAgainAction,
   simulateWebDepositAction,
@@ -61,7 +61,7 @@ const Items = z.looseObject({
 
 async function loadQuote(p: WebProperty, quoteId: string) {
   if (!z.uuid().safeParse(quoteId).success) return null;
-  const { data: q } = await createServiceClient()
+  const { data: q } = await (await createServiceReader())
     .from("quotes")
     .select(
       "id, status, items, total_cents, deposit_cents, currency, valid_until, language, extras, reservations(guest_token, status)",
@@ -182,7 +182,7 @@ async function status(
   lang: Lang,
   estado: string,
 ): Promise<ReactNode> {
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const t = TEXTS[lang];
   const i = q.items;
   const deposit = moneyText(lang, Number(q.deposit_cents), p.currency);
@@ -338,7 +338,7 @@ async function payButton(
         <p className="text-xs text-muted-foreground">{t.simulated}</p>
       </form>
     );
-  const link = await createDepositLink(createServiceClient(), q.id).catch(
+  const link = await createDepositLink(await createServiceReader(), q.id).catch(
     (err: unknown) => {
       Sentry.captureException(err);
       return null;

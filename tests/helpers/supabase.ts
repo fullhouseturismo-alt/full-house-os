@@ -51,3 +51,19 @@ export async function deleteTestUsers(admin: Db, users: (TestUser | undefined)[]
     if (u) await admin.auth.admin.deleteUser(u.id);
   }
 }
+
+/** Cliente normal en el que una lectura (tabla o función) responde con error, como si la base fallara. */
+export function failingClient(source: string): Db {
+  return createClient<Database>(env("NEXT_PUBLIC_SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: async (input, init) => {
+        const path = new URL(String(input instanceof Request ? input.url : input)).pathname;
+        const read = path.includes("/rpc/") || ["GET", "HEAD"].includes(init?.method ?? "GET");
+        return read && path.endsWith(`/${source}`)
+          ? Response.json({ code: "57014", message: "falla de prueba" }, { status: 500 })
+          : fetch(input, init);
+      },
+    },
+  });
+}

@@ -8,6 +8,7 @@ import { isIsoDate } from "./calendar";
 import { addDays } from "@/domain/booking/stay";
 
 import { BLOCK_SOURCES, type BlockSource } from "./block-kinds";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -74,10 +75,11 @@ async function audit(
 }
 
 export async function createUnitBlock(
-  db: Db,
+  raw: Db,
   b: NewBlock,
   actor: Actor,
 ): Promise<BlockResult<{ blockId: string }>> {
+  const db = strictReads(raw);
   if (!isIsoDate(b.startsOn) || !isIsoDate(b.endsOn) || b.endsOn <= b.startsOn)
     return { ok: false, error: "fechas_invalidas" };
 
@@ -137,10 +139,11 @@ export async function createUnitBlock(
 
 /** Saca un bloqueo cargado a mano. Los que vienen de iCal o Pxsol se sacan en su origen. */
 export async function removeUnitBlock(
-  db: Db,
+  raw: Db,
   blockId: string,
   actor: Actor,
 ): Promise<BlockResult<null>> {
+  const db = strictReads(raw);
   const { data: block } = await db
     .from("inventory_blocks")
     .select(

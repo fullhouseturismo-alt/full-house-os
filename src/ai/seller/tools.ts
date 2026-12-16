@@ -2,6 +2,7 @@
 // trabaja solo sobre el alojamiento y el huésped de esta conversación, y devuelve JSON chico.
 // Lo que una herramienta decide para el resto del turno (derivar, cotización enviada) queda en
 // `effects`, que lee quien corre el turno.
+import * as Sentry from "@sentry/nextjs";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -14,6 +15,7 @@ import {
   type StayRequest,
 } from "@/domain/booking/stay";
 import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
+import { readFailure, type ReadFailure } from "@/ai/seller/read-failure";
 import { track } from "@/domain/events/track";
 import { scheduleQuoteFollowups } from "@/domain/sales/followups";
 import { stageChange } from "@/domain/sales/stage";
@@ -22,6 +24,7 @@ import { createDepositLink } from "@/integrations/mercadopago/checkout";
 import { notifyManager } from "@/integrations/notify-manager";
 import { LOST_REASONS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -65,6 +68,8 @@ export type SellerEffects = {
   toolsUsed: string[];
   /** Hubo una herramienta que dijo que algo no se puede confirmar. */
   needsConfirmation: boolean;
+  /** Falló la lectura de un precio o un dato: se corta el turno y sigue una persona. */
+  readFailed: ReadFailure | null;
 };
 
 export function emptyEffects(): SellerEffects {
@@ -74,6 +79,7 @@ export function emptyEffects(): SellerEffects {
     paymentLinks: [],
     toolsUsed: [],
     needsConfirmation: false,
+    readFailed: null,
   };
 }
 
@@ -489,7 +495,7 @@ const handlers: Record<string, Handler> = {
 
   async create_payment_link(ctx, input) {
     const { quote_id } = z.object({ quote_id: z.uuid() }).parse(input);
-    const { data: quote } = await ctx.db
+    const { data: quote } = await strictReads(ctx.db)
       .from("quotes")
       .select("id, availability_verified")
       .eq("id", quote_id)
@@ -518,7 +524,7 @@ const handlers: Record<string, Handler> = {
     const { reason } = z
       .object({ reason: z.enum(["price", "doubt", "comparison", "date"]) })
       .parse(input);
-    const { data: offers } = await ctx.db
+    const { data: offers } = await strictReads(ctx.db)
       .from("offers")
       .select("name, description, price_cents, category")
       .eq("property_id", ctx.propertyId)
@@ -705,7 +711,7 @@ const handlers: Record<string, Handler> = {
 
   async get_stay_info(ctx) {
     if (!ctx.guestId) return { error: "No hay reserva asociada" };
-    const { data: r } = await ctx.db
+    const { data: r } = await strictReads(ctx.db)
       .from("reservations")
       .select(
         "check_in, check_out, status, total_cents, paid_cents, currency, unit_types(name)",
@@ -831,6 +837,10 @@ export async function runSellerTool(
         },
         isError: true,
       };
+    ctx.effects.readFailed = readFailure(err);
+    // Las lecturas fallidas ya quedaron en Sentry con su detalle.
+    if (!ctx.effects.readFailed)
+      Sentry.captureException(err, { tags: { area: "vendedor", herramienta: name } });
     return {
       result: {
         error: "Falló la herramienta. Decí que lo confirmás y derivá.",

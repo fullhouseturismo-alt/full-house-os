@@ -3,6 +3,7 @@
 // Las escrituras (insert, update, delete y funciones que guardan) siguen devolviendo { error }.
 import * as Sentry from "@sentry/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import type { Database } from "./database.types";
 
 /** Funciones de la base que solo leen. Las demás las revisa quien las llama. */
@@ -11,7 +12,9 @@ export const READ_FUNCTIONS = new Set([
   "can_read",
   "can_view_guest_docs",
   "cash_session_expected",
+  "inventory_free",
   "response_times",
+  "unit_is_free",
 ]);
 
 /** Se pidió una página que ya no existe: no hay filas, no es una falla. */
@@ -44,6 +47,12 @@ export function failRead(
     tags: { tipo: "lectura", tabla: source, codigo: code },
     fingerprint: ["lectura", source, code],
   });
+  // En Vercel la función se puede apagar al responder: se espera a que el aviso salga.
+  try {
+    after(() => Sentry.flush(2000));
+  } catch {
+    // Fuera de un pedido (tareas en segundo plano) lo espera src/trigger/init.ts.
+  }
   console.error(e.message);
   throw e;
 }
@@ -74,7 +83,8 @@ function guard<Q extends object>(
 }
 
 /**
- * Hace estrictas las lecturas de un cliente. `fails` es solo para las pruebas: dice qué lecturas
+ * Devuelve el mismo cliente con las lecturas estrictas, sin tocar el original. Lo que calcula precios
+ * o disponibilidad lo usa siempre, venga de donde venga el cliente. `fails` es solo para las pruebas: dice qué lecturas
  * tienen que fallar, y se le pide a la base algo que no existe.
  */
 export function strictReads(
@@ -86,7 +96,7 @@ export function strictReads(
     select: (...a: unknown[]) => object;
   };
   const rpc = client.rpc.bind(client) as (f: string, ...a: unknown[]) => object;
-  return Object.assign(client, {
+  return Object.assign(Object.create(client) as typeof client, {
     from(table: string) {
       const q = from(table);
       const read = from(fails(table) ? missing : table);

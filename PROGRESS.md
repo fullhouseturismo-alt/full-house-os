@@ -7,7 +7,7 @@
 - **Próximo comando:** `/siguiente` (día 11: circuito cerrado de conversiones)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
-- **Última actualización:** 15/12/2026
+- **Última actualización:** 16/12/2026
 
 ## Plan de 19 días
 

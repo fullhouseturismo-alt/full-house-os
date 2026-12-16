@@ -23,6 +23,7 @@ import {
   type RatePlanTarget,
 } from "./channex-ari";
 import { UUID_RE, type ChannexPort } from "./channex-port";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 // Lo usan también los tests de certificación.
 export { fetchAllPages };
@@ -63,9 +64,10 @@ export type ChannexConnection = {
 
 /** Conexión de Channex usable (activa y con id real de Channex), o null. */
 export async function activeChannexConnection(
-  db: Db,
+  raw: Db,
   propertyId: string,
 ): Promise<ChannexConnection | null> {
+  const db = strictReads(raw);
   const { data } = await db
     .from("channel_connections")
     .select("id, org_id, property_id, external_property_id, status")
@@ -84,9 +86,10 @@ type Mappings = {
 };
 
 export async function loadMappings(
-  db: Db,
+  raw: Db,
   connectionId: string,
 ): Promise<Mappings> {
+  const db = strictReads(raw);
   const { data } = await db
     .from("channel_mappings")
     .select("local_kind, local_id, unit_type_id, external_id, meta")
@@ -125,7 +128,8 @@ export function todayIn(tz: string, now: Date = new Date()): string {
 }
 
 /** Pedidos a cada endpoint ARI de esta propiedad en el último minuto. */
-async function recentCalls(db: Db, propertyId: string, now: Date) {
+async function recentCalls(raw: Db, propertyId: string, now: Date) {
+  const db = strictReads(raw);
   const { data } = await db
     .from("ari_sync_log")
     .select("response")
@@ -162,10 +166,11 @@ export type PushRequest = {
 };
 
 export async function pushAri(
-  db: Db,
+  raw: Db,
   port: ChannexPort,
   req: PushRequest,
 ): Promise<PushOutcome> {
+  const db = strictReads(raw);
   const now = req.now ?? new Date();
   const conn = await activeChannexConnection(db, req.propertyId);
   if (!conn)
@@ -270,7 +275,6 @@ export async function pushAri(
         .range(a, b),
     ),
   ]);
-  if (avail.error) throw avail.error;
 
   const { availability: availabilityValues, restrictions: restrictionValues } =
     buildAriCalls({
@@ -386,11 +390,12 @@ export async function pushAri(
 
 /** Sincronización completa: todos los tipos, de hoy a FULL_SYNC_DAYS días. */
 export async function fullSync(
-  db: Db,
+  raw: Db,
   port: ChannexPort,
   propertyId: string,
   now: Date = new Date(),
 ): Promise<PushOutcome> {
+  const db = strictReads(raw);
   const { data: prop } = await db
     .from("properties")
     .select("timezone")
@@ -453,7 +458,7 @@ export function backoffSeconds(attempt: number): number {
 }
 
 export async function dispatchAriOutbox(
-  db: Db,
+  raw: Db,
   port: ChannexPort,
   /** orgId: solo la cola de esa organización (tests y acciones de un hotel). */
   opts: {
@@ -464,6 +469,7 @@ export async function dispatchAriOutbox(
     quietSeconds?: number;
   } = {},
 ): Promise<DispatchSummary> {
+  const db = strictReads(raw);
   const now = opts.now ?? new Date();
   let query = db
     .from("outbox")

@@ -22,7 +22,7 @@ import {
 } from "@/integrations/mercadopago/checkout";
 import { HOLD_COOKIE, ownQuoteId } from "@/lib/web-hold";
 import { rateLimit } from "@/lib/rate-limit";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 
 export type StartState = {
   error: string;
@@ -71,7 +71,7 @@ function parseVisit(raw: string) {
 
 /** Con la fecha ya guardada: este navegador la recuerda y se pide el link, que vence a la misma hora. */
 async function afterHold(
-  db: ReturnType<typeof createServiceClient>,
+  db: Awaited<ReturnType<typeof createServiceReader>>,
   quoteId: string,
 ) {
   (await cookies()).set(HOLD_COOKIE, quoteId, {
@@ -95,8 +95,13 @@ export async function startBookingAction(
     const v = fd.get(k);
     return typeof v === "string" ? v : "";
   };
-  const db = createServiceClient();
-  const property = await loadWebProperty(db, get("slug"));
+  const db = await createServiceReader();
+  let readFailed = false;
+  const property = await loadWebProperty(db, get("slug")).catch(() => {
+    // Ya quedó en Sentry. Se avisa en el formulario, sin perder lo cargado.
+    readFailed = true;
+    return null;
+  });
   const search = readSearch(
     {
       in: get("in"),
@@ -117,6 +122,7 @@ export async function startBookingAction(
       ),
     ),
   });
+  if (readFailed) return fail("server");
   const stay = stayRequest(search);
   const ids = z
     .object({ type: z.uuid(), plan: z.uuid() })
@@ -180,7 +186,7 @@ export async function startBookingAction(
 async function webQuote(fd: FormData) {
   const id = z.uuid().safeParse(fd.get("quoteId"));
   if (!id.success) return null;
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const { data } = await db
     .from("quotes")
     .select(

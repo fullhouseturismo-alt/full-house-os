@@ -15,6 +15,7 @@ import {
   createReservation,
   type InventoryError,
 } from "./inventory";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -149,7 +150,8 @@ function shortDate(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
-async function loadQuote(db: Db, quoteId: string) {
+async function loadQuote(raw: Db, quoteId: string) {
+  const db = strictReads(raw);
   const { data } = await db
     .from("quotes")
     .select(
@@ -164,7 +166,7 @@ type LoadedQuote = NonNullable<Awaited<ReturnType<typeof loadQuote>>>;
 
 /** Registra el pago. Si ya existía, dice si ya se procesó, si está en curso o si hay que retomarlo. */
 async function claimPayment(
-  db: Db,
+  raw: Db,
   q: LoadedQuote,
   input: DepositInput,
 ): Promise<
@@ -172,6 +174,7 @@ async function claimPayment(
   | { kind: "duplicate" | "in_progress"; paymentId: string }
   | { kind: "reused" }
 > {
+  const db = strictReads(raw);
   const { data, error } = await db
     .from("payments")
     .insert({
@@ -271,7 +274,7 @@ async function postPaymentToFolio(
 
 /** Reserva para la cotización: confirma la tentativa si existe; si no, la crea por el candado. */
 async function reserve(
-  db: Db,
+  raw: Db,
   q: LoadedQuote,
   items: z.infer<typeof QuoteItems>,
   input: DepositInput,
@@ -279,6 +282,7 @@ async function reserve(
 ): Promise<
   { ok: true; reservationId: string } | { ok: false; error: InventoryError }
 > {
+  const db = strictReads(raw);
   const actor = {
     userId: input.confirmedBy ?? null,
     source: "payment" as const,

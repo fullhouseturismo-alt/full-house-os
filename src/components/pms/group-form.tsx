@@ -26,6 +26,7 @@ import {
   type FormUnitType,
 } from "./reservation-form";
 import { attempt } from "@/lib/load-error";
+import { QuoteError } from "@/components/quote-error";
 
 type Channel = Database["public"]["Enums"]["booking_channel"];
 
@@ -76,6 +77,7 @@ export function GroupForm({
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<Line[]>([newLine(1), newLine(2)]);
   const [error, setError] = useState<string | null>(null);
+  const [quoteFailed, setQuoteFailed] = useState(false);
   const [result, setResult] = useState<GroupResult | null>(null);
   const [pending, start] = useTransition();
 
@@ -85,6 +87,7 @@ export function GroupForm({
   function quoteAll() {
     setError(null);
     start(async () => {
+      const totals = new Map<number, string>();
       for (const l of lines) {
         const r = await attempt(() =>
           quoteStayAction({
@@ -98,10 +101,14 @@ export function GroupForm({
             childrenAges: [],
           }),
         );
+        // Si falla una lectura no se carga ningún precio: ni siquiera los que ya se calcularon.
+        if (!r.ok && "failed" in r) return setQuoteFailed(true);
         if (r.ok && r.value.totalCents !== null)
-          update(l.key, { total: centsToInput(r.value.totalCents) });
+          totals.set(l.key, centsToInput(r.value.totalCents));
         else if (!r.ok) setError(r.message);
       }
+      setQuoteFailed(false);
+      for (const [key, total] of totals) update(key, { total });
     });
   }
 
@@ -115,6 +122,10 @@ export function GroupForm({
       children: l.children,
       totalCents: l.total.trim() ? parseMoneyToCents(l.total) : 0n,
     }));
+    if (quoteFailed && lines.some((l) => !l.total.trim()))
+      return setError(
+        "No se pudo calcular el precio. Tocá Reintentar o cargá los totales a mano.",
+      );
     if (items.some((i) => i.totalCents === null || i.totalCents < 0n))
       return setError(
         "Hay un total que no es un monto válido. Ejemplo: 150.000",
@@ -325,6 +336,11 @@ export function GroupForm({
             Calcular precios de tarifa
           </Button>
         </div>
+        {quoteFailed && (
+          <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+            <QuoteError pending={pending} retry={quoteAll} />
+          </div>
+        )}
         <ol className="space-y-3">
           {lines.map((l, i) => {
             const type = unitTypes.find((t) => t.id === l.unitTypeId);

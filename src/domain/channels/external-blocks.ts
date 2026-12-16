@@ -8,6 +8,7 @@ import { track } from "@/domain/events/track";
 import { addDays } from "@/domain/booking/stay";
 import { enqueueAriPush } from "@/domain/pms/inventory";
 import type { Database } from "@/lib/supabase/database.types";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -137,6 +138,8 @@ type Clash = {
   block: IncomingBlock;
   reservationId: string | null;
   unitId: string | null;
+  /** No se pudo leer si choca: lo mira una persona. */
+  unchecked?: boolean;
 };
 
 function ddmm(iso: string): string {
@@ -202,7 +205,8 @@ async function insertBlocks(
 }
 
 /** Reservas propias activas que chocan con el bloqueo, o el tipo vendido de más. */
-async function findClashes(db: Db, b: IncomingBlock): Promise<Clash[]> {
+async function findClashes(raw: Db, b: IncomingBlock): Promise<Clash[]> {
+  const db = strictReads(raw);
   const out: Clash[] = [];
   if (b.unitId) {
     const { data } = await db
@@ -263,7 +267,7 @@ async function raiseClash(
   notices: OverbookingNotices,
 ): Promise<boolean> {
   const ref =
-    `${scope.source}:${scope.feedId ?? scope.propertyId}:${c.block.uid}:${c.block.startsOn}:${c.block.endsOn}:${c.reservationId ?? "tipo"}`.slice(
+    `${scope.source}:${scope.feedId ?? scope.propertyId}:${c.block.uid}:${c.block.startsOn}:${c.block.endsOn}:${c.unchecked ? "sin-revisar" : (c.reservationId ?? "tipo")}`.slice(
       0,
       500,
     );
@@ -300,12 +304,24 @@ async function raiseClash(
       unit_id: c.unitId,
       reservation_id: c.reservationId,
       source_ref: ref,
-      title: `Posible doble venta en ${where} (${stay})`,
-      details: `${scope.originLabel} marca ocupadas noches que ya están vendidas acá. No se borró nada. Confirmá con la otra plataforma: si es la misma reserva cargada dos veces, resolvé la alerta; si no, reubicá a uno de los huéspedes.`,
+      title: c.unchecked
+        ? `Revisar si hay doble venta en ${where} (${stay})`
+        : `Posible doble venta en ${where} (${stay})`,
+      details: c.unchecked
+        ? `${scope.originLabel} marca ocupadas esas noches y no se pudo revisar si ya estaban vendidas acá. Miralas en el calendario.`
+        : `${scope.originLabel} marca ocupadas noches que ya están vendidas acá. No se borró nada. Confirmá con la otra plataforma: si es la misma reserva cargada dos veces, resolvé la alerta; si no, reubicá a uno de los huéspedes.`,
       due_at: new Date(Date.now() + 30 * 60_000).toISOString(),
     })
     .select("id")
     .single();
+  if (c.unchecked) {
+    await notices.manager({
+      orgId: scope.orgId,
+      propertyId: scope.propertyId,
+      text: `${scope.originLabel} ocupa ${where} del ${stay} y no se pudo revisar si esas noches ya estaban vendidas. Miralas en el calendario.`,
+    });
+    return true;
+  }
   await db.from("overbooking_alerts").insert({
     org_id: scope.orgId,
     property_id: scope.propertyId,
@@ -386,7 +402,11 @@ export async function applyExternalBlocks(
   // entonces el candado no deja vender esas noches).
   let clashes = 0;
   for (const b of [...diff.toInsert, ...diff.toUpdate.map((u) => u.block)]) {
-    for (const c of await findClashes(db, b)) {
+    // Si no se pudo revisar, no se da por bueno: queda una tarea para mirarlo a mano.
+    const found = await findClashes(db, b).catch((): Clash[] => [
+      { block: b, reservationId: null, unitId: b.unitId, unchecked: true },
+    ]);
+    for (const c of found) {
       if (await raiseClash(db, scope, c, notices)) clashes++;
     }
   }

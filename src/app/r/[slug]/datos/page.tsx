@@ -12,7 +12,7 @@ import {
 import { loadWebOffers, WEB_CHANNEL } from "@/domain/booking-engine/search";
 import { hotelText } from "@/domain/booking-engine/settings";
 import { dayText, TEXTS } from "@/domain/booking-engine/texts";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import { ownQuoteId } from "@/lib/web-hold";
 import { GuestStep } from "../client";
 import {
@@ -49,7 +49,7 @@ export default async function GuestPage({
   const back = `/r/${p.slug}?${searchQuery(s)}`;
   if (!req || !ids.success) redirect(back);
   const { type, plan } = ids.data;
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const holdQuoteId = await ownQuoteId();
   const [q, offers, policy] = await Promise.all([
     previewQuote(db, {

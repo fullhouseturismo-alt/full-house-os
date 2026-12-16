@@ -8,6 +8,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import type { ExportEvent } from "@/integrations/ical/generator";
 import type { Database } from "@/lib/supabase/database.types";
 import { fetchAllPages } from "@/lib/supabase/pages";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -28,10 +29,11 @@ const ACTIVE = ["tentative", "confirmed", "checked_in"] as const;
 
 /** Arma los eventos de exportación de la unidad del token, o null si el token no sirve. */
 export async function loadIcalExport(
-  db: Db,
+  raw: Db,
   token: string,
   now: Date = new Date(),
 ): Promise<IcalExport | null> {
+  const db = strictReads(raw);
   if (!isExportToken(token)) return null;
   const { data: feed } = await db
     .from("ical_feeds")

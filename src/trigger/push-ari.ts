@@ -9,6 +9,7 @@ import { logger, queue, schedules, wait } from "@trigger.dev/sdk";
 import { dispatchAriOutbox, fullSync } from "@/domain/channels/channex-push";
 import { channexApi, channexMode } from "@/integrations/channex";
 import { createServiceClient } from "@/lib/supabase/service";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 // Al cargar las tareas se ve con qué Channex trabajan (solo el modo, nunca la clave).
 console.log(`[channex] modo: ${channexMode()}`);
@@ -23,7 +24,7 @@ export const pushAriTask = schedules.task({
   queue: ariQueue,
   maxDuration: 120,
   run: async () => {
-    const db = createServiceClient();
+    const db = strictReads(createServiceClient());
     const { count } = await db
       .from("channel_connections")
       .select("id", { count: "exact", head: true })
@@ -58,7 +59,7 @@ export const channexFullSyncTask = schedules.task({
   queue: ariQueue,
   maxDuration: 1800,
   run: async () => {
-    const db = createServiceClient();
+    const db = strictReads(createServiceClient());
     const { client } = channexApi();
     const { data: conns } = await db
       .from("channel_connections")

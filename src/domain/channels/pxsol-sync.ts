@@ -13,6 +13,7 @@ import {
   type OverbookingNotices,
   type SyncSummary,
 } from "./external-blocks";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -77,10 +78,11 @@ type Connection = {
 };
 
 async function syncProperty(
-  db: Db,
+  raw: Db,
   c: Connection,
   deps: PxsolSyncDeps,
 ): Promise<PxsolSyncResult> {
+  const db = strictReads(raw);
   const now = deps.now ?? new Date();
   const tz = c.properties?.timezone ?? "America/Argentina/Buenos_Aires";
   const today = formatInTimeZone(now, tz, "yyyy-MM-dd");

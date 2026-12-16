@@ -7,6 +7,7 @@ import { quoteStay, type QuoteData, type QuoteFailure, type StayQuote } from "@/
 import { addDays, nearestAlternatives, type StayRequest } from "@/domain/booking/stay";
 import type { Database } from "@/lib/supabase/database.types";
 import { chargedWithDeposit } from "./extras";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 export const WEB_CHANNEL = "direct_web" as const;
@@ -75,7 +76,8 @@ export type UnitTypeCard = {
   photos: string[];
 };
 
-export async function loadUnitTypes(db: Db, propertyId: string): Promise<UnitTypeCard[]> {
+export async function loadUnitTypes(raw: Db, propertyId: string): Promise<UnitTypeCard[]> {
+  const db = strictReads(raw);
   const { data, error } = await db
     .from("unit_types")
     .select("id, name, description, max_occupancy, amenities, photos, units(id)")
@@ -107,7 +109,8 @@ export type WebOffer = {
 };
 
 /** Extras que se pueden sumar antes de llegar, en la moneda del alojamiento. */
-export async function loadWebOffers(db: Db, propertyId: string, currency: string): Promise<WebOffer[]> {
+export async function loadWebOffers(raw: Db, propertyId: string, currency: string): Promise<WebOffer[]> {
+  const db = strictReads(raw);
   const { data, error } = await db
     .from("offers")
     .select("id, name, description, price_cents, windows, category, pay_at_property")

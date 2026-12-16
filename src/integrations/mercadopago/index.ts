@@ -13,6 +13,7 @@ import {
 } from "./client";
 import { mockCreateOrder } from "./mock";
 import { MercadoPagoError, type MpOrder } from "./types";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -41,10 +42,11 @@ export function appUrl(): string {
 
 /** Adaptador de Mercado Pago para un alojamiento. */
 export async function mercadoPagoFor(
-  db: Db,
+  raw: Db,
   propertyId: string,
   opts: ClientOptions = {},
 ): Promise<MpGateway> {
+  const db = strictReads(raw);
   const mode = mpMode();
   const mock: MpGateway = {
     kind: "mock",

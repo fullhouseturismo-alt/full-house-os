@@ -34,12 +34,14 @@ import { formatMoney } from "@/lib/money";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import type { Database } from "@/lib/supabase/database.types";
 import { filterReply } from "./filter";
+import { failureText, readFailure } from "./read-failure";
 import {
   emptyEffects,
   runSellerTool,
   SELLER_TOOLS,
   type SellerContext,
 } from "./tools";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 type MessageParam = Anthropic.Beta.BetaMessageParam;
@@ -114,7 +116,7 @@ function localNow(now: Date, tz: string): string {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function loadFacts(
-  db: Db,
+  raw: Db,
   property: {
     id: string;
     name: string;
@@ -126,6 +128,7 @@ export async function loadFacts(
   settings: BotSettings,
   today: string,
 ): Promise<PropertyFacts> {
+  const db = strictReads(raw);
   const currency = property.currency === "USD" ? "USD" : "ARS";
   const until = addDays(today, 90);
   const [knowledge, policies, types, plans, rates, rules, offers] =
@@ -403,10 +406,24 @@ export async function runSellerTurn(
 
   const tz = property.timezone || "America/Argentina/Buenos_Aires";
   const today = localDate(now, tz);
-  const facts = await loadFacts(db, property, conv.channel, settings, today);
+  const effects = emptyEffects();
+  // Sin las tarifas o las políticas no se contesta: el vendedor creería que no hay.
+  const facts = await loadFacts(
+    db,
+    property,
+    conv.channel,
+    settings,
+    today,
+  ).catch((err: unknown) => {
+    effects.readFailed = readFailure(err);
+    if (!effects.readFailed) throw err;
+    return null;
+  });
   const referral = (conv.referral ?? null) as { headline?: string } | null;
   const g = conv.guests;
-  const system: Anthropic.Beta.BetaTextBlockParam[] = [
+  const system = (
+    facts: PropertyFacts,
+  ): Anthropic.Beta.BetaTextBlockParam[] => [
     {
       type: "text",
       text: sellerStaticPrompt(facts, settings),
@@ -461,7 +478,7 @@ export async function runSellerTurn(
     guestId: conv.guest_id,
     opportunityId: opp?.id ?? null,
     settings,
-    effects: emptyEffects(),
+    effects,
   };
 
   // WhatsApp: marca de leído con "escribiendo..." mientras se arma la respuesta.
@@ -475,7 +492,7 @@ export async function runSellerTurn(
 
   const messages = await buildHistory(db, history);
   if (!messages.length) return { status: "skipped", reason: "not_awaiting" };
-  const call = (msgs: MessageParam[]) =>
+  const call = (facts: PropertyFacts, msgs: MessageParam[]) =>
     callClaude(
       {
         db,
@@ -488,7 +505,7 @@ export async function runSellerTurn(
       {
         model: modelFor("seller"),
         max_tokens: 4000,
-        system,
+        system: system(facts),
         messages: msgs,
         tools: SELLER_TOOLS,
         effort: "low",
@@ -498,9 +515,10 @@ export async function runSellerTurn(
   let lastRunId: string | null = null;
   let final: Anthropic.Beta.BetaMessage | null = null;
   try {
-    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    for (let round = 0; facts && round < MAX_TOOL_ROUNDS; round++) {
       // En la última vuelta se le pide que conteste ya, para no perder una cotización hecha.
       const { message, runId } = await call(
+        facts,
         round === MAX_TOOL_ROUNDS - 1
           ? [
               ...messages,
@@ -535,6 +553,7 @@ export async function runSellerTurn(
       });
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const t of toolUses) {
+        if (effects.readFailed) break;
         const { result, isError } = await runSellerTool(ctx, t.name, t.input);
         results.push({
           type: "tool_result",
@@ -543,6 +562,7 @@ export async function runSellerTurn(
           is_error: isError || undefined,
         });
       }
+      if (effects.readFailed) break;
       messages.push({ role: "user", content: results });
     }
   } catch (err) {
@@ -552,16 +572,38 @@ export async function runSellerTurn(
     };
   }
 
+  // No se pudo leer un precio o un dato: texto fijo y sigue una persona.
+  const failed = effects.readFailed;
+  if (failed)
+    effects.handoff = {
+      reason: "Falló la lectura de un dato",
+      urgency: "alta",
+      summary:
+        failed === "price"
+          ? `No se pudo leer el precio o la disponibilidad. Le dijimos que se lo confirmamos en unos minutos. Preguntó: "${(lastIn?.body ?? lastIn?.transcript ?? "").slice(0, 200)}"`
+          : `No se pudo leer un dato del alojamiento o de su reserva. Le dijimos que se lo confirmamos en unos minutos. Preguntó: "${(lastIn?.body ?? lastIn?.transcript ?? "").slice(0, 200)}"`,
+    };
+
   // Texto final, con una sola regeneración si no pasa el filtro.
-  let text = final ? textOf(final) : "";
+  let text = failed
+    ? failureText(
+        failed,
+        history
+          .filter((m) => m.direction === "in")
+          .map((m) => m.body ?? m.transcript ?? "")
+          .join(" "),
+      )
+    : final
+      ? textOf(final)
+      : "";
   // Si en el turno se generó un link de seña, la respuesta tiene que traerlo.
-  const requiredLinks = ctx.effects.paymentLinks;
+  const requiredLinks = failed ? [] : ctx.effects.paymentLinks;
   let filtered = filterReply(
     text || "Dejame confirmarlo con el equipo y te escribo en un rato.",
     { requiredLinks: text ? requiredLinks : [] },
   );
-  if (!filtered.ok && final) {
-    const retry = await call([
+  if (!filtered.ok && final && facts) {
+    const retry = await call(facts, [
       ...messages,
       {
         role: "assistant",
@@ -589,7 +631,9 @@ export async function runSellerTurn(
     ctx.effects.toolsUsed.every((t) => COPILOT_SAFE.has(t));
   const send =
     filtered.ok &&
-    (mode === "autopilot" || (mode === "copilot" && copilotCanSend));
+    (mode === "autopilot" ||
+      // El texto fijo no promete ningún precio: en copiloto también sale solo.
+      (mode === "copilot" && (copilotCanSend || !!failed)));
   const guestName = g?.display_name ?? "un huésped";
 
   if (ctx.effects.handoff) {

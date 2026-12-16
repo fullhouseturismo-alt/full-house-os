@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
 import { formatMoney } from "@/lib/money";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceReader } from "@/lib/supabase/server";
 import { simulateDepositAction } from "./actions";
 
 export const metadata: Metadata = { title: "Seña de tu reserva", robots: { index: false } };
@@ -18,7 +18,7 @@ export default async function PagoPage({ params, searchParams }: PageProps<"/r/p
   const estado = (await searchParams).estado;
   const simulated = isMercadoPagoMock();
   if (!UUID.test(quoteId)) notFound();
-  const db = createServiceClient();
+  const db = await createServiceReader();
   const { data: q } = await db
     .from("quotes")
     .select("total_cents, deposit_cents, currency, items, valid_until, status, payment_link, created_by_type, properties(name, slug)")

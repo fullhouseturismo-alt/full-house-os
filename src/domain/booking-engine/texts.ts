@@ -114,6 +114,12 @@ const es = {
   cancellationExtras: "Los extras pagos siguen la misma política que la seña.",
   continue: "Continuar al pago de la seña",
   sending: "Un momento...",
+  loadError: {
+    title: "No pudimos cargar los datos",
+    text: "Es un problema nuestro y ya nos llegó el aviso. Probá de nuevo en un momento.",
+    retry: "Reintentar",
+    loading: "Cargando...",
+  },
   errors: {
     name: "Completá nombre y apellido.",
     email: "Revisá el email: no parece completo.",
@@ -241,6 +247,12 @@ const en: Texts = {
   cancellationExtras: "Prepaid extras follow the same policy as the deposit.",
   continue: "Continue to the deposit",
   sending: "One moment...",
+  loadError: {
+    title: "We could not load this page",
+    text: "The problem is on our side and we have been notified. Please try again in a moment.",
+    retry: "Try again",
+    loading: "Loading...",
+  },
   errors: {
     name: "Enter your first and last name.",
     email: "Check your email address, it looks incomplete.",
@@ -367,6 +379,12 @@ const pt: Texts = {
   cancellationExtras: "Os extras pagos seguem a mesma política do sinal.",
   continue: "Continuar para o sinal",
   sending: "Um momento...",
+  loadError: {
+    title: "Não conseguimos carregar os dados",
+    text: "O problema é nosso e já recebemos o aviso. Tente de novo em instantes.",
+    retry: "Tentar de novo",
+    loading: "Carregando...",
+  },
   errors: {
     name: "Preencha nome e sobrenome.",
     email: "Confira o email: parece incompleto.",

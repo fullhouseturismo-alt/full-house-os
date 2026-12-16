@@ -27,6 +27,7 @@ import type {
   RevisionRoom,
 } from "@/integrations/channex/types";
 import { decimalToCents } from "@/integrations/channex/types";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 type Channel = Database["public"]["Enums"]["booking_channel"];
@@ -134,9 +135,10 @@ type Context = {
 };
 
 async function loadContext(
-  db: Db,
+  raw: Db,
   externalPropertyId: string,
 ): Promise<Context | null> {
+  const db = strictReads(raw);
   const { data: conn } = await db
     .from("channel_connections")
     .select(
@@ -252,9 +254,10 @@ function planRooms(
 }
 
 async function existingRooms(
-  db: Db,
+  raw: Db,
   bookingId: string,
 ): Promise<Reservation[]> {
+  const db = strictReads(raw);
   const { data } = await db
     .from("reservations")
     .select("*")
@@ -265,7 +268,7 @@ async function existingRooms(
 
 /** Unidades libres para reubicar: mismo tipo o tipos con igual o mayor capacidad. */
 export async function relocationOptions(
-  db: Db,
+  raw: Db,
   propertyId: string,
   unitTypeId: string,
   checkIn: string,
@@ -278,6 +281,7 @@ export async function relocationOptions(
     units: { id: string; name: string }[];
   }[]
 > {
+  const db = strictReads(raw);
   const { data: types } = await db
     .from("unit_types")
     .select("id, name, max_occupancy")
@@ -363,6 +367,7 @@ async function registerOverbooking(
     .eq("id", room.unitTypeId)
     .single();
   const stay = `${type?.name ?? "unidad"}, del ${shortDate(room.checkIn)} al ${shortDate(room.checkOut)}`;
+  // El choque ya quedó registrado: si falla esta búsqueda se avisa igual, sin decir que no hay lugar.
   const options = await relocationOptions(
     db,
     ctx.propertyId,
@@ -370,9 +375,10 @@ async function registerOverbooking(
     room.checkIn,
     room.checkOut,
     r.reservation_id,
-  );
-  const optionsText =
-    options.length > 0
+  ).catch(() => null);
+  const optionsText = !options
+    ? "No se pudo revisar qué unidades están libres: fijate en el calendario."
+    : options.length > 0
       ? options
           .map((o) => `${o.unitType}: ${o.units.map((u) => u.name).join(", ")}`)
           .join(" | ")

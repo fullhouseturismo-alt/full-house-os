@@ -41,6 +41,10 @@ Todas viven en `src/ai/seller/tools.ts`, validan entradas con zod y devuelven JS
 
 El seguimiento a 24 h, 72 h y 7 días no es herramienta: lo programa el sistema cuando una cotización queda sin pagar y pasa por el motor de contacto (`docs/MOTOR-CONTACTO.md`). El de 24 h sale por WhatsApp mientras la ventana de la conversación sigue abierta; los siguientes, por email o invitación a escribir, y una plantilla paga solo si el motor la aprueba.
 
+### Si falla la lectura de un dato
+
+Si al armar los datos del hotel o al usar una herramienta falla una lectura (tarifas, ajustes, disponibilidad, extras, políticas), el turno se corta ahí y la IA no redacta la respuesta. El sistema manda un texto fijo, sin números: "Te confirmo el precio en unos minutos. Ya le pasé tu consulta a alguien del equipo, que te escribe por acá." (en inglés o portugués si el huésped escribe así; si lo que falló no es un precio, "Te lo confirmo en unos minutos"). La conversación pasa a una persona con urgencia alta, se avisa al encargado y la falla queda en Sentry. Sale solo en piloto automático y en copiloto; en sombra queda como borrador. Código: `src/ai/seller/read-failure.ts`.
+
 ### Seguimientos de cotización (día 6)
 
 - **Cuándo se programan:** al guardar una cotización con disponibilidad verificada (`build_quote`), `scheduleQuoteFollowups()` de `src/domain/sales/followups.ts` crea los 3 pasos en `quote_followups`. El de 24 h sale media hora antes de que cierre la ventana de WhatsApp si cierra antes de las 24 h (nunca antes de 2 h de enviada la cotización); el de 72 h y el de 7 días cuentan desde el envío.

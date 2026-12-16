@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { UUID_RE, type ChannexPort } from "./channex-port";
+import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
 
@@ -97,10 +98,11 @@ export function channexPropertyType(
 }
 
 export async function provisionChannexProperty(
-  db: Db,
+  raw: Db,
   port: ChannexPort,
   propertyId: string,
 ): Promise<ProvisionSummary> {
+  const db = strictReads(raw);
   const { data: prop, error } = await db
     .from("properties")
     .select("id, org_id, name, currency, timezone, country, city, type")
