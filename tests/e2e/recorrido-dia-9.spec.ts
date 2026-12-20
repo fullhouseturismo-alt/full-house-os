@@ -11,6 +11,7 @@ import {
 } from "../helpers/supabase";
 import {
   adminClient,
+  beforeDailyCloseHour,
   createAgencyAdmin,
   loginAs,
   pickProperty,
@@ -325,8 +326,11 @@ test("los pasos del día 9, clic por clic", async ({
       .click();
     await button("Hacer el cierre de ayer").click();
     await button("Sí, confirmar").click();
+    // De 0 a 3 de la mañana el cierre de ayer todavía no se puede hacer: lo avisa.
     await expect(
-      page.getByRole("heading", { name: /^Cierre del/ }).first(),
+      beforeDailyCloseHour()
+        ? page.getByText("El cierre de ayer se habilita a las 3:00.")
+        : page.getByRole("heading", { name: /^Cierre del/ }).first(),
     ).toBeVisible({ timeout: 40_000 });
   });
 

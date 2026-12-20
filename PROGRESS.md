@@ -99,6 +99,19 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Día 14
+
+Recorrido el 20/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-14.spec.ts`), en un alojamiento de prueba igual a la demo. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**. Ningún huésped recibe nada: WhatsApp y email son simulados.
+
+1. **Prender el modo acelerado:** menú **Contacto y viaje** → pestaña **Viajes**. En "Un día dura" dejá **1 minuto** → **Prender modo acelerado**. Aparece "Prendido: un día = 1 minuto".
+2. **Hacer una reserva:** menú **Reservas** → **Nueva reserva**. En "Nombre, teléfono o email" escribí tu nombre → **Cargar como nuevo**. En "Email" poné cualquier email tuyo (no llega nada). "Llegada": dentro de 3 días. "Salida": dentro de 5 días. "Tipo de unidad" y "Unidad": cualquiera de la lista. "Total": 150.000. "Estado": **Confirmada (seña o garantía)** → **Crear reserva**.
+3. **Ver la secuencia:** menú **Contacto y viaje** → pestaña **Viajes**. Abajo, en "Últimas reservas en viaje", aparece tu reserva. Dejá la pantalla abierta unos 6 minutos: van apareciendo, en este orden, Confirmación de la reserva, Check-in online, Oferta antes de llegar, Cómo llegar y horarios, Bienvenida y Antes de irse, hasta que dice "Terminado". La oferta sale "Salteado, Sin consentimiento para ese canal" porque una reserva cargada a mano no tiene permiso de marketing: está bien que no le vendamos.
+4. **Apagarlo:** en "Un día dura" elegí **Apagar el modo acelerado** → **Cambiar**.
+5. **En la ficha:** menú **Huéspedes** → tu nombre. En "Línea de tiempo" figuran los "Mensaje del viaje enviado".
+6. **Plantillas:** menú **Contacto y viaje** → pestaña **Plantillas**. Leé los cinco textos (están con los ejemplos en lugar de las variables) y decime si cambiarías alguno. Después **Mandar 5 plantillas a Meta**: quedan "En revisión de Meta (simulado)" hasta que exista la app.
+7. **Fechas flojas:** pestaña **Fechas flojas** → **Buscar fechas flojas ahora**. Aparecen las dos semanas más flojas de las próximas 2 a 8, con la ocupación, la palanca, a quién le llega y el asunto. **Ver o cambiar el email** abre el borrador. En una, **Aprobar y mandar**: pasa a "Ya decididas" como Aprobada.
+8. **Tres campañas el mismo día:** menú **Email** → **Reservá tu verano** → **Hacer una copia** → **Enviar campaña** → **Sí, confirmar**. Hacelo dos veces. La primera puede salirle a alguien que no estaba en la de fechas flojas; la segunda ya no le sale a nadie. En "No se le mandó" dice "Ya recibió un mensaje de marketing esta semana": a cada huésped le llegó uno solo. El mismo motivo se ve en **Contacto y viaje**, pestaña **Resumen**.
+
 ### Día 13
 
 Recorrido el 16/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-13.spec.ts`), en un alojamiento de prueba igual a la demo. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**. Ningún huésped recibe nada: el envío es simulado.

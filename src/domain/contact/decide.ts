@@ -167,6 +167,8 @@ export type DecisionInput = {
   purpose: ContactPurpose;
   /** Tema del pedido. "pre_arrival" marca la única oferta antes de llegar. */
   topic?: string;
+  /** De dónde sale el pedido. Lo que el huésped mismo empezó no se silencia por tener otra reserva. */
+  source?: ContactSource;
   allowedChannels: readonly ContactChannel[];
   window: { notBefore: Date; notAfter: Date };
   now: Date;
@@ -388,7 +390,9 @@ function silenceFor(input: DecisionInput): RejectReason | null {
   if (p === "service") return null;
   if (g.staying && p !== "recovery") return "guest_staying";
   if (g.recentComplaint && p !== "recovery") return "recovery_only";
-  if (g.upcomingStay && p !== "recovery") {
+  const ownAction =
+    input.source === "abandoned_booking" || input.source === "quote_followup";
+  if (g.upcomingStay && p !== "recovery" && !ownAction) {
     // Con reserva por delante: una sola oferta antes de llegar, nada más de venta.
     const preArrival =
       input.topic === "pre_arrival" && g.upcomingStay.preArrivalOffers < 1;

@@ -165,7 +165,8 @@ export default async function ContactRulesPage() {
           <li>Alojado: solo mensajes de servicio.</li>
           <li>
             Con una reserva por delante: solo datos de su estadía y una oferta
-            antes de llegar.
+            antes de llegar. Sí se sigue lo que la persona misma empezó: otra
+            reserva a medias o una cotización que pidió.
           </li>
           <li>
             Queja o pulso de 3 o menos en los últimos 60 días: solo mensajes

@@ -446,6 +446,21 @@ describe("motor de contacto: día 14", () => {
         input(g, { purpose: "service", allowedChannels: ["email"] }),
       ),
     ).toMatchObject({ decision: "scheduled", channel: "email" });
+    // Lo que la persona misma empezó (otra reserva a medias, una cotización) sí se sigue.
+    expect(
+      decideContact(
+        input(g, { purpose: "relationship", source: "abandoned_booking" }),
+      ),
+    ).toMatchObject({ decision: "scheduled" });
+    expect(decideContact(input(g, { source: "quote_followup" }))).toMatchObject(
+      {
+        decision: "scheduled",
+      },
+    );
+    expect(decideContact(input(g, { source: "campaign" }))).toEqual({
+      decision: "rejected",
+      reason: "future_stay",
+    });
   });
 
   it("queja o pulso bajo: solo recuperación", () => {

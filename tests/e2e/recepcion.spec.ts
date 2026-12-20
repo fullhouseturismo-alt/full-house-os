@@ -13,7 +13,7 @@ import {
   runId,
   type TestUser,
 } from "../helpers/supabase";
-import { adminClient, loginAs } from "./helpers";
+import { adminClient, beforeDailyCloseHour, loginAs } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -622,11 +622,18 @@ test("el dueño hace el cierre de ayer y anula la factura", async ({
       .getByTestId("daily-close-ok")
       .or(page.getByTestId("daily-close-error")),
   ).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByTestId("daily-close-error")).toHaveCount(0);
-  await expect(page.getByTestId("close-report")).toBeVisible({
-    timeout: 20_000,
-  });
-  await shot(page, info.project.name, "cierre");
+  if (beforeDailyCloseHour()) {
+    // De 0 a 3 de la mañana el cierre de ayer todavía no se puede hacer: lo avisa.
+    await expect(page.getByTestId("daily-close-error")).toContainText(
+      "El cierre de ayer se habilita a las 3:00.",
+    );
+  } else {
+    await expect(page.getByTestId("daily-close-error")).toHaveCount(0);
+    await expect(page.getByTestId("close-report")).toBeVisible({
+      timeout: 20_000,
+    });
+    await shot(page, info.project.name, "cierre");
+  }
 
   await page.goto(`/recepcion/${reservationId}`);
   await page

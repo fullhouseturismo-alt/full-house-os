@@ -392,6 +392,7 @@ export async function requestContact(
   let decision: Decision = decideContact({
     purpose: req.purpose,
     topic: req.topic,
+    source: req.source,
     allowedChannels: req.allowedChannels,
     window: req.window,
     now,

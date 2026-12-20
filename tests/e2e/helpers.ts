@@ -98,3 +98,15 @@ export async function demoCampaign(admin: Db, propertyId: string) {
   if (error) throw error;
   return data.id;
 }
+
+/** El cierre de ayer se habilita a las 3:00 de Argentina: de madrugada la pantalla lo avisa. */
+export function beforeDailyCloseHour(now = new Date()): boolean {
+  const h = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hourCycle: "h23",
+      timeZone: "America/Argentina/Buenos_Aires",
+    }).format(now),
+  );
+  return h < 3;
+}
