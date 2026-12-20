@@ -242,13 +242,15 @@ describe("fechas flojas y plantillas", () => {
     const { data } = await db
       .from("gap_fill_proposals")
       .select(
-        "status, occupancy, lever, campaign_id, email_campaigns(status, source, segment_id, subject)",
+        "status, occupancy, weekday_occupancy, weekend_occupancy, target, weekend_target, lever, campaign_id, email_campaigns(status, source, segment_id, subject)",
       )
       .eq("property_id", h.propertyId);
     expect(data).toHaveLength(2);
     for (const p of data ?? []) {
       expect(p.status).toBe("proposed");
       expect(Number(p.occupancy)).toBeLessThan(0.7);
+      expect(p.weekend_occupancy).not.toBeNull();
+      expect(Number(p.weekend_target)).toBe(0.7);
       expect(p.email_campaigns).toMatchObject({
         status: "draft",
         source: "gap_fill",
@@ -256,6 +258,19 @@ describe("fechas flojas y plantillas", () => {
       expect(p.email_campaigns?.segment_id).toBeTruthy();
       expect(p.email_campaigns?.subject).not.toMatch(/descuento|%/i);
     }
+    // Al otro día los tramos se corren un día: no se repite una propuesta para las mismas fechas,
+    // y la que ya quedó a menos de una semana vence.
+    const tomorrow = await scanGaps(
+      db,
+      h.propertyId,
+      new Date(Date.now() + 86_400_000),
+    );
+    expect(tomorrow.proposals).toBe(0);
+    const { data: after } = await db
+      .from("gap_fill_proposals")
+      .select("status")
+      .eq("property_id", h.propertyId);
+    expect(after).toHaveLength(2);
   });
 
   it("la reactivación queda como borrador con su segmento", async () => {

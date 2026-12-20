@@ -347,9 +347,11 @@ Detalle funcional en `docs/MOTOR-CONTACTO.md`.
 ```
 contact_policies  org_id, property_id, weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from time, send_to time,
                   ev_threshold_multiplier numeric default 20, silences jsonb, channel_costs jsonb, approval_mode jsonb,
-                  occupancy_target numeric default 0.70, pressure_threshold default 6, accelerated_minutes_per_day int null
+                  occupancy_target numeric default 0.70 (días de semana), weekend_occupancy_target numeric default 0.70
+                  (noches de viernes y sábado), gap_horizon_days int default 30 (14 a 56), pressure_threshold default 6, accelerated_minutes_per_day int null
                   (modo acelerado: 1 a 1440), expected_margin_cents bigint null, margin_currency, probability_rules jsonb
-gap_fill_proposals id, org_id, property_id, date_from, date_to, occupancy, target, free_nights, season, lever,
+gap_fill_proposals id, org_id, property_id, date_from, date_to, occupancy, target, weekday_occupancy, weekend_occupancy,
+                  weekend_target, free_nights, season, lever,
                   segment_id, campaign_id (email_campaigns), status (proposed | approved | dismissed | expired),
                   decided_by, decided_at, is_demo. Único por (property_id, date_from, date_to). Escribe el servicio.
 contact_log       id, org_id, property_id, guest_id, purpose contact_purpose, source, priority, requested_channels contact_channel[],

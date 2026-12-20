@@ -1,50 +1,99 @@
-// Fechas flojas (docs/MOTOR-CONTACTO.md): mira la ocupación de las próximas 2 a 8 semanas en tramos
-// de 7 días contra el objetivo del hotel, y para cada tramo flojo arma la propuesta de campaña: a
-// quién (los que vinieron en esa época del año y no tienen reserva), con qué palanca y qué texto.
-// Nunca baja el precio: las cinco palancas son paquete, nombre o temática, escasez real, bonus y
-// reductores de riesgo.
+// Fechas flojas (docs/MOTOR-CONTACTO.md): mira la ocupación desde dentro de una semana hasta el
+// horizonte del hotel (30 días por defecto) en tramos de 7 días. Cada tramo se mide dos veces: las
+// noches de viernes y sábado contra el objetivo de fin de semana, y el resto contra el de días de
+// semana. Si alguna parte queda abajo, arma la propuesta de campaña: a quién (los que vinieron en esa
+// época del año y no tienen reserva), con qué palanca y qué texto. Nunca baja el precio: las cinco
+// palancas son paquete, nombre o temática, escasez real, bonus y reductores de riesgo.
 import type { Block } from "@/domain/email/content";
 import type { Rule } from "@/domain/email/segments";
 
 export type DayOccupancy = { day: string; units: number; sold: number };
 
+export type Targets = { weekday: number; weekend: number };
+
+/** Qué parte del tramo quedó por debajo de su objetivo. */
+export type Weak = "weekend" | "weekday" | "both";
+
 export type Gap = {
   from: string;
   to: string;
   occupancy: number;
+  /** Noches de domingo a jueves; null si el tramo no tiene. */
+  weekdayOccupancy: number | null;
+  /** Noches de viernes y sábado; null si el tramo no tiene. */
+  weekendOccupancy: number | null;
+  weak: Weak;
+  /** Lo que más falta para llegar al objetivo (0,25 = 25 puntos), para ordenar. */
+  shortfall: number;
   freeNights: number;
   weekendNights: number;
 };
 
-const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
+/** A partir de qué día se mira: antes ya no da el tiempo para que una campaña llene. */
+export const GAP_LEAD_DAYS = 7;
+export const DEFAULT_GAP_HORIZON_DAYS = 30;
 
-/** Tramos de 7 días entre la semana 2 y la 8 con ocupación por debajo del objetivo, los peores primero. */
+const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
+/** Noche de fin de semana: la del viernes y la del sábado. */
+export const isWeekendNight = (d: string) => [5, 6].includes(weekday(d));
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+function occupancyOf(days: readonly DayOccupancy[]): number | null {
+  const capacity = days.reduce((s, d) => s + d.units, 0);
+  if (!capacity) return null;
+  return days.reduce((s, d) => s + Math.min(d.sold, d.units), 0) / capacity;
+}
+
+/**
+ * Tramos de 7 días entre la semana 1 y el horizonte con alguna parte por debajo de su objetivo, los
+ * que más lejos están primero. El último tramo puede ser más corto (desde 3 días) para llegar justo
+ * al horizonte. `days` arranca hoy.
+ */
 export function findGaps(
   days: readonly DayOccupancy[],
-  target: number,
-  opts: { startOffset?: number; weeks?: number; max?: number } = {},
+  targets: Targets | number,
+  opts: { startOffset?: number; horizonDays?: number; max?: number } = {},
 ): Gap[] {
-  const start = opts.startOffset ?? 14;
-  const weeks = opts.weeks ?? 6;
+  const t =
+    typeof targets === "number"
+      ? { weekday: targets, weekend: targets }
+      : targets;
+  const start = opts.startOffset ?? GAP_LEAD_DAYS;
+  const end = Math.min(
+    days.length,
+    opts.horizonDays ?? DEFAULT_GAP_HORIZON_DAYS,
+  );
   const out: Gap[] = [];
-  for (let w = 0; w < weeks; w++) {
-    const block = days.slice(start + w * 7, start + w * 7 + 7);
-    if (block.length < 7) break;
+  for (let i = start; i < end; i += 7) {
+    const block = days.slice(i, Math.min(i + 7, end));
+    if (block.length < 3) break;
+    const all = occupancyOf(block);
+    if (all === null) continue;
+    const week = occupancyOf(block.filter((d) => !isWeekendNight(d.day)));
+    const weekend = occupancyOf(block.filter((d) => isWeekendNight(d.day)));
+    const weekdayShort = week === null ? 0 : t.weekday - week;
+    const weekendShort = weekend === null ? 0 : t.weekend - weekend;
+    if (weekdayShort <= 0 && weekendShort <= 0) continue;
     const capacity = block.reduce((s, d) => s + d.units, 0);
-    if (capacity === 0) continue;
     const sold = block.reduce((s, d) => s + Math.min(d.sold, d.units), 0);
-    const occupancy = sold / capacity;
-    if (occupancy >= target) continue;
     out.push({
       from: block[0]!.day,
-      to: block[6]!.day,
-      occupancy: Math.round(occupancy * 1000) / 1000,
+      to: block.at(-1)!.day,
+      occupancy: round(all),
+      weekdayOccupancy: week === null ? null : round(week),
+      weekendOccupancy: weekend === null ? null : round(weekend),
+      weak:
+        weekdayShort > 0 && weekendShort > 0
+          ? "both"
+          : weekendShort > 0
+            ? "weekend"
+            : "weekday",
+      shortfall: round(Math.max(weekdayShort, weekendShort)),
       freeNights: capacity - sold,
-      weekendNights: block.filter((d) => [5, 6].includes(weekday(d.day)))
-        .length,
+      weekendNights: block.filter((d) => isWeekendNight(d.day)).length,
     });
   }
-  return out.sort((a, b) => a.occupancy - b.occupancy).slice(0, opts.max ?? 2);
+  return out.sort((a, b) => b.shortfall - a.shortfall).slice(0, opts.max ?? 2);
 }
 
 /** Estación del año en Argentina para una fecha. */
@@ -87,18 +136,23 @@ export const LEVER_TEXT: Record<Lever, string> = {
 
 /**
  * Elige la palanca: escasez solo si de verdad quedan pocas noches; bonus si el hotel cargó uno;
- * con fin de semana, una escapada con nombre; si no, un paquete de semana.
+ * fin de semana flojo, una escapada con nombre; días de semana flojos, un paquete de semana.
  */
 export function leverFor(
   gap: Gap,
   opts: { benefit?: string | null; units: number },
 ): Lever {
-  const freePerNight = gap.freeNights / 7;
+  const nights = Math.max(
+    1,
+    Math.round((Date.parse(gap.to) - Date.parse(gap.from)) / 86_400_000) + 1,
+  );
+  const freePerNight = gap.freeNights / nights;
   // Escasez real: quedan pocas noches y la semana ya está más que a medio llenar.
   if (gap.occupancy >= 0.5 && freePerNight <= Math.max(1, opts.units * 0.2))
     return "scarcity";
   if (opts.benefit) return "bonus";
-  return gap.weekendNights > 0 ? "theme" : "package";
+  // Si lo flojo es el fin de semana, una escapada con nombre; si son los días de semana, un paquete.
+  return gap.weak === "weekday" ? "package" : "theme";
 }
 
 export type Proposal = {

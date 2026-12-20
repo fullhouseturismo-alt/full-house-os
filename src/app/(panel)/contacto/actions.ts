@@ -41,6 +41,8 @@ const Rules = z
     ev_threshold_multiplier: z.coerce.number().min(1).max(200),
     pressure_threshold: z.coerce.number().min(1).max(50),
     occupancy_target: z.coerce.number().int().min(10).max(100),
+    weekend_occupancy_target: z.coerce.number().int().min(10).max(100),
+    gap_horizon_days: z.coerce.number().int().min(14).max(56),
   })
   .refine((r) => r.send_from < r.send_to, { path: ["send_to"] })
   .refine((r) => r.weekly_cap <= r.monthly_cap, { path: ["monthly_cap"] });
@@ -48,6 +50,8 @@ const Rules = z
 const MESSAGES: Record<string, string> = {
   send_to: "El horario tiene que terminar después de empezar.",
   monthly_cap: "El tope del mes no puede ser menor que el de la semana.",
+  gap_horizon_days:
+    "Las fechas flojas se miran entre 14 y 56 días hacia adelante.",
 };
 
 export async function saveRulesAction(fd: FormData): Promise<FormResult> {
@@ -77,6 +81,8 @@ export async function saveRulesAction(fd: FormData): Promise<FormResult> {
       ev_threshold_multiplier: r.ev_threshold_multiplier,
       pressure_threshold: r.pressure_threshold,
       occupancy_target: r.occupancy_target / 100,
+      weekend_occupancy_target: r.weekend_occupancy_target / 100,
+      gap_horizon_days: r.gap_horizon_days,
       expected_margin_cents: margin === null ? null : Number(margin),
       margin_currency: o.p.currency,
     },

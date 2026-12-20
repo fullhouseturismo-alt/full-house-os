@@ -124,7 +124,12 @@ export default async function ContactRulesPage() {
                   200,
                 )}
               </Field>
-              <Field label="Ocupación objetivo (%)" htmlFor="occupancy_target">
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field
+                label="Ocupación objetivo, días de semana (%)"
+                htmlFor="occupancy_target"
+              >
                 {n(
                   "occupancy_target",
                   Math.round(p.occupancy_target * 100),
@@ -132,6 +137,28 @@ export default async function ContactRulesPage() {
                   100,
                 )}
               </Field>
+              <Field
+                label="Ocupación objetivo, fin de semana (%)"
+                htmlFor="weekend_occupancy_target"
+              >
+                {n(
+                  "weekend_occupancy_target",
+                  Math.round(p.weekend_occupancy_target * 100),
+                  10,
+                  100,
+                )}
+              </Field>
+              <Field
+                label="Fechas flojas: mirar los próximos (días)"
+                htmlFor="gap_horizon_days"
+              >
+                {n("gap_horizon_days", p.gap_horizon_days, 14, 56)}
+              </Field>
+              <p className="text-xs text-muted-foreground sm:col-span-3">
+                Fin de semana son las noches de viernes y sábado. Las fechas
+                flojas se buscan desde dentro de una semana (antes no da el
+                tiempo para que una campaña llene) hasta los días que elijas.
+              </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field

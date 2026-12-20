@@ -195,8 +195,27 @@ test("los pasos del día 14", async ({ page }, info) => {
     await shot("plantillas");
   });
 
-  await test.step("6. fechas flojas: aprobar la campaña", async () => {
+  await test.step("6. objetivos de ocupación y cuántos días mirar", async () => {
+    await tab(page, "Reglas", "Reglas de contacto");
+    await expect(
+      page.getByLabel("Ocupación objetivo, días de semana (%)"),
+    ).toHaveValue("70");
+    await expect(
+      page.getByLabel("Ocupación objetivo, fin de semana (%)"),
+    ).toHaveValue("70");
+    await expect(
+      page.getByLabel("Fechas flojas: mirar los próximos (días)"),
+    ).toHaveValue("30");
+    await page.getByLabel("Ocupación objetivo, fin de semana (%)").fill("85");
+    await page.getByRole("button", { name: "Guardar reglas" }).click();
+    await expect(page.getByTestId("guardar-reglas")).toContainText("Guardado.");
+  });
+
+  await test.step("7. fechas flojas: aprobar la campaña", async () => {
     await tab(page, "Fechas flojas");
+    await expect(
+      page.getByText(/el fin de semana por debajo del 85%/),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: "Buscar fechas flojas ahora" })
       .click();
@@ -205,6 +224,10 @@ test("los pasos del día 14", async ({ page }, info) => {
     );
     const first = page.getByTestId("propuesta").first();
     await expect(first).toContainText("Vinieron en verano y no tienen reserva");
+    await expect(first.getByTestId("ocupacion")).toContainText(
+      "Fin de semana:",
+    );
+    await expect(first.getByTestId("ocupacion")).toContainText("de 85%");
     await fits(page);
     await shot("fechas-flojas");
     await first.getByRole("button", { name: "Aprobar y mandar" }).click();
@@ -213,7 +236,7 @@ test("los pasos del día 14", async ({ page }, info) => {
     });
   });
 
-  await test.step("7. dos campañas más el mismo día: no sale ninguna", async () => {
+  await test.step("8. dos campañas más el mismo día: no sale ninguna", async () => {
     for (let i = 0; i < 2; i++) {
       await menu(page, "Email");
       await page.getByRole("link", { name: CAMPAIGN }).first().click();

@@ -123,6 +123,8 @@ export type PolicyForm = {
   ev_threshold_multiplier: number;
   pressure_threshold: number;
   occupancy_target: number;
+  weekend_occupancy_target: number;
+  gap_horizon_days: number;
   expected_margin_cents: number | null;
   accelerated_minutes_per_day: number | null;
 };
@@ -134,7 +136,7 @@ export async function loadPolicy(
   const { data } = await db
     .from("contact_policies")
     .select(
-      "weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from, send_to, ev_threshold_multiplier, pressure_threshold, occupancy_target, expected_margin_cents, accelerated_minutes_per_day",
+      "weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from, send_to, ev_threshold_multiplier, pressure_threshold, occupancy_target, weekend_occupancy_target, gap_horizon_days, expected_margin_cents, accelerated_minutes_per_day",
     )
     .eq("property_id", propertyId)
     .maybeSingle();
@@ -148,6 +150,8 @@ export async function loadPolicy(
     ev_threshold_multiplier: Number(data?.ev_threshold_multiplier ?? 20),
     pressure_threshold: Number(data?.pressure_threshold ?? 6),
     occupancy_target: Number(data?.occupancy_target ?? 0.7),
+    weekend_occupancy_target: Number(data?.weekend_occupancy_target ?? 0.7),
+    gap_horizon_days: data?.gap_horizon_days ?? 30,
     expected_margin_cents:
       data?.expected_margin_cents === null ||
       data?.expected_margin_cents === undefined
@@ -227,7 +231,7 @@ export async function loadProposals(db: Db, propertyId: string) {
   const { data } = await db
     .from("gap_fill_proposals")
     .select(
-      "id, date_from, date_to, occupancy, target, free_nights, season, lever, status, decided_at, campaign_id, segments(name), email_campaigns(subject, status)",
+      "id, date_from, date_to, occupancy, target, weekday_occupancy, weekend_occupancy, weekend_target, free_nights, season, lever, status, decided_at, campaign_id, segments(name), email_campaigns(subject, status)",
     )
     .eq("property_id", propertyId)
     .order("created_at", { ascending: false })

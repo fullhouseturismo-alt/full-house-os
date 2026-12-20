@@ -1626,6 +1626,7 @@ export type Database = {
           created_at: string
           ev_threshold_multiplier: number
           expected_margin_cents: number | null
+          gap_horizon_days: number
           id: string
           margin_currency: string
           monthly_cap: number
@@ -1638,6 +1639,7 @@ export type Database = {
           send_to: string
           silences: NonNullable<Json>
           updated_at: string
+          weekend_occupancy_target: number
           weekly_cap: number
           whatsapp_marketing_monthly_cap: number
         }
@@ -1649,6 +1651,7 @@ export type Database = {
           created_at?: string
           ev_threshold_multiplier?: number
           expected_margin_cents?: number | null
+          gap_horizon_days?: number
           id?: string
           margin_currency?: string
           monthly_cap?: number
@@ -1661,6 +1664,7 @@ export type Database = {
           send_to?: string
           silences?: NonNullable<Json>
           updated_at?: string
+          weekend_occupancy_target?: number
           weekly_cap?: number
           whatsapp_marketing_monthly_cap?: number
         }
@@ -1671,6 +1675,7 @@ export type Database = {
           created_at?: string
           ev_threshold_multiplier?: number
           expected_margin_cents?: number | null
+          gap_horizon_days?: number
           id?: string
           margin_currency?: string
           monthly_cap?: number
@@ -1683,6 +1688,7 @@ export type Database = {
           send_to?: string
           silences?: NonNullable<Json>
           updated_at?: string
+          weekend_occupancy_target?: number
           weekly_cap?: number
           whatsapp_marketing_monthly_cap?: number
         }
@@ -2934,6 +2940,9 @@ export type Database = {
           status: string
           target: number
           updated_at: string
+          weekday_occupancy: number | null
+          weekend_occupancy: number | null
+          weekend_target: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2955,6 +2964,9 @@ export type Database = {
           status?: string
           target: number
           updated_at?: string
+          weekday_occupancy?: number | null
+          weekend_occupancy?: number | null
+          weekend_target?: number | null
         }
         Update: {
           campaign_id?: string | null
@@ -2975,6 +2987,9 @@ export type Database = {
           status?: string
           target?: number
           updated_at?: string
+          weekday_occupancy?: number | null
+          weekend_occupancy?: number | null
+          weekend_target?: number | null
         }
         Relationships: [
           {

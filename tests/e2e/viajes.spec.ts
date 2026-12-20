@@ -166,7 +166,12 @@ test("fechas flojas: propone la campaña y se aprueba con un toque", async ({
   );
   const proposals = page.getByTestId("propuesta");
   await expect(proposals).toHaveCount(2);
-  await expect(proposals.first()).toContainText("de 70%");
+  await expect(proposals.first().getByTestId("ocupacion")).toContainText(
+    "Fin de semana:",
+  );
+  await expect(proposals.first().getByTestId("ocupacion")).toContainText(
+    "de 70% (floja)",
+  );
   await expect(proposals.first()).toContainText(
     "Vinieron en verano y no tienen reserva",
   );

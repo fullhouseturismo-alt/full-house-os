@@ -109,8 +109,9 @@ Recorrido el 20/12 en la app publicada, en celular y en compu (`tests/e2e/recorr
 4. **Apagarlo:** en "Un día dura" elegí **Apagar el modo acelerado** → **Cambiar**.
 5. **En la ficha:** menú **Huéspedes** → tu nombre. En "Línea de tiempo" figuran los "Mensaje del viaje enviado".
 6. **Plantillas:** menú **Contacto y viaje** → pestaña **Plantillas**. Leé los cinco textos (están con los ejemplos en lugar de las variables) y decime si cambiarías alguno. Después **Mandar 5 plantillas a Meta**: quedan "En revisión de Meta (simulado)" hasta que exista la app.
-7. **Fechas flojas:** pestaña **Fechas flojas** → **Buscar fechas flojas ahora**. Aparecen las dos semanas más flojas de las próximas 2 a 8, con la ocupación, la palanca, a quién le llega y el asunto. **Ver o cambiar el email** abre el borrador. En una, **Aprobar y mandar**: pasa a "Ya decididas" como Aprobada.
-8. **Tres campañas el mismo día:** menú **Email** → **Reservá tu verano** → **Hacer una copia** → **Enviar campaña** → **Sí, confirmar**. Hacelo dos veces. La primera puede salirle a alguien que no estaba en la de fechas flojas; la segunda ya no le sale a nadie. En "No se le mandó" dice "Ya recibió un mensaje de marketing esta semana": a cada huésped le llegó uno solo. El mismo motivo se ve en **Contacto y viaje**, pestaña **Resumen**.
+7. **Objetivos:** pestaña **Reglas**. "Ocupación objetivo, días de semana (%)" y "Ocupación objetivo, fin de semana (%)" están en 70, y "Fechas flojas: mirar los próximos (días)" en 30. Poné el de fin de semana en 85 → **Guardar reglas**.
+8. **Fechas flojas:** pestaña **Fechas flojas** → **Buscar fechas flojas ahora**. Aparecen las dos semanas más flojas entre dentro de 7 días y dentro de 30, cada una con "Días de semana" y "Fin de semana" contra su objetivo (en rojo la parte floja), la palanca, a quién le llega y el asunto. **Ver o cambiar el email** abre el borrador. En una, **Aprobar y mandar**: pasa a "Ya decididas" como Aprobada.
+9. **Tres campañas el mismo día:** menú **Email** → **Reservá tu verano** → **Hacer una copia** → **Enviar campaña** → **Sí, confirmar**. Hacelo dos veces. La primera puede salirle a alguien que no estaba en la de fechas flojas; la segunda ya no le sale a nadie. En "No se le mandó" dice "Ya recibió un mensaje de marketing esta semana": a cada huésped le llegó uno solo. El mismo motivo se ve en **Contacto y viaje**, pestaña **Resumen**.
 
 ### Día 13
 
@@ -351,7 +352,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
-- **Día 14, ocupación objetivo:** quedó en 70% para todos. Se cambia por alojamiento en Contacto y viaje, Reglas. ¿Te sirve ese número para el piloto?
+- **Día 14, ocupación objetivo (resuelto 20/12):** 70% para el piloto, editable por hotel, con un objetivo para días de semana y otro para fin de semana (noches de viernes y sábado). Las fechas flojas miran los próximos 30 días (editable de 14 a 56).
 - **Día 14, quién aprueba las fechas flojas:** dueño, encargado y Full House, desde el panel. El aviso por WhatsApp al encargado espera la app de Meta.
 - **Día 14, tareas de fondo en la nube:** los viajes y las fechas flojas solo corren con la compu prendida (`npm run trigger:dev`). Para el piloto hay que publicarlas en Trigger.dev (plan gratis alcanza para empezar). Te paso los pasos cuando digas.
 

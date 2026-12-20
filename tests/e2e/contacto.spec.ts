@@ -98,17 +98,33 @@ test("resumen y reglas del motor de contacto", async ({ page }, info) => {
   );
   await page.getByLabel("Hasta").fill("20:30");
   await page.getByLabel("Mensajes de venta por semana").fill("2");
-  await page.getByLabel("Ocupación objetivo (%)").fill("75");
+  await page.getByLabel("Ocupación objetivo, días de semana (%)").fill("65");
+  await page.getByLabel("Ocupación objetivo, fin de semana (%)").fill("85");
+  await page.getByLabel("Fechas flojas: mirar los próximos (días)").fill("21");
   await page.getByRole("button", { name: "Guardar reglas" }).click();
   await expect(page.getByTestId("guardar-reglas")).toContainText("Guardado.");
   await page.reload();
   await expect(page.getByLabel("Mensajes de venta por semana")).toHaveValue(
     "2",
   );
-  await expect(page.getByLabel("Ocupación objetivo (%)")).toHaveValue("75");
+  await expect(
+    page.getByLabel("Ocupación objetivo, días de semana (%)"),
+  ).toHaveValue("65");
+  await expect(
+    page.getByLabel("Ocupación objetivo, fin de semana (%)"),
+  ).toHaveValue("85");
+  await expect(
+    page.getByLabel("Fechas flojas: mirar los próximos (días)"),
+  ).toHaveValue("21");
   await fits(page);
   await page.screenshot({
     path: info.outputPath("reglas.png"),
     fullPage: true,
   });
+  // La pantalla de fechas flojas usa esos valores.
+  await page.getByRole("link", { name: "Fechas flojas", exact: true }).click();
+  await expect(page.getByText(/hasta los próximos 21 días/)).toBeVisible();
+  await expect(
+    page.getByText(/por debajo del 65% o el fin de semana por debajo del 85%/),
+  ).toBeVisible();
 });

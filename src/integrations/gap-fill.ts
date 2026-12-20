@@ -1,12 +1,15 @@
-// Fechas flojas (día 14): una vez por día, a las 7 de la mañana del hotel, mira la ocupación de las
-// próximas 2 a 8 semanas y, para los tramos por debajo del objetivo, deja una campaña de email en
+// Fechas flojas (día 14): una vez por día, a las 7 de la mañana del hotel, mira la ocupación desde
+// dentro de una semana hasta el horizonte del hotel (30 días por defecto), con objetivo separado para
+// fin de semana y días de semana, y, para los tramos por debajo, deja una campaña de email en
 // borrador con su segmento y una propuesta para aprobar con un toque. Nunca baja el precio. También
 // arma la campaña de reactivación de temporada baja. El envío, cuando la aprueban, pasa por el motor
 // de contacto como cualquier campaña (con la fuente gap_fill o reactivation).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bookingEngineSettings } from "@/domain/booking-engine/settings";
 import {
+  DEFAULT_GAP_HORIZON_DAYS,
   findGaps,
+  GAP_LEAD_DAYS,
   leverFor,
   proposalFor,
   reactivationFor,
@@ -111,37 +114,48 @@ export async function scanGaps(
       .single(),
     db
       .from("contact_policies")
-      .select("occupancy_target")
+      .select("occupancy_target, weekend_occupancy_target, gap_horizon_days")
       .eq("property_id", propertyId)
       .maybeSingle(),
   ]);
   if (!p) return { proposals: 0, gaps: 0, skipped: "no_property" };
-  const target = Number(policy?.occupancy_target ?? DEFAULT_OCCUPANCY_TARGET);
+  const targets = {
+    weekday: Number(policy?.occupancy_target ?? DEFAULT_OCCUPANCY_TARGET),
+    weekend: Number(
+      policy?.weekend_occupancy_target ?? DEFAULT_OCCUPANCY_TARGET,
+    ),
+  };
+  const horizon = policy?.gap_horizon_days ?? DEFAULT_GAP_HORIZON_DAYS;
   const today = formatInTimeZone(now, p.timezone, "yyyy-MM-dd");
-  const days = await occupancyAhead(db, propertyId, today);
+  const days = await occupancyAhead(db, propertyId, today, horizon);
   const units = Math.max(0, ...days.map((d) => d.units));
   if (!units) return { proposals: 0, gaps: 0, skipped: "no_units" };
-  // Las propuestas viejas que ya pasaron (o que quedaron adentro de las 2 semanas) vencen.
+  // Vencen las propuestas que ya quedaron a menos de una semana o fuera del horizonte.
   await db
     .from("gap_fill_proposals")
     .update({ status: "expired" })
     .eq("property_id", propertyId)
     .eq("status", "proposed")
-    .lt("date_from", addDays(today, 7));
+    .or(
+      `date_from.lt.${addDays(today, GAP_LEAD_DAYS)},date_from.gte.${addDays(today, horizon)}`,
+    );
 
-  const gaps = findGaps(days, target);
+  const gaps = findGaps(days, targets, { horizonDays: horizon });
   const benefit = bookingEngineSettings(p.settings).benefit || null;
   const base = { org_id: p.org_id, property_id: p.id };
   let proposals = 0;
   for (const gap of gaps) {
-    const { data: existing } = await db
+    // Los tramos se cuentan desde hoy y se corren un día por día: si ya hay una propuesta (abierta,
+    // aprobada o descartada) que toca esas fechas, no se arma otra.
+    const { data: overlap } = await db
       .from("gap_fill_proposals")
       .select("id")
       .eq("property_id", p.id)
-      .eq("date_from", gap.from)
-      .eq("date_to", gap.to)
-      .maybeSingle();
-    if (existing) continue;
+      .in("status", ["proposed", "approved", "dismissed"])
+      .lte("date_from", gap.to)
+      .gte("date_to", gap.from)
+      .limit(1);
+    if (overlap?.length) continue;
     const lever = leverFor(gap, { benefit, units });
     const proposal = proposalFor(gap, lever, { name: p.name, benefit });
     const { campaignId, segmentId } = await draftCampaign(
@@ -156,7 +170,10 @@ export async function scanGaps(
       date_from: gap.from,
       date_to: gap.to,
       occupancy: gap.occupancy,
-      target,
+      weekday_occupancy: gap.weekdayOccupancy,
+      weekend_occupancy: gap.weekendOccupancy,
+      target: targets.weekday,
+      weekend_target: targets.weekend,
       free_nights: gap.freeNights,
       season: seasonOf(gap.from),
       lever,

@@ -1,5 +1,5 @@
-// Fechas flojas: tramos de 7 días entre la semana 2 y la 8 contra el objetivo, palanca sin bajar
-// precio y textos sin vocabulario prohibido.
+// Fechas flojas: tramos de 7 días desde la semana 1 hasta el horizonte, fin de semana y días de semana
+// contra su propio objetivo, palanca sin bajar precio y textos sin vocabulario prohibido.
 import { describe, expect, it } from "vitest";
 import {
   findGaps,
@@ -19,25 +19,65 @@ const days = (soldFor: (i: number) => number, units = 10) =>
   }));
 
 describe("fechas flojas", () => {
-  it("no mira las dos primeras semanas y devuelve los dos peores tramos", () => {
-    // Todo lleno salvo la semana 0 (vacía, no cuenta), la semana 3 (30%) y la 5 (50%) y la 6 (60%).
-    const d = days((i) =>
-      i < 7
-        ? 0
-        : i >= 21 && i < 28
-          ? 3
-          : i >= 35 && i < 42
-            ? 5
-            : i >= 42 && i < 49
-              ? 6
-              : 9,
-    );
-    const gaps = findGaps(d, 0.7);
-    expect(gaps.map((g) => g.from)).toEqual([
-      addDays("2027-03-01", 21),
-      addDays("2027-03-01", 35),
+  // El 1/3/2027 es lunes: el índice i cae viernes si i % 7 === 4 y sábado si i % 7 === 5.
+  const weekendNight = (i: number) => i % 7 === 4 || i % 7 === 5;
+
+  it("no mira la primera semana ni más allá del horizonte (30 días por defecto)", () => {
+    // Vacío la primera semana y del día 35 al 41; el resto, lleno.
+    const d = days((i) => (i < 7 || (i >= 35 && i < 42) ? 0 : 9));
+    expect(findGaps(d, 0.7)).toEqual([]);
+    const lejos = findGaps(d, 0.7, { horizonDays: 56 });
+    expect(lejos.map((g) => [g.from, g.to])).toEqual([
+      [addDays("2027-03-01", 35), addDays("2027-03-01", 41)],
     ]);
-    expect(gaps[0]).toMatchObject({ occupancy: 0.3, freeNights: 49 });
+  });
+
+  it("fin de semana y días de semana se miden cada uno contra su objetivo", () => {
+    // Semana del día 7: días de semana al 90%, viernes y sábado al 50%.
+    const d = days((i) => (i >= 7 && i < 14 && weekendNight(i) ? 5 : 9));
+    const [gap] = findGaps(d, { weekday: 0.7, weekend: 0.7 });
+    expect(gap).toMatchObject({
+      from: addDays("2027-03-01", 7),
+      weak: "weekend",
+      weekendOccupancy: 0.5,
+      weekdayOccupancy: 0.9,
+      shortfall: 0.2,
+    });
+    expect(leverFor(gap!, { units: 10 })).toBe("theme");
+    // Con objetivo de fin de semana más bajo, esa semana ya no es floja.
+    expect(findGaps(d, { weekday: 0.7, weekend: 0.4 })).toEqual([]);
+    // Al revés: fin de semana lleno y días de semana flojos, paquete de semana.
+    const semana = days((i) => (i >= 7 && i < 14 && !weekendNight(i) ? 3 : 9));
+    const [g2] = findGaps(semana, { weekday: 0.7, weekend: 0.85 });
+    expect(g2).toMatchObject({
+      weak: "weekday",
+      weekdayOccupancy: 0.3,
+      weekendOccupancy: 0.9,
+    });
+    expect(leverFor(g2!, { units: 10 })).toBe("package");
+  });
+
+  it("ordena por lo que más falta y devuelve como mucho dos", () => {
+    const d = days((i) =>
+      i >= 7 && i < 14 ? 6 : i >= 14 && i < 21 ? 2 : i >= 21 && i < 28 ? 4 : 9,
+    );
+    expect(findGaps(d, 0.7).map((g) => g.from)).toEqual([
+      addDays("2027-03-01", 14),
+      addDays("2027-03-01", 21),
+    ]);
+  });
+
+  it("el último tramo llega justo al horizonte si tiene al menos 3 días", () => {
+    const vacio = days(() => 0);
+    expect(findGaps(vacio, 0.7, { horizonDays: 30, max: 9 }).at(-1)!.to).toBe(
+      addDays("2027-03-01", 27),
+    );
+    expect(
+      findGaps(vacio, 0.7, { horizonDays: 31, max: 9 }).at(-1),
+    ).toMatchObject({
+      from: addDays("2027-03-01", 28),
+      to: addDays("2027-03-01", 30),
+    });
   });
 
   it("con todo por encima del objetivo no propone nada", () => {
