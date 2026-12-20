@@ -100,6 +100,8 @@ export const EVENT_LABEL: Record<string, string> = {
   rebooked: "Volvió a reservar",
   contact_scheduled: "Contacto programado",
   contact_rejected: "Contacto frenado por el motor",
+  journey_step_sent: "Mensaje del viaje enviado",
+  journey_step_skipped: "Mensaje del viaje salteado",
   email_sent: "Le mandamos un email",
   email_opened: "Abrió un email",
   email_clicked: "Hizo clic en un email",

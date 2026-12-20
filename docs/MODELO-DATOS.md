@@ -231,7 +231,8 @@ messages       id, org_id, conversation_id, direction (in | out), sender_type, s
                status (queued | sent | delivered | read | failed), draft_status (proposed | approved | edited | rejected) null,
                ai_run_id, pricing_category (service | utility | marketing | free_entry | free_tier), cost_micros
 message_templates id, org_id, property_id, name, language, category (marketing | utility), body, variables jsonb,
-               meta_template_id, status (draft | pending | approved | rejected)
+               meta_template_id, status (draft | pending | approved | rejected), key, examples jsonb, rejected_reason,
+               submitted_at, last_synced_at. Solo escribe el servicio (el estado lo pone Meta); el panel lee.
 ```
 
 ## Ventas
@@ -345,7 +346,12 @@ Detalle funcional en `docs/MOTOR-CONTACTO.md`.
 
 ```
 contact_policies  org_id, property_id, weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from time, send_to time,
-                  ev_threshold_multiplier numeric default 20, silences jsonb, channel_costs jsonb, approval_mode jsonb
+                  ev_threshold_multiplier numeric default 20, silences jsonb, channel_costs jsonb, approval_mode jsonb,
+                  occupancy_target numeric default 0.70, pressure_threshold default 6, accelerated_minutes_per_day int null
+                  (modo acelerado: 1 a 1440), expected_margin_cents bigint null, margin_currency, probability_rules jsonb
+gap_fill_proposals id, org_id, property_id, date_from, date_to, occupancy, target, free_nights, season, lever,
+                  segment_id, campaign_id (email_campaigns), status (proposed | approved | dismissed | expired),
+                  decided_by, decided_at, is_demo. Único por (property_id, date_from, date_to). Escribe el servicio.
 contact_log       id, org_id, property_id, guest_id, purpose contact_purpose, source, priority, requested_channels contact_channel[],
                   decision (scheduled | rejected | sent | cancelled), channel contact_channel null, reason, send_at,
                   expected_value_cents, cost_micros, dedup_key unique, outcome (delivered | opened | replied | booked | ignored | failed) null,
@@ -374,9 +380,14 @@ tasks              id, org_id, property_id, type, unit_id, reservation_id, title
 ## Automatizaciones
 
 ```
-journeys      id, org_id, property_id, key, name, trigger jsonb, steps jsonb, active
-journey_runs  id, org_id, journey_id, guest_id, reservation_id, opportunity_id, current_step, status (scheduled | running | done | cancelled | failed),
-              next_run_at, trigger_run_id, log jsonb
+journeys      id, org_id, property_id, key (estadia | cumpleanos | aniversario), name, kind (reservation | birthday |
+              stay_anniversary), trigger jsonb, steps jsonb, active
+journey_runs  id, org_id, property_id, journey_id, guest_id, reservation_id, opportunity_id, run_key (único por viaje),
+              started_at, accelerated_minutes, current_step, status (scheduled | running | done | cancelled | failed),
+              next_run_at, cancel_reason, trigger_run_id, log jsonb (paso, enviado o salteado, canal, motivo, hora)
+
+Funciones: occupancy_by_day(property, desde, hasta) (unidades activas y vendidas por día) y contact_panel(property,
+desde) (resumen de la pantalla Contacto y viaje). Eventos nuevos: journey_step_sent y journey_step_skipped.
 ```
 
 ## Satisfacción

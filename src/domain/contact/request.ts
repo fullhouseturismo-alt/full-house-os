@@ -49,6 +49,8 @@ export type ContactRequest = {
   window: { notBefore: Date; notAfter: Date };
   dedupKey: string;
   now?: Date;
+  /** Modo acelerado de prueba: no espera el horario permitido. */
+  ignoreHours?: boolean;
 };
 
 export type ContactResult =
@@ -395,6 +397,7 @@ export async function requestContact(
     now,
     policy,
     guest: facts,
+    ignoreHours: req.ignoreHours,
     value: {
       marginCents: value.marginCents,
       centsPerUsd: value.centsPerUsd,

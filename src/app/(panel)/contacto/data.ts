@@ -3,12 +3,17 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { ContactChannel, ContactSource } from "@/domain/contact";
+import { ensureJourneyTemplates } from "@/integrations/journeys";
 import type { Database } from "@/lib/supabase/database.types";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Db = SupabaseClient<Database>;
 
 export const CONTACT_TABS = [
   { href: "/contacto", label: "Resumen" },
+  { href: "/contacto/viajes", label: "Viajes" },
+  { href: "/contacto/fechas-flojas", label: "Fechas flojas" },
+  { href: "/contacto/plantillas", label: "Plantillas" },
   { href: "/contacto/reglas", label: "Reglas" },
 ];
 
@@ -150,4 +155,82 @@ export async function loadPolicy(
         : Number(data.expected_margin_cents),
     accelerated_minutes_per_day: data?.accelerated_minutes_per_day ?? null,
   };
+}
+
+// ---------- Viajes ----------
+
+export type StepLogView = {
+  step: string;
+  label: string;
+  status: "sent" | "skipped";
+  channel?: ContactChannel | null;
+  reason?: string;
+  at: string;
+  simulated?: boolean;
+};
+
+export async function loadJourneys(db: Db, propertyId: string) {
+  const [{ data: journeys }, { data: runs }, { data: policy }] =
+    await Promise.all([
+      db
+        .from("journeys")
+        .select("id, key, name, active")
+        .eq("property_id", propertyId)
+        .in("key", ["estadia", "cumpleanos", "aniversario"]),
+      db
+        .from("journey_runs")
+        .select(
+          "id, status, started_at, next_run_at, accelerated_minutes, cancel_reason, log, journeys(key), guests(display_name, first_name), reservations(check_in, check_out)",
+        )
+        .eq("property_id", propertyId)
+        .order("started_at", { ascending: false })
+        .limit(15),
+      db
+        .from("contact_policies")
+        .select("accelerated_minutes_per_day")
+        .eq("property_id", propertyId)
+        .maybeSingle(),
+    ]);
+  return {
+    journeys: journeys ?? [],
+    runs: (runs ?? []).map((r) => ({
+      ...r,
+      log: (Array.isArray(r.log) ? r.log : []) as unknown as StepLogView[],
+    })),
+    minutesPerDay: policy?.accelerated_minutes_per_day ?? null,
+  };
+}
+
+// ---------- Plantillas ----------
+
+/** Las plantillas del alojamiento. La primera vez deja las del viaje como borrador (las escribe el servicio). */
+export async function loadTemplates(db: Db, propertyId: string, orgId: string) {
+  await ensureJourneyTemplates(createServiceClient(), orgId, propertyId);
+  const { data } = await db
+    .from("message_templates")
+    .select(
+      "id, name, language, category, body, variables, examples, status, meta_template_id, rejected_reason, submitted_at",
+    )
+    .eq("property_id", propertyId)
+    .order("category", { ascending: false })
+    .order("name");
+  return (data ?? []).map((t) => ({
+    ...t,
+    variables: Array.isArray(t.variables) ? t.variables.map(String) : [],
+    examples: Array.isArray(t.examples) ? t.examples.map(String) : [],
+  }));
+}
+
+// ---------- Fechas flojas ----------
+
+export async function loadProposals(db: Db, propertyId: string) {
+  const { data } = await db
+    .from("gap_fill_proposals")
+    .select(
+      "id, date_from, date_to, occupancy, target, free_nights, season, lever, status, decided_at, campaign_id, segments(name), email_campaigns(subject, status)",
+    )
+    .eq("property_id", propertyId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  return data ?? [];
 }

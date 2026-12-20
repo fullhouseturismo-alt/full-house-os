@@ -2,12 +2,12 @@
 
 ## Estado actual
 
-- **Día en curso:** 13 terminado, con el envío de emails **simulado** hasta tener un dominio. Email tiene campañas, segmentos, plantillas, borrador con Claude, resultados con etiqueta, baja con un clic, preferencias del huésped y formulario de alta para la web. Los huéspedes de la demo nunca reciben un email real, aunque se active el envío. Falta, y depende del dominio de Full House: verificarlo en Resend y ver que la prueba llegue a la bandeja principal de Gmail. Del día 12: terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 14 terminado, con WhatsApp y email **simulados**. El motor de contacto decide cada mensaje de venta: canal más barato que sirve, valor esperado, topes, horario, silencios y presión de contacto. Cada reserva confirmada recorre su viaje (confirmación, check-in online, oferta antes de llegar, cómo llegar, bienvenida, antes de irse) y se ve en la ficha del huésped; hay modo acelerado para probarlo en minutos. Plantillas de WhatsApp listas para mandar a Meta (simulado). Fechas flojas: propone la campaña para aprobar con un toque. Las tareas de fondo (viajes cada minuto, fechas flojas a las 7) corren solo con `npm run trigger:dev` abierto; con la pantalla Viajes abierta y el modo acelerado prendido, avanzan igual. Del día 13: con el envío de emails **simulado** hasta tener un dominio. Email tiene campañas, segmentos, plantillas, borrador con Claude, resultados con etiqueta, baja con un clic, preferencias del huésped y formulario de alta para la web. Los huéspedes de la demo nunca reciben un email real, aunque se active el envío. Falta, y depende del dominio de Full House: verificarlo en Resend y ver que la prueba llegue a la bandeja principal de Gmail. Del día 12: terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 14: motor de contacto y viaje del huésped)
+- **Próximo comando:** `/siguiente` (día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
-- **Última actualización:** 16/12/2026
+- **Última actualización:** 20/12/2026
 
 ## Plan de 19 días
 
@@ -25,7 +25,7 @@
 - [x] Día 11: circuito cerrado de conversiones (Meta web y WhatsApp, Google, TikTok, GA4), simulado hasta tener las cuentas
 - [x] Día 12: centro de pauta (ingesta, atribución, costo por seña, ROAS real, CPQL, lectura de 4 partes, públicos de retargeting), simulado hasta tener las cuentas
 - [x] Día 13: email marketing (dominio, plantillas, segmentos, campañas, baja con un clic), simulado hasta tener el dominio
-- [ ] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas)
+- [x] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas), con WhatsApp y email simulados
 - [ ] Día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas
 - [ ] Día 16: satisfacción y reputación (pulso, encuestas, aspectos, mapa, reseñas)
 - [ ] Día 17: revenue y finanzas, copiloto, informe semanal, personas
@@ -337,6 +337,10 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 | Vercel | **Falla** | El inicio de sesión con `/mcp` da "No se pudo iniciar sesión" después de autorizar (tres intentos). Se resuelve el día 1 conectando Vercel al repositorio de GitHub desde vercel.com |
 
 ## Decisiones pendientes
+
+- **Día 14, ocupación objetivo:** quedó en 70% para todos. Se cambia por alojamiento en Contacto y viaje, Reglas. ¿Te sirve ese número para el piloto?
+- **Día 14, quién aprueba las fechas flojas:** dueño, encargado y Full House, desde el panel. El aviso por WhatsApp al encargado espera la app de Meta.
+- **Día 14, tareas de fondo en la nube:** los viajes y las fechas flojas solo corren con la compu prendida (`npm run trigger:dev`). Para el piloto hay que publicarlas en Trigger.dev (plan gratis alcanza para empezar). Te paso los pasos cuando digas.
 
 - **Día 13, activar el email real:** ¿qué dominio de Full House usamos y dónde se administra (NIC, DonWeb, GoDaddy, Cloudflare)? Conviene un subdominio, como `mail.tudominio.com`. Los pasos están en `docs/SETUP-CUENTAS.md`, "Activar el email real". Con eso se prueba la llegada a Gmail, que quedó pendiente.
 - **Día 13, plan de Resend:** el gratis permite 100 emails por día y 3 dominios entre todos los hoteles. El de USD 20 por mes, 50.000 por mes y 10 dominios. Alcanza el gratis para el piloto; hay que pasar al pago antes de sumar el segundo o tercer hotel.

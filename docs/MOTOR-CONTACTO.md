@@ -73,6 +73,16 @@ Tarea diaria (07:00 hora del hotel):
 4. La deja para aprobar con un toque (WhatsApp al encargado y panel). Con el tiempo, el hotel puede ponerla en automático.
 5. Ejecuta por la escalera: email primero, después invitación a escribir y retargeting.
 
+**Cómo quedó (día 14):** `src/integrations/gap-fill.ts` y la tarea `gap-fill` (cada hora; actúa a las 7 de cada alojamiento). Tramos de 7 días entre la semana 2 y la 8, como mucho las dos peores por día, objetivo por defecto 70% (editable en Reglas). El segmento son quienes vinieron en esa estación y no tienen reserva (reglas del día 13). La palanca: escasez solo si la semana supera el 50% y quedan pocas noches; bonus si el hotel cargó uno en Reservas web; escapada con nombre si hay fin de semana; si no, paquete de semana. Deja la campaña de email como borrador (`source = gap_fill`) y la propuesta en Contacto y viaje, Fechas flojas. "Aprobar y mandar" (dueño, encargado o Full House) la lanza con los mismos controles que una campaña normal; cada envío pasa por `requestContact()` con la fuente `gap_fill`. Falta: aviso por WhatsApp al encargado (pide la app de Meta), feriados marcados y el modo automático. Reactivación: borrador de email para quienes no vienen hace 6 a 24 meses (`source = reactivation`).
+
+## Viaje del huésped (día 14)
+
+`src/domain/journeys/` (calendario y textos) y `src/integrations/journeys.ts` (motor), tarea `guest-journeys` cada minuto. Cada reserva confirmada nueva entra en el recorrido de estadía; los cumpleaños y aniversarios entran el día que corresponde. Pasos de la estadía: confirmación (al reservar), check-in online (3 días antes, 11 h), oferta antes de llegar (2 días antes, venta, una sola), cómo llegar (el día antes), bienvenida (el día que llega, 15 h) y antes de irse con salida tardía (el día antes de irse, 18 h). El calendario se calcula con las fechas de la reserva de ese momento: si cambian, se corre solo; si se cancela, el viaje se corta y lo programado se cancela. Lo que no salió a tiempo se saltea. Servicio: charla abierta, email o plantilla utility. Venta: pide permiso al motor. Todo queda en el viaje y en la línea de tiempo del huésped.
+
+**Modo acelerado:** en Contacto y viaje, Viajes, cada día dura 1, 2 o 5 minutos para un alojamiento, solo para las reservas que entran mientras está prendido, sin respetar el horario. Con la pantalla abierta los viajes avanzan cada 20 segundos aunque la tarea de fondo no esté corriendo.
+
+**Plantillas de WhatsApp:** las cinco de servicio se crean como borrador por alojamiento y se revisan antes de mandar (nombre, variables en orden, un ejemplo por variable, ninguna al principio o al final, palabras de venta en una utility). Sin la app de Meta el envío queda simulado ("En revisión de Meta (simulado)") y, mientras WhatsApp esté simulado, los pasos que usan plantilla quedan en la charla como envío de prueba.
+
 ## Interfaz
 
 ```ts
@@ -93,7 +103,7 @@ requestContact({
 
 Cada llamada queda en `contact_log` con decisión, canal, costo estimado, valor esperado, motivo y resultado posterior (entregado, abierto, respondido, reserva).
 
-**Versión provisoria (día 6, `src/domain/contact/`):** misma firma, más `propertyId` y `conversationId` opcional. Ya cumple bajas, consentimiento por canal, horario (reprograma), topes de 1 por semana, 3 por mes y 1 WhatsApp de marketing por mes contados en `contact_log`, silencio de alojado y la escalera conversación abierta, email, plantilla de marketing. Todavía no calcula valor esperado (`expectedValue` va en null), ni presión de contacto, invitación a escribir o retargeting: eso llega el día 14. Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es una respuesta en esa conversación (escalón 1): no cuesta plantilla y no suma a los topes de marketing, pero respeta bajas, horario y silencios.
+**Versión provisoria (día 6, `src/domain/contact/`):** misma firma, más `propertyId` y `conversationId` opcional. Ya cumple bajas, consentimiento por canal, horario (reprograma), topes de 1 por semana, 3 por mes y 1 WhatsApp de marketing por mes contados en `contact_log`, silencio de alojado y la escalera conversación abierta, email, plantilla de marketing. Desde el día 14 calcula valor esperado, presión de contacto, invitación a escribir y retargeting (ver arriba). Criterio: un mensaje dentro de la ventana de 24 h de una conversación que abrió el huésped es una respuesta en esa conversación (escalón 1): no cuesta plantilla y no suma a los topes de marketing, pero respeta bajas, horario y silencios.
 
 **Preferencias del huésped (día 13):** desde el pie de cada email la persona elige temas y "como mucho uno por mes" (`email_preferences`). El motor rechaza con `topic_muted` o `chosen_frequency`. Las campañas de email llaman a `requestContact()` una vez por persona, en el momento de salir. Quedan para el día 14 los silencios por reserva futura y por emails sin abrir (6 y 12).
 

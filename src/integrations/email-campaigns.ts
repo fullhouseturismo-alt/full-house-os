@@ -109,6 +109,8 @@ type Context = {
     preview_text: string | null;
     content: unknown;
     topic: string;
+    /** manual, gap_fill o reactivation: el motor lo anota como fuente del pedido. */
+    source: string;
   };
   brand: EmailBrand;
   sender: Sender;
@@ -135,7 +137,10 @@ async function sendOne(
     propertyId: s.property_id,
     guestId: s.guest_id,
     purpose: "marketing",
-    source: "campaign",
+    source:
+      campaign.source === "gap_fill" || campaign.source === "reactivation"
+        ? campaign.source
+        : "campaign",
     topic: campaign.topic,
     priority: 50,
     allowedChannels: ["email"],
@@ -326,7 +331,7 @@ export async function runCampaign(
   const { data: campaign } = await db
     .from("email_campaigns")
     .select(
-      "id, property_id, subject, preview_text, content, status, topic, scheduled_at",
+      "id, property_id, subject, preview_text, content, status, topic, scheduled_at, source",
     )
     .eq("id", campaignId)
     .maybeSingle();

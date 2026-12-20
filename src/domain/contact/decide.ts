@@ -173,6 +173,8 @@ export type DecisionInput = {
   policy: ContactPolicy;
   guest: GuestFacts;
   value?: ValueInput;
+  /** Modo acelerado de prueba (días como minutos): no espera el horario permitido. */
+  ignoreHours?: boolean;
 };
 
 export type Decision =
@@ -477,7 +479,9 @@ export function decideContact(input: DecisionInput): Decision {
   const from = new Date(
     Math.max(input.now.getTime(), input.window.notBefore.getTime()),
   );
-  const sendAt = nextAllowedTime(from, input.guest.timezone, input.policy);
+  const sendAt = input.ignoreHours
+    ? from
+    : nextAllowedTime(from, input.guest.timezone, input.policy);
   if (sendAt > input.window.notAfter)
     return { decision: "rejected", reason: "outside_window" };
 

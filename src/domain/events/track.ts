@@ -63,6 +63,8 @@ export const EVENT_NAMES = [
   "daily_close_done",
   "opt_in_granted",
   "opt_out",
+  "journey_step_sent",
+  "journey_step_skipped",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
