@@ -73,6 +73,7 @@ const ONLY_PROPERTIES = [
   "/",
   "/alojamientos",
   "/alojamientos/nuevo",
+  "/conserje",
   "/recepcion/configuracion",
 ];
 

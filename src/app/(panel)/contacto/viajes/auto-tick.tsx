@@ -1,6 +1,6 @@
 "use client";
 // Con el modo acelerado prendido, avanza los viajes cada 20 segundos mientras la pantalla está
-// abierta y la refresca si algo cambió. Así se ve la secuencia sin depender de la tarea de fondo.
+// abierta y la refresca en cada vuelta. Así se ve la secuencia sin depender de la tarea de fondo.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { tickJourneysAction } from "../actions";
@@ -15,7 +15,8 @@ export function AutoTick({ propertyId }: { propertyId: string }) {
         const r = await tickJourneysAction(propertyId);
         if (!alive) return;
         setLast(new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-        if (r.changed) router.refresh();
+        // Siempre, no solo si cambió algo acá: el paso lo puede haber dado la tarea de fondo u otra pestaña.
+        if (r.ok) router.refresh();
       } catch {
         // Si una vuelta falla, la próxima lo vuelve a intentar.
       }

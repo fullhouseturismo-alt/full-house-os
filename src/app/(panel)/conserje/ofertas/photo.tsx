@@ -38,8 +38,8 @@ export function OfferPhoto({
     });
   return (
     <div className="space-y-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={url}
           alt={name}

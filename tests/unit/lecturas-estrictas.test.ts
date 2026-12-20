@@ -159,6 +159,7 @@ describe("el panel usa lecturas estrictas", () => {
       "set_unit_housekeeping",
       "store_secret",
       "open_guest_file",
+      "cancel_guest_order",
     ]);
     for (const { f, text } of files)
       for (const [, name] of text.matchAll(/\.rpc\(\s*"(\w+)"/g))
