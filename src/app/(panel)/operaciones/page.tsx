@@ -26,7 +26,9 @@ import { getOps } from "@/lib/ops";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import { createServiceReader } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { TaskRow } from "./task-row";
 import {
+  completeTaskAction,
   newMaintenanceAction,
   resolveMaintenanceAction,
   unitStatusAction,
@@ -58,42 +60,61 @@ export default async function OperacionesPage({
   const date = tomorrow ? addDays(ops.today, 1) : ops.today;
   const propertyId = ops.propertyId;
   const db = await createServiceReader();
-  const [unitsRes, staysRes, logsRes, tasksRes] = await Promise.all([
-    db
-      .from("units")
-      .select("id, name, housekeeping_status, unit_types(name)")
-      .eq("property_id", propertyId)
-      .eq("active", true),
-    fetchAllPages((a, b) =>
+  // Cada uno ve lo suyo: limpieza lo de limpieza; lo que resuelve recepción, solo el mostrador.
+  const requestTypes = ops.desk
+    ? (["housekeeping", "request", "incident", "recovery"] as const)
+    : ops.clean
+      ? (["housekeeping"] as const)
+      : null;
+  const [unitsRes, staysRes, logsRes, tasksRes, requestsRes] =
+    await Promise.all([
       db
-        .from("reservations")
+        .from("units")
+        .select("id, name, housekeeping_status, unit_types(name)")
+        .eq("property_id", propertyId)
+        .eq("active", true),
+      fetchAllPages((a, b) =>
+        db
+          .from("reservations")
+          .select(
+            "id, check_in, check_out, status, arrival_time, reservation_units(unit_id)",
+          )
+          .eq("property_id", propertyId)
+          .in("status", ["confirmed", "checked_in", "checked_out"])
+          .lte("check_in", date)
+          .gte("check_out", date)
+          .order("id")
+          .range(a, b),
+      ),
+      db
+        .from("housekeeping_logs")
+        .select("unit_id")
+        .eq("property_id", propertyId)
+        .in("to_status", ["clean", "inspected"])
+        .gte("at", localToUtc(ops.today, "00:00", ops.timezone).toISOString()),
+      db
+        .from("tasks")
         .select(
-          "id, check_in, check_out, status, arrival_time, reservation_units(unit_id)",
+          "id, title, details, priority, created_at, due_at, origin, source_ref, units(name)",
         )
         .eq("property_id", propertyId)
-        .in("status", ["confirmed", "checked_in", "checked_out"])
-        .lte("check_in", date)
-        .gte("check_out", date)
-        .order("id")
-        .range(a, b),
-    ),
-    db
-      .from("housekeeping_logs")
-      .select("unit_id")
-      .eq("property_id", propertyId)
-      .in("to_status", ["clean", "inspected"])
-      .gte("at", localToUtc(ops.today, "00:00", ops.timezone).toISOString()),
-    db
-      .from("tasks")
-      .select(
-        "id, title, details, priority, created_at, source_ref, units(name)",
-      )
-      .eq("property_id", propertyId)
-      .eq("type", "maintenance")
-      .in("status", ["open", "in_progress"])
-      .order("created_at")
-      .limit(200),
-  ]);
+        .eq("type", "maintenance")
+        .in("status", ["open", "in_progress"])
+        .order("created_at")
+        .limit(200),
+      requestTypes
+        ? db
+            .from("tasks")
+            .select("id, title, details, priority, due_at, origin, units(name)")
+            .eq("property_id", propertyId)
+            .in("type", [...requestTypes])
+            // La limpieza de salida que arma el sistema ya está en el tablero de arriba.
+            .or("origin.neq.system,type.neq.housekeeping")
+            .in("status", ["open", "in_progress"])
+            .order("due_at", { nullsFirst: false })
+            .limit(200)
+        : { data: [] },
+    ]);
   const rows = buildBoard({
     date,
     today: ops.today,
@@ -124,6 +145,9 @@ export default async function OperacionesPage({
   const tasks = (tasksRes.data ?? []).sort(
     (a, b) => order(a.priority) - order(b.priority),
   );
+
+  const requests = requestsRes.data ?? [];
+  const now = new Date();
 
   const button = (
     unitId: string,
@@ -173,6 +197,39 @@ export default async function OperacionesPage({
           </div>
         }
       />
+      {requestTypes && !tomorrow && (
+        <Section
+          title={`Pedidos de huéspedes (${requests.length})`}
+          className="mt-5"
+          testId="requests"
+        >
+          {requests.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No hay pedidos pendientes.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {requests.map((t) => (
+                <TaskRow
+                  key={t.id}
+                  task={t}
+                  now={now}
+                  testId="request-row"
+                  action={
+                    <ActionForm
+                      action={completeTaskAction}
+                      submit="Hecho"
+                      size="lg"
+                      hidden={{ propertyId, taskId: t.id }}
+                      testId="complete"
+                    />
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </Section>
+      )}
       <Section
         title={tomorrow ? "Lo que viene mañana" : `Para hacer (${todo.length})`}
         className="mt-5"
@@ -268,34 +325,34 @@ export default async function OperacionesPage({
         ) : (
           <ul className="space-y-3">
             {tasks.map((t) => (
-              <li
+              <TaskRow
                 key={t.id}
-                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border p-3"
-                data-testid="maintenance-row"
-              >
-                <div className="text-sm">
-                  <p className="text-base font-medium">{t.title}</p>
-                  <p className="text-muted-foreground">
-                    {t.units?.name ?? "General"} · Prioridad{" "}
-                    {PRIORITY[t.priority as Priority].toLowerCase()} ·{" "}
-                    {formatDate(t.created_at, ops.timezone)}
+                task={t}
+                now={now}
+                testId="maintenance-row"
+                extra={
+                  <>
+                    {" "}
+                    · Prioridad {PRIORITY[
+                      t.priority as Priority
+                    ].toLowerCase()}{" "}
+                    · {formatDate(t.created_at, ops.timezone)}
                     {t.source_ref?.startsWith("block:") &&
                       " · unidad bloqueada"}
-                  </p>
-                  {t.details && (
-                    <p className="mt-1 whitespace-pre-line">{t.details}</p>
-                  )}
-                </div>
-                {ops.fix && (
-                  <ActionForm
-                    action={resolveMaintenanceAction}
-                    submit="Arreglado"
-                    variant="outline"
-                    hidden={{ propertyId, taskId: t.id }}
-                    testId="resolve"
-                  />
-                )}
-              </li>
+                  </>
+                }
+                action={
+                  ops.fix && (
+                    <ActionForm
+                      action={resolveMaintenanceAction}
+                      submit="Arreglado"
+                      variant="outline"
+                      hidden={{ propertyId, taskId: t.id }}
+                      testId="resolve"
+                    />
+                  )
+                }
+              />
             ))}
           </ul>
         )}

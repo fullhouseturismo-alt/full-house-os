@@ -12,6 +12,8 @@ export type Ids = {
   signup: string;
   guest: string;
   token: string;
+  /** Código del QR de una unidad. */
+  unitCode: string;
   quote: string;
   webQuote: string;
   slug: string;
@@ -42,6 +44,8 @@ export const SCREENS: Record<string, Screen> = {
   "/calendario": panel("/calendario"),
   "/canales": panel("/canales"),
   "/canales/migracion": panel("/canales/migracion"),
+  "/conserje": panel("/conserje"),
+  "/conserje/qr": panel("/conserje/qr"),
   "/consola": panel("/consola"),
   "/contacto": panel("/contacto"),
   "/contacto/reglas": panel("/contacto/reglas"),
@@ -77,6 +81,7 @@ export const SCREENS: Record<string, Screen> = {
   "/demo-web": open("/demo-web"),
   "/login": open("/login"),
   "/e/[sendId]": open((i) => `/e/${i.emailSend}`),
+  "/u/[codigo]": open((i) => `/u/${i.unitCode}`),
   "/g/[token]": open((i) => `/g/${i.token}`),
   "/g/[token]/checkin": open((i) => `/g/${i.token}/checkin`),
   "/r/[slug]": open((i) => `/r/${i.slug}`),

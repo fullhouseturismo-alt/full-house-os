@@ -4290,6 +4290,7 @@ export type Database = {
           revenue_cents: number
           segment: string | null
           shown_at: string
+          shown_on: string | null
           updated_at: string
           window: Database["public"]["Enums"]["offer_window"]
         }
@@ -4308,6 +4309,7 @@ export type Database = {
           revenue_cents?: number
           segment?: string | null
           shown_at?: string
+          shown_on?: string | null
           updated_at?: string
           window: Database["public"]["Enums"]["offer_window"]
         }
@@ -4325,6 +4327,7 @@ export type Database = {
           revenue_cents?: number
           segment?: string | null
           shown_at?: string
+          shown_on?: string | null
           updated_at?: string
           window?: Database["public"]["Enums"]["offer_window"]
         }
@@ -4574,47 +4577,62 @@ export type Database = {
       }
       orders: {
         Row: {
+          client_ref: string | null
           created_at: string
           currency: string
           guest_id: string | null
           id: string
           items: NonNullable<Json>
+          mp_order_id: string | null
           offer_impression_id: string | null
           org_id: string
+          paid_at: string | null
           payment: string
+          payment_link: string | null
           property_id: string
           reservation_id: string | null
+          service_date: string | null
           status: string
           total_cents: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          client_ref?: string | null
           created_at?: string
           currency?: string
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
+          mp_order_id?: string | null
           offer_impression_id?: string | null
           org_id: string
+          paid_at?: string | null
           payment?: string
+          payment_link?: string | null
           property_id: string
           reservation_id?: string | null
+          service_date?: string | null
           status?: string
           total_cents?: number
           updated_at?: string
         }
         Update: {
+          client_ref?: string | null
           created_at?: string
           currency?: string
           guest_id?: string | null
           id?: string
           items?: NonNullable<Json>
+          mp_order_id?: string | null
           offer_impression_id?: string | null
           org_id?: string
+          paid_at?: string | null
           payment?: string
+          payment_link?: string | null
           property_id?: string
           reservation_id?: string | null
+          service_date?: string | null
           status?: string
           total_cents?: number
           updated_at?: string
@@ -5189,6 +5207,62 @@ export type Database = {
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      qr_access_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          ip_hash: string
+          ok: boolean
+          org_id: string
+          property_id: string
+          unit_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          ip_hash: string
+          ok?: boolean
+          org_id: string
+          property_id: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ip_hash?: string
+          ok?: boolean
+          org_id?: string
+          property_id?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qr_access_attempts_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "qr_access_attempts_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "qr_access_attempts_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
             referencedColumns: ["id"]
           },
         ]
@@ -6432,6 +6506,7 @@ export type Database = {
           id: string
           org_id: string
           origin: string
+          overdue_notified_at: string | null
           photo_path: string | null
           priority: string
           property_id: string
@@ -6453,6 +6528,7 @@ export type Database = {
           id?: string
           org_id: string
           origin?: string
+          overdue_notified_at?: string | null
           photo_path?: string | null
           priority?: string
           property_id: string
@@ -6473,6 +6549,7 @@ export type Database = {
           id?: string
           org_id?: string
           origin?: string
+          overdue_notified_at?: string | null
           photo_path?: string | null
           priority?: string
           property_id?: string
@@ -6856,6 +6933,10 @@ export type Database = {
         Args: { p_org: string; p_property: string }
         Returns: boolean
       }
+      cancel_guest_order: {
+        Args: { p_order_id: string; p_reason: string; p_user: string }
+        Returns: undefined
+      }
       cash_session_expected: { Args: { p_session_id: string }; Returns: Json }
       check_in_reservation: {
         Args: {
@@ -7116,6 +7197,29 @@ export type Database = {
           units: number
         }[]
       }
+      offer_learning: {
+        Args: { p_property_id: string }
+        Returns: {
+          accepted: number
+          offer_id: string
+          segment: string
+          shown: number
+          window: Database["public"]["Enums"]["offer_window"]
+        }[]
+      }
+      offer_priors: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          accepted: number
+          category: Database["public"]["Enums"]["offer_category"]
+          shown: number
+          window: Database["public"]["Enums"]["offer_window"]
+        }[]
+      }
+      offer_units_taken: {
+        Args: { p_date: string; p_offer_id: string }
+        Returns: number
+      }
       open_cash_session: {
         Args: {
           p_opening_cents: number
@@ -7126,6 +7230,18 @@ export type Database = {
       }
       open_guest_file: {
         Args: { p_id: string; p_kind: string }
+        Returns: string
+      }
+      place_guest_order: {
+        Args: {
+          p_date: string
+          p_impression_id?: string
+          p_offer_id: string
+          p_payment: string
+          p_quantity: number
+          p_ref: string
+          p_reservation_id: string
+        }
         Returns: string
       }
       post_room_nights: {

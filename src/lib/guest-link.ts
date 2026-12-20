@@ -2,9 +2,12 @@
 // lo tiene es el huésped. Se muestra lo mínimo.
 import "server-only";
 import { addDays } from "@/domain/booking/stay";
+import type { StayRef } from "@/domain/concierge/tasks";
 import { receptionSettings } from "@/domain/pms/reception-settings";
 import { toLocalDateString } from "@/lib/dates";
 import { createServiceClient } from "@/lib/supabase/service";
+
+export type GuestStay = NonNullable<Awaited<ReturnType<typeof guestStay>>>;
 
 export async function guestStay(token: string) {
   if (!/^[0-9a-f]{48}$/.test(token)) return null;
@@ -12,7 +15,7 @@ export async function guestStay(token: string) {
   const { data: r, error } = await db
     .from("reservations")
     .select(
-      "id, org_id, property_id, guest_id, check_in, check_out, adults, children, status, arrival_time, guests(display_name, first_name), unit_types(name), properties(name, city, timezone, settings), guest_registrations(id, first_name)",
+      "id, org_id, property_id, guest_id, check_in, check_out, adults, children, status, arrival_time, currency, is_demo, guests(display_name, first_name, last_name), unit_types(name), reservation_units(unit_id, active, units(name)), properties(name, slug, city, timezone, currency, settings, is_demo), guest_registrations(id, first_name)",
     )
     .eq("guest_token", token)
     .maybeSingle();
@@ -25,8 +28,19 @@ export async function guestStay(token: string) {
     r.status === "tentative" ||
     r.status === "confirmed" ||
     r.status === "checked_in";
+  const unit = r.reservation_units.find((u) => u.active) ?? null;
   return {
     db,
+    ref: {
+      orgId: r.org_id,
+      propertyId: r.property_id,
+      reservationId: r.id,
+      guestId: r.guest_id,
+      unitId: unit?.unit_id ?? null,
+    } satisfies StayRef,
+    unitName: unit?.units?.name ?? null,
+    /** Está alojado: puede pedir cosas a la unidad. */
+    inHouse: r.status === "checked_in" && r.check_out >= today,
     reservation: r,
     property: r.properties,
     settings: receptionSettings(r.properties.settings),

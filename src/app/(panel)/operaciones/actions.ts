@@ -2,6 +2,7 @@
 // Estado de las unidades y tareas de mantenimiento.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { completeTask } from "@/domain/concierge/tasks";
 import { DESK_ERROR_TEXT } from "@/domain/pms/errors";
 import {
   createMaintenance,
@@ -98,6 +99,34 @@ export async function newMaintenanceAction(fd: FormData): Promise<FormResult> {
   if (!r.ok) return no(r.message);
   refresh();
   return { ok: true, message: "Tarea cargada." };
+}
+
+/** Cierra un pedido. Limpieza cierra los suyos; los de recepción los cierra recepción. */
+export async function completeTaskAction(fd: FormData): Promise<FormResult> {
+  const p = z
+    .object({ propertyId: z.uuid(), taskId: z.uuid() })
+    .safeParse(Object.fromEntries(fd));
+  const ops = p.success ? await getOps(p.data.propertyId) : null;
+  if (!p.success || !ops) return no(NO);
+  const db = createServiceClient();
+  const { data: t } = await db
+    .from("tasks")
+    .select("id, type")
+    .eq("id", p.data.taskId)
+    .eq("property_id", ops.propertyId)
+    .maybeSingle();
+  if (!t) return no("No encontré esa tarea.");
+  if (!(ops.desk || (ops.clean && t.type === "housekeeping"))) return no(NO);
+  if (
+    !(await completeTask(db, {
+      id: t.id,
+      propertyId: ops.propertyId,
+      userId: ops.userId,
+    }))
+  )
+    return no("Esa tarea ya estaba cerrada.");
+  refresh();
+  return { ok: true };
 }
 
 export async function resolveMaintenanceAction(

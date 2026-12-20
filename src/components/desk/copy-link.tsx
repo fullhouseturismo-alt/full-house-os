@@ -5,22 +5,22 @@ import { Button } from "@/components/ui/button";
 
 export function CopyLink({
   url,
-  phone,
-  property,
+  phone = null,
+  property = "",
+  label = "Copiar link de check-in online",
+  testId = "checkin-link",
 }: {
   url: string;
-  phone: string | null;
-  property: string;
+  phone?: string | null;
+  property?: string;
+  label?: string;
+  testId?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const text = `Hola, te escribimos de ${property}. Para que no pierdas tiempo al llegar, podés hacer el check-in desde acá: ${url}`;
   return (
-    <div
-      className="flex flex-wrap gap-2"
-      data-testid="checkin-link"
-      data-url={url}
-    >
+    <div className="flex flex-wrap gap-2" data-testid={testId} data-url={url}>
       <Button
         size="sm"
         variant="outline"
@@ -34,7 +34,7 @@ export function CopyLink({
           }
         }}
       >
-        {copied ? "Link copiado" : "Copiar link de check-in online"}
+        {copied ? "Link copiado" : label}
       </Button>
       {phone && (
         <a
@@ -49,7 +49,7 @@ export function CopyLink({
       {manual && (
         <input
           readOnly
-          aria-label="Link de check-in online"
+          aria-label="Link para copiar"
           value={url}
           onFocus={(e) => e.target.select()}
           className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base md:text-sm"

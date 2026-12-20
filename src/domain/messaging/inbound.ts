@@ -38,6 +38,11 @@ export type InboundInput = {
   text: string | null;
   media?: { kind: string; path: string; mime: string } | null;
   referral?: AdReferral | null;
+  /**
+   * Escribe desde el conserje de su estadía: ya se sabe quién es, no es una consulta de venta (no abre
+   * oportunidad) y lo atiende una persona.
+   */
+  stayGuestId?: string;
 };
 
 export type InboundResult =
@@ -86,15 +91,17 @@ export async function ingestMessage(
       ? input.referral
       : null;
 
-  const guest = await resolveGuest(
-    db,
-    input.orgId,
-    {
-      ...input.identifiers,
-      ctwa_clid: referral?.ctwa_clid ?? input.identifiers.ctwa_clid,
-    },
-    { ...splitName(input.profileName), isDemo: input.isDemo },
-  );
+  const guest = input.stayGuestId
+    ? { guestId: input.stayGuestId }
+    : await resolveGuest(
+        db,
+        input.orgId,
+        {
+          ...input.identifiers,
+          ctwa_clid: referral?.ctwa_clid ?? input.identifiers.ctwa_clid,
+        },
+        { ...splitName(input.profileName), isDemo: input.isDemo },
+      );
 
   // Conversación del hilo. Si se cerró, se reabre: es el mismo huésped por el mismo canal.
   let conversationCreated = false;
@@ -121,6 +128,7 @@ export async function ingestMessage(
             ? freeEntryExpiry(new Date(input.sentAt)).toISOString()
             : null,
         is_demo: input.isDemo,
+        ...(input.stayGuestId ? { bot_state: "paused_by_human" } : {}),
       })
       .select("id")
       .single();
@@ -168,16 +176,18 @@ export async function ingestMessage(
   if (msgError?.code === "23505") return { duplicate: true };
   if (msgError) throw msgError;
 
-  // Toda consulta tiene su oportunidad abierta en el pipeline.
-  const { data: open } = await db
-    .from("opportunities")
-    .select("id")
-    .eq("conversation_id", conversationId!)
-    .in("stage", OPEN_STAGES)
-    .order("created_at", { ascending: false })
-    .limit(1);
+  // Toda consulta tiene su oportunidad abierta en el pipeline (un huésped alojado no es una consulta).
+  const { data: open } = input.stayGuestId
+    ? { data: null }
+    : await db
+        .from("opportunities")
+        .select("id")
+        .eq("conversation_id", conversationId!)
+        .in("stage", OPEN_STAGES)
+        .order("created_at", { ascending: false })
+        .limit(1);
   let opportunityId = open?.[0]?.id ?? null;
-  if (!opportunityId) {
+  if (!opportunityId && !input.stayGuestId) {
     const { data: opp, error: oppError } = await db
       .from("opportunities")
       .insert({
@@ -216,7 +226,7 @@ export async function ingestMessage(
       properties: { conversation_id: conversationId, media: input.media?.kind },
     },
   ];
-  if (conversationCreated) {
+  if (conversationCreated && !input.stayGuestId) {
     events.unshift({
       ...common,
       name: "conversation_started",

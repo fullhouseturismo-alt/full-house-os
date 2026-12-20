@@ -10,6 +10,14 @@ type Outcome = { ok: true } | { ok: false; message: string };
 export const PRIORITY_KEYS = ["urgent", "high", "normal", "low"] as const;
 export type Priority = (typeof PRIORITY_KEYS)[number];
 
+/** Tiempo objetivo de un arreglo según su prioridad. */
+const DUE_HOURS: Record<Priority, number> = {
+  urgent: 2,
+  high: 24,
+  normal: 72,
+  low: 168,
+};
+
 export type NewMaintenance = {
   orgId: string;
   propertyId: string;
@@ -52,6 +60,9 @@ export async function createMaintenance(
     details: t.details || null,
     priority: t.priority,
     origin: "staff",
+    due_at: new Date(
+      Date.now() + DUE_HOURS[t.priority] * 3_600_000,
+    ).toISOString(),
     source_ref: blockId ? `block:${blockId}` : null,
   });
   if (error) {

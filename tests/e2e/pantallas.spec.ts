@@ -41,6 +41,13 @@ test.beforeAll(async () => {
     .order("check_in")
     .limit(1)
     .single();
+  const { data: unit } = await admin
+    .from("units")
+    .select("code")
+    .eq("property_id", prop!.id)
+    .eq("active", true)
+    .limit(1)
+    .single();
   const { data: q } = await admin
     .from("quotes")
     .select("id")
@@ -79,6 +86,7 @@ test.beforeAll(async () => {
     signup: signup!.id,
     guest: r!.guest_id!,
     token: r!.guest_token!,
+    unitCode: unit!.code,
     quote: q!.id,
     slug: web.slug,
     webSearch: `in=${web.day(10)}&out=${web.day(12)}&adults=2&type=${web.typeId}&plan=${web.planId}`,

@@ -6,6 +6,7 @@ import { toLocalDateString } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 const CLEAN = new Set(["owner", "manager", "reception", "housekeeping"]);
+const DESK = new Set(["owner", "manager", "reception"]);
 const FIX = new Set(["owner", "manager", "reception", "maintenance"]);
 
 export async function getOps(propertyId: string) {
@@ -24,6 +25,7 @@ export async function getOps(propertyId: string) {
     .map((r) => r.role);
   const clean = ctx.isAgencyAdmin || roles.some((r) => CLEAN.has(r));
   const fix = ctx.isAgencyAdmin || roles.some((r) => FIX.has(r));
+  const desk = ctx.isAgencyAdmin || roles.some((r) => DESK.has(r));
   if (!clean && !fix) return null;
   return {
     userId: ctx.user.id,
@@ -33,6 +35,8 @@ export async function getOps(propertyId: string) {
     today: toLocalDateString(new Date(), p.timezone),
     clean,
     fix,
+    /** Ve también los pedidos que resuelve recepción (ofertas, disconformes). */
+    desk,
   };
 }
 

@@ -117,6 +117,15 @@ async function extractInline(
       extra: { conversationId },
     });
   }
+  try {
+    const { detectGuestRequests } = await import("@/ai/concierge/detect");
+    await detectGuestRequests(db, conversationId);
+  } catch (err) {
+    Sentry.captureException(err, {
+      tags: { area: "conserje" },
+      extra: { conversationId },
+    });
+  }
 }
 
 /**
@@ -184,7 +193,9 @@ export async function afterInbound(
   r: { toTranscribe: string[]; toReply: InboundJob[] },
 ): Promise<void> {
   // El huésped contestó (o pidió la baja): se cancelan los seguimientos de su cotización.
-  await cancelFollowupsForInbound(db, r.toReply).catch((err: unknown) => Sentry.captureException(err, { tags: { area: "quote-followups" } }));
+  await cancelFollowupsForInbound(db, r.toReply).catch((err: unknown) =>
+    Sentry.captureException(err, { tags: { area: "quote-followups" } }),
+  );
   const waitingQueue = new Set<string>();
   for (const id of r.toTranscribe) {
     const how = await enqueueTranscription(db, id).catch(

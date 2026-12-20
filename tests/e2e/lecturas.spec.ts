@@ -42,6 +42,7 @@ test.beforeAll(async () => {
     signup: "",
     guest: r!.guest_id!,
     token: "",
+    unitCode: "",
     quote: "",
     webQuote: "",
     slug: "",

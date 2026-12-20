@@ -3,6 +3,7 @@
 // tras mensajes entrantes (con demora, para juntar varios). Si ya llegó otro mensaje, termina
 // sin hacer nada: lo hace la ejecución encolada por el último.
 import { logger, task } from "@trigger.dev/sdk";
+import { detectGuestRequests } from "@/ai/concierge/detect";
 import { extractConversation } from "@/ai/extract/conversation";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -25,6 +26,16 @@ export const extractConversationTask = task({
       logger.info("Extracción salteada: hay un mensaje más nuevo", payload);
       return { status: "skipped", reason: "superseded" } as const;
     }
+    // Si está alojado y pidió algo, primero la tarea: es lo que más apura.
+    const requests = await detectGuestRequests(
+      db,
+      payload.conversationId,
+    ).catch((err: unknown) => {
+      logger.error("Pedidos de la charla", { ...payload, error: String(err) });
+      return null;
+    });
+    if (requests?.status === "done")
+      logger.info("Pedidos de la charla", requests);
     const outcome = await extractConversation(db, payload.conversationId);
     logger.info("Extracción de la conversación", { ...payload, outcome });
     return outcome;
