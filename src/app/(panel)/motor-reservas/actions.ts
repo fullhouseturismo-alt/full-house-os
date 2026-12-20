@@ -14,6 +14,7 @@ import {
 import { normalizePhone } from "@/domain/identity/normalize";
 import { getPanelContext } from "@/lib/auth";
 import type { FormResult } from "@/lib/desk";
+import { imageType } from "@/lib/image-type";
 import { PHOTOS_BUCKET } from "@/lib/photos";
 import { canManage } from "@/lib/permissions";
 import type { Json } from "@/lib/supabase/database.types";
@@ -106,18 +107,6 @@ export async function saveBookingEngineAction(
       ? "Guardado. Tu web de reservas está publicada."
       : "Guardado. Tu web de reservas no está publicada.",
   };
-}
-
-/** Tipo real del archivo por sus primeros bytes, no por lo que dice el navegador. */
-function imageType(b: Uint8Array): { ext: string; mime: string } | null {
-  const hex = (from: number, to: number) =>
-    Buffer.from(b.slice(from, to)).toString("hex");
-  if (hex(0, 3) === "ffd8ff") return { ext: "jpg", mime: "image/jpeg" };
-  if (hex(0, 8) === "89504e470d0a1a0a")
-    return { ext: "png", mime: "image/png" };
-  if (hex(0, 4) === "52494646" && hex(8, 12) === "57454250")
-    return { ext: "webp", mime: "image/webp" };
-  return null;
 }
 
 /** Sube una imagen para una unidad o, sin unidad, el logo. */

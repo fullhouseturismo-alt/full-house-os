@@ -16,6 +16,7 @@ import {
   recordOutbound,
   loadConversationForSend,
 } from "@/domain/messaging/outbound";
+import { nextOffers, recordShown, type OfferStay } from "@/domain/offers/next";
 import { receptionSettings } from "@/domain/pms/reception-settings";
 import {
   isLate,
@@ -281,7 +282,7 @@ export async function enrolDates(
 const RUN_SELECT =
   "id, org_id, property_id, journey_id, guest_id, reservation_id, status, started_at, accelerated_minutes, log, created_at, " +
   "journeys(key, active), " +
-  "reservations(id, status, check_in, check_out, created_at, guest_token), " +
+  "reservations(id, status, check_in, check_out, created_at, guest_token, adults, children, currency, reservation_units(unit_id, active)), " +
   "guests(id, first_name, display_name, email, phone_e164, birthday)";
 
 type RunRow = {
@@ -304,6 +305,10 @@ type RunRow = {
     check_out: string;
     created_at: string;
     guest_token: string | null;
+    adults: number;
+    children: number;
+    currency: string;
+    reservation_units: { unit_id: string; active: boolean }[];
   } | null;
   guests: {
     id: string;
@@ -667,12 +672,32 @@ export async function processRun(
       });
       return "waiting";
     }
+    // La oferta antes de llegar la elige el motor de ofertas, una sola.
+    const stay: OfferStay | null =
+      p.step.key === "oferta_previa" && r
+        ? {
+            orgId: run.org_id,
+            propertyId: property.id,
+            reservationId: r.id,
+            guestId: run.guests.id,
+            unitId: r.reservation_units.find((u) => u.active)?.unit_id ?? null,
+            status: r.status,
+            checkIn: r.check_in,
+            checkOut: r.check_out,
+            timezone: property.timezone,
+            adults: r.adults,
+            children: r.children,
+            currency: r.currency,
+            today: formatInTimeZone(now, property.timezone, "yyyy-MM-dd"),
+          }
+        : null;
+    const next = stay ? await nextOffers(db, stay, { now }) : null;
     const sent = await deliver(db, {
       run,
       property,
       channel: contact.channel,
       plan: p,
-      facts,
+      facts: { ...facts, offer: next?.featured ?? null },
       conversationId,
       logId: contact.logId,
     });
@@ -689,6 +714,16 @@ export async function processRun(
       continue;
     }
     await markContact(db, contact.logId, { decision: "sent" });
+    if (stay && next?.featured)
+      await recordShown(db, stay, {
+        offerId: next.featured.id,
+        window: next.window,
+        segment: next.segment,
+        channel: contact.channel === "whatsapp_session" ? "whatsapp" : "email",
+      }).catch((err: unknown) =>
+        // El mensaje ya salió: si esto falla no se vuelve a mandar.
+        console.error("oferta mostrada sin anotar", run.id, err),
+      );
     await note(p, {
       status: "sent",
       channel: contact.channel,

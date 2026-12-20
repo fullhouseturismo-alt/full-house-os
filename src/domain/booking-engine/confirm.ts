@@ -73,11 +73,15 @@ export async function bookExtras(
       property_id: q.property_id,
       reservation_id: reservationId,
       guest_id: q.guest_id,
-      items: extras.map((e) => ({ ...e, impression_id: e.impression_id ?? null })),
+      items: extras.map((e) => ({
+        ...e,
+        impression_id: e.impression_id ?? null,
+      })),
       total_cents: total,
       currency,
       status: "requested",
       payment: "folio",
+      service_date: checkIn,
     })
     .select("id")
     .single();
@@ -108,7 +112,11 @@ export async function bookExtras(
       name: "order_placed",
       dedupKey: `order_placed:${order.id}`,
       valueCents: total,
-      properties: { order_id: order.id, reservation_id: reservationId, quote_id: q.id },
+      properties: {
+        order_id: order.id,
+        reservation_id: reservationId,
+        quote_id: q.id,
+      },
     },
     ...extras.map((e) => ({
       ...shared,
@@ -124,9 +132,16 @@ export async function bookExtras(
     property_id: q.property_id,
     reservation_id: reservationId,
     type: "request",
-    title: `Preparar para ${guestName ?? "el huésped"}: ${extras.map((e) => `${e.quantity} x ${e.name}`).join(", ")}`.slice(0, 200),
+    title:
+      `Preparar para ${guestName ?? "el huésped"}: ${extras.map((e) => `${e.quantity} x ${e.name}`).join(", ")}`.slice(
+        0,
+        200,
+      ),
     details: `Lo eligió al reservar por la web. Ya está cargado en su cuenta. ${extras
-      .map((e) => `${e.name}: ${e.with_deposit ? "ya está pago, se cobró con la seña" : "se paga en el hotel"}`)
+      .map(
+        (e) =>
+          `${e.name}: ${e.with_deposit ? "ya está pago, se cobró con la seña" : "se paga en el hotel"}`,
+      )
       .join(". ")}.`,
     due_at: `${checkIn}T15:00:00Z`,
     origin: "system",

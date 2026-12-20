@@ -6,6 +6,8 @@ import { ButtonLink } from "@/components/button-link";
 import { Section } from "@/components/desk/parts";
 import { GuestChat } from "@/components/guest/chat";
 import { GuestInfo, GuestWifi } from "@/components/guest/info";
+import { GuestOffers } from "@/components/guest/offers";
+import { GuestOrders } from "@/components/guest/orders";
 import { PulseForm } from "@/components/guest/pulse";
 import { RequestForm } from "@/components/guest/request-form";
 import { GuestShell } from "@/components/guest/shell";
@@ -15,7 +17,14 @@ import { pulseToday } from "@/domain/concierge/pulse";
 import { conciergeSettings, requestOptions } from "@/domain/concierge/settings";
 import { formatLongDate } from "@/lib/dates";
 import { guestStay } from "@/lib/guest-link";
-import { guestPulseAction, guestRequestAction } from "./actions";
+import { guestOffers, guestOrders } from "@/lib/guest-offers";
+import {
+  guestPulseAction,
+  guestRequestAction,
+  orderOfferAction,
+  seenOfferAction,
+  simulateOrderPaymentAction,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Tu estadía" };
 
@@ -26,13 +35,19 @@ const TASK: Record<string, string> = {
   done: "Listo",
 };
 
-export default async function GuestHome({ params }: PageProps<"/g/[token]">) {
+export default async function GuestHome({
+  params,
+  searchParams,
+}: PageProps<"/g/[token]">) {
   const { token } = await params;
   const s = await guestStay(token);
   if (!s) notFound();
   const { reservation: r, property, settings, db, ref } = s;
   const concierge = conciergeSettings(property.settings);
-  const [chat, answered, tasks] = await Promise.all([
+  const estado = (await searchParams).pago;
+  const [offers, orders, chat, answered, tasks] = await Promise.all([
+    guestOffers(s),
+    guestOrders(s),
     s.open ? loadGuestChat(db, ref) : [],
     s.inHouse ? pulseToday(db, ref, s.today) : true,
     s.inHouse
@@ -156,6 +171,20 @@ export default async function GuestHome({ params }: PageProps<"/g/[token]">) {
             <PulseForm token={token} action={guestPulseAction} />
           </Section>
         ))}
+      <GuestOrders
+        token={token}
+        orders={orders}
+        simulate={simulateOrderPaymentAction}
+        returned={typeof estado === "string" ? estado : null}
+      />
+      {offers && (
+        <GuestOffers
+          token={token}
+          {...offers}
+          order={orderOfferAction}
+          seen={seenOfferAction}
+        />
+      )}
       {s.open && r.guest_id && r.status !== "tentative" && (
         <Section title="Chat con recepción" testId="guest-chat-card">
           <GuestChat token={token} initial={chat} />

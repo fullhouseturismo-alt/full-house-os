@@ -45,6 +45,8 @@ export const SCREENS: Record<string, Screen> = {
   "/canales": panel("/canales"),
   "/canales/migracion": panel("/canales/migracion"),
   "/conserje": panel("/conserje"),
+  "/conserje/ofertas": panel("/conserje/ofertas"),
+  "/conserje/pedidos": panel("/conserje/pedidos"),
   "/conserje/qr": panel("/conserje/qr"),
   "/consola": panel("/consola"),
   "/contacto": panel("/contacto"),

@@ -162,7 +162,7 @@ export async function startWebBooking(
     return { ok: false, error: "busy" };
   const [preview, offers] = await Promise.all([
     previewQuote(db, stay),
-    loadWebOffers(db, p.id, p.currency),
+    loadWebOffers(db, p.id, p.currency, stay.checkIn),
   ]);
   if (!preview.ok)
     return {
@@ -230,9 +230,7 @@ export async function startWebBooking(
     ...(i.consents.whatsapp
       ? [consent("marketing_whatsapp", t.consentWhatsapp(p.name))]
       : []),
-    ...(i.consents.ads
-      ? [consent("retargeting", t.consentAds(p.name))]
-      : []),
+    ...(i.consents.ads ? [consent("retargeting", t.consentAds(p.name))] : []),
   ];
   const { error: consentError } = await db.from("consents").insert(granted);
   if (consentError) throw new Error(`consentimientos: ${consentError.message}`);

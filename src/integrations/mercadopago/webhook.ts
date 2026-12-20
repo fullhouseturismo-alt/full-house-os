@@ -9,6 +9,8 @@ import {
   type DepositOutcome,
 } from "@/domain/pms/deposit";
 import type { Database, Json } from "@/lib/supabase/database.types";
+import type { SettleOutcome } from "@/domain/offers/order";
+import { payOrder } from "../order-payment";
 import { depositNotices } from "../deposit-notices";
 import type { ClientOptions } from "./client";
 import { appUrl, mercadoPagoFor } from "./index";
@@ -74,7 +76,8 @@ export function approvedPayment(order: MpOrder) {
 export type ProcessOutcome =
   | { status: "ignored"; reason: string }
   | { status: "pending"; orderStatus: string }
-  | DepositOutcome;
+  | DepositOutcome
+  | SettleOutcome;
 
 export type ProcessDeps = ClientOptions & { notices?: DepositNotices };
 
@@ -96,7 +99,7 @@ export async function processMercadoPagoNotification(
   const quote =
     (await find().in("mp_order_id", ids).maybeSingle()).data ??
     (await find().overlaps("mp_past_order_ids", ids).maybeSingle()).data;
-  if (!quote) return { status: "ignored", reason: "orden sin cotización" };
+  if (!quote) return processOrderPayment(db, dataId, ids, deps);
 
   const gateway = await mercadoPagoFor(db, quote.property_id, deps);
   if (gateway.kind !== "real")
@@ -137,6 +140,40 @@ export async function processMercadoPagoNotification(
     },
     deps.notices ?? depositNotices(db),
   );
+}
+
+/** La orden no es de una seña: puede ser un pedido del conserje. Mismos controles que la seña. */
+async function processOrderPayment(
+  db: Db,
+  dataId: string,
+  ids: string[],
+  deps: ProcessDeps,
+): Promise<ProcessOutcome> {
+  const { data: placed, error } = await db
+    .from("orders")
+    .select("id, property_id")
+    .in("mp_order_id", ids)
+    .maybeSingle();
+  if (error) throw new Error(`pedido: ${error.message}`);
+  if (!placed) return { status: "ignored", reason: "orden sin cotización" };
+  const gateway = await mercadoPagoFor(db, placed.property_id, deps);
+  if (gateway.kind !== "real")
+    return { status: "ignored", reason: "alojamiento en modo simulado" };
+  const order = await gateway.getOrder(dataId);
+  if (order.external_reference !== placed.id)
+    return {
+      status: "ignored",
+      reason: "external_reference no coincide con el pedido",
+    };
+  const approved = approvedPayment(order);
+  if (!approved) return { status: "pending", orderStatus: order.status };
+  return payOrder(db, {
+    orderId: placed.id,
+    amountCents: approved.amountCents,
+    currency: (order.currency ?? "ARS") === "USD" ? "USD" : "ARS",
+    paymentId: approved.payment.id,
+    simulated: false,
+  });
 }
 
 /** Procesa un evento guardado y deja la marca de procesado o el error (para reintentar). */

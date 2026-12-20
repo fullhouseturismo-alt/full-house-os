@@ -16,6 +16,8 @@ export type JourneyFacts = {
   guestLink?: string | null;
   /** Regalo por reservar directo o reductor de riesgo cargado por el hotel. */
   benefit?: string | null;
+  /** Oferta elegida para esta persona, sin precio: el precio se ve en el link. */
+  offer?: { name: string; description: string | null } | null;
 };
 
 export type StepText = {
@@ -56,9 +58,11 @@ export function stepText(key: string, f: JourneyFacts): StepText {
         subject: "Algo más para tu estadía",
         lines: [
           hi(f),
-          f.benefit
-            ? `Para que tu estadía sea redonda: ${f.benefit}`
-            : "Si querés sumar algo a tu estadía (desayuno, una cena, un traslado), decinos y lo dejamos listo para cuando llegues.",
+          f.offer
+            ? `Para esta estadía pensamos en algo que te puede gustar: ${f.offer.name}.${f.offer.description ? ` ${f.offer.description}` : ""} Si lo querés, lo sumás desde acá y lo dejamos listo para cuando llegues.`
+            : f.benefit
+              ? `Para que tu estadía sea redonda: ${f.benefit}`
+              : "Si querés sumar algo a tu estadía (desayuno, una cena, un traslado), decinos y lo dejamos listo para cuando llegues.",
         ],
         ...(link
           ? { button: { label: "Ver qué se puede sumar", url: link } }

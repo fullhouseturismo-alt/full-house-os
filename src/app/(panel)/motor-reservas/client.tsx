@@ -5,24 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { removePhotoAction, uploadPhotoAction } from "./actions";
 import { attempt } from "@/lib/load-error";
-
-/** Achica la imagen y la pasa a WebP (o JPG si el navegador no puede): carga rápido en el celular. */
-async function shrink(file: File, maxWidth: number): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, maxWidth / img.width);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(img.width * scale);
-  canvas.height = Math.round(img.height * scale);
-  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const to = (type: string) =>
-    new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.78));
-  const webp = await to("image/webp");
-  if (webp?.type === "image/webp") return webp;
-  // El logo puede tener fondo transparente: JPG lo pondría negro.
-  const other = await to(maxWidth < 500 ? "image/png" : "image/jpeg");
-  if (!other) throw new Error("sin imagen");
-  return other;
-}
+import { shrink } from "@/lib/shrink-image";
 
 export function PhotoUploader({
   propertyId,
@@ -91,7 +74,9 @@ export function PhotoUploader({
                 aria-label={`Sacar imagen ${i + 1} de ${name}`}
                 onClick={() =>
                   run(async () => {
-                    const r = await attempt(() => removePhotoAction(form({ path: p.path })));
+                    const r = await attempt(() =>
+                      removePhotoAction(form({ path: p.path })),
+                    );
                     return { ok: r.ok, text: r.message ?? "Imagen sacada." };
                   })
                 }
@@ -118,7 +103,9 @@ export function PhotoUploader({
             run(async () => {
               for (const f of files) {
                 const file = await shrink(f, unitTypeId ? 900 : 320);
-                const r = await attempt(() => uploadPhotoAction(form({ file })));
+                const r = await attempt(() =>
+                  uploadPhotoAction(form({ file })),
+                );
                 if (!r.ok) return { ok: false, text: r.message };
               }
               return { ok: true, text: "Guardado." };

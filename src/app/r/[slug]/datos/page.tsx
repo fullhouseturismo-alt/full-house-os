@@ -61,7 +61,7 @@ export default async function GuestPage({
       today: p.today,
       holdQuoteId,
     }),
-    loadWebOffers(db, p.id, p.currency),
+    loadWebOffers(db, p.id, p.currency, req.checkIn),
     db
       .from("rate_plans")
       .select("cancellation_policy")

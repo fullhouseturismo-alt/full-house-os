@@ -558,6 +558,8 @@ export default async function FichaPage({
                       <p className="font-medium">{label || "Pedido"}</p>
                       <p className="text-xs text-muted-foreground">
                         {formatDate(o.created_at)}
+                        {o.status === "cancelled" && ", anulado"}
+                        {o.status === "delivered" && ", entregado"}
                       </p>
                     </div>
                     <p className="tabular-nums">

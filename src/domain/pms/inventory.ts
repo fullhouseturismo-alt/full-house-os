@@ -390,7 +390,7 @@ export async function cancelReservation(
       .from("tasks")
       .update({ status: "cancelled" })
       .eq("reservation_id", reservationId)
-      .like("source_ref", "web-extras:%")
+      .or("source_ref.like.web-extras:%,source_ref.like.order:%")
       .in("status", ["open", "in_progress"]),
   ]);
   const failed = orders.error ?? tasks.error;
