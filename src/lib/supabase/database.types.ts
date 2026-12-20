@@ -1537,6 +1537,7 @@ export type Database = {
           requested_channels: Database["public"]["Enums"]["contact_channel"][]
           send_at: string | null
           source: string
+          topic: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1560,6 +1561,7 @@ export type Database = {
           requested_channels?: Database["public"]["Enums"]["contact_channel"][]
           send_at?: string | null
           source: string
+          topic?: string | null
           updated_at?: string
         }
         Update: {
@@ -1582,6 +1584,7 @@ export type Database = {
           requested_channels?: Database["public"]["Enums"]["contact_channel"][]
           send_at?: string | null
           source?: string
+          topic?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1617,13 +1620,19 @@ export type Database = {
       }
       contact_policies: {
         Row: {
+          accelerated_minutes_per_day: number | null
           approval_mode: NonNullable<Json>
           channel_costs: NonNullable<Json>
           created_at: string
           ev_threshold_multiplier: number
+          expected_margin_cents: number | null
           id: string
+          margin_currency: string
           monthly_cap: number
+          occupancy_target: number
           org_id: string
+          pressure_threshold: number
+          probability_rules: NonNullable<Json>
           property_id: string
           send_from: string
           send_to: string
@@ -1634,13 +1643,19 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accelerated_minutes_per_day?: number | null
           approval_mode?: NonNullable<Json>
           channel_costs?: NonNullable<Json>
           created_at?: string
           ev_threshold_multiplier?: number
+          expected_margin_cents?: number | null
           id?: string
+          margin_currency?: string
           monthly_cap?: number
+          occupancy_target?: number
           org_id: string
+          pressure_threshold?: number
+          probability_rules?: NonNullable<Json>
           property_id: string
           send_from?: string
           send_to?: string
@@ -1650,13 +1665,19 @@ export type Database = {
           whatsapp_marketing_monthly_cap?: number
         }
         Update: {
+          accelerated_minutes_per_day?: number | null
           approval_mode?: NonNullable<Json>
           channel_costs?: NonNullable<Json>
           created_at?: string
           ev_threshold_multiplier?: number
+          expected_margin_cents?: number | null
           id?: string
+          margin_currency?: string
           monthly_cap?: number
+          occupancy_target?: number
           org_id?: string
+          pressure_threshold?: number
+          probability_rules?: NonNullable<Json>
           property_id?: string
           send_from?: string
           send_to?: string
@@ -2893,6 +2914,99 @@ export type Database = {
           },
         ]
       }
+      gap_fill_proposals: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          date_from: string
+          date_to: string
+          decided_at: string | null
+          decided_by: string | null
+          free_nights: number
+          id: string
+          is_demo: boolean
+          lever: string | null
+          occupancy: number
+          org_id: string
+          property_id: string
+          season: string | null
+          segment_id: string | null
+          status: string
+          target: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          date_from: string
+          date_to: string
+          decided_at?: string | null
+          decided_by?: string | null
+          free_nights: number
+          id?: string
+          is_demo?: boolean
+          lever?: string | null
+          occupancy: number
+          org_id: string
+          property_id: string
+          season?: string | null
+          segment_id?: string | null
+          status?: string
+          target: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          date_from?: string
+          date_to?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          free_nights?: number
+          id?: string
+          is_demo?: boolean
+          lever?: string | null
+          occupancy?: number
+          org_id?: string
+          property_id?: string
+          season?: string | null
+          segment_id?: string | null
+          status?: string
+          target?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gap_fill_proposals_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "email_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gap_fill_proposals_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gap_fill_proposals_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gap_fill_proposals_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "segments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guest_file_trash: {
         Row: {
           created_at: string
@@ -3641,6 +3755,8 @@ export type Database = {
       }
       journey_runs: {
         Row: {
+          accelerated_minutes: number | null
+          cancel_reason: string | null
           created_at: string
           current_step: number
           guest_id: string | null
@@ -3650,13 +3766,18 @@ export type Database = {
           next_run_at: string | null
           opportunity_id: string | null
           org_id: string
+          property_id: string | null
           reservation_id: string | null
+          run_key: string | null
+          started_at: string
           status: string
           trigger_run_id: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          accelerated_minutes?: number | null
+          cancel_reason?: string | null
           created_at?: string
           current_step?: number
           guest_id?: string | null
@@ -3666,12 +3787,17 @@ export type Database = {
           next_run_at?: string | null
           opportunity_id?: string | null
           org_id: string
+          property_id?: string | null
           reservation_id?: string | null
+          run_key?: string | null
+          started_at?: string
           status?: string
           trigger_run_id?: string | null
           updated_at?: string
         }
         Update: {
+          accelerated_minutes?: number | null
+          cancel_reason?: string | null
           created_at?: string
           current_step?: number
           guest_id?: string | null
@@ -3681,7 +3807,10 @@ export type Database = {
           next_run_at?: string | null
           opportunity_id?: string | null
           org_id?: string
+          property_id?: string | null
           reservation_id?: string | null
+          run_key?: string | null
+          started_at?: string
           status?: string
           trigger_run_id?: string | null
           updated_at?: string
@@ -3716,6 +3845,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "journey_runs_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "journey_runs_reservation_id_fkey"
             columns: ["reservation_id"]
             isOneToOne: false
@@ -3730,6 +3866,7 @@ export type Database = {
           created_at: string
           id: string
           key: string
+          kind: string
           name: string
           org_id: string
           property_id: string
@@ -3743,6 +3880,7 @@ export type Database = {
           created_at?: string
           id?: string
           key: string
+          kind?: string
           name: string
           org_id: string
           property_id: string
@@ -3755,6 +3893,7 @@ export type Database = {
           created_at?: string
           id?: string
           key?: string
+          kind?: string
           name?: string
           org_id?: string
           property_id?: string
@@ -3958,13 +4097,18 @@ export type Database = {
           body: string
           category: string
           created_at: string
+          examples: NonNullable<Json>
           id: string
+          key: string | null
           language: string
+          last_synced_at: string | null
           meta_template_id: string | null
           name: string
           org_id: string
           property_id: string
+          rejected_reason: string | null
           status: string
+          submitted_at: string | null
           updated_at: string
           variables: NonNullable<Json>
         }
@@ -3973,13 +4117,18 @@ export type Database = {
           body: string
           category: string
           created_at?: string
+          examples?: NonNullable<Json>
           id?: string
+          key?: string | null
           language?: string
+          last_synced_at?: string | null
           meta_template_id?: string | null
           name: string
           org_id: string
           property_id: string
+          rejected_reason?: string | null
           status?: string
+          submitted_at?: string | null
           updated_at?: string
           variables?: NonNullable<Json>
         }
@@ -3987,13 +4136,18 @@ export type Database = {
           body?: string
           category?: string
           created_at?: string
+          examples?: NonNullable<Json>
           id?: string
+          key?: string | null
           language?: string
+          last_synced_at?: string | null
           meta_template_id?: string | null
           name?: string
           org_id?: string
           property_id?: string
+          rejected_reason?: string | null
           status?: string
+          submitted_at?: string | null
           updated_at?: string
           variables?: NonNullable<Json>
         }
@@ -6783,6 +6937,10 @@ export type Database = {
         }
         Returns: number
       }
+      contact_panel: {
+        Args: { p_from: string; p_property_id: string }
+        Returns: Json
+      }
       conversion_health: {
         Args: { p_property_id: string; p_since: string }
         Returns: {
@@ -6934,6 +7092,14 @@ export type Database = {
       my_property_ids_as: {
         Args: { p_roles: Database["public"]["Enums"]["member_role"][] }
         Returns: string[]
+      }
+      occupancy_by_day: {
+        Args: { p_from: string; p_property_id: string; p_to: string }
+        Returns: {
+          day: string
+          sold: number
+          units: number
+        }[]
       }
       open_cash_session: {
         Args: {

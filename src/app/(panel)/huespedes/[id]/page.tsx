@@ -1,3 +1,4 @@
+import { contactPressure } from "@/domain/contact/pressure";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -109,7 +110,7 @@ export default async function FichaPage({
       .order("at", { ascending: false }),
     supabase
       .from("contact_log")
-      .select("created_at, decision")
+      .select("created_at, decision, channel, purpose, send_at, outcome")
       .eq("guest_id", id)
       .gte("created_at", since30),
     supabase
@@ -175,7 +176,10 @@ export default async function FichaPage({
   for (const c of consents.data ?? [])
     if (!consentNow.has(c.kind))
       consentNow.set(c.kind, { granted: c.granted, at: c.at });
-  const sent = (contacts.data ?? []).filter((c) => c.decision === "sent");
+  const sent = (contacts.data ?? []).filter(
+    (c) => c.decision === "sent" && c.purpose === "marketing",
+  );
+  const pressure = contactPressure(contacts.data ?? [], new Date());
   const origin = firstTouch.data?.[0];
   const originUtm = asRecord(origin?.utm);
   const name =
@@ -280,7 +284,7 @@ export default async function FichaPage({
         <Stat
           label="Contactos de marketing (30 días)"
           value={`${sent.length}`}
-          detail={`${sent.filter((c) => c.created_at >= since7).length} en los últimos 7 días`}
+          detail={`${sent.filter((c) => c.created_at >= since7).length} en los últimos 7 días · presión ${pressure.toLocaleString("es-AR")}`}
           confidence="verified"
         />
         <Card size="sm" data-testid="guest-origin">

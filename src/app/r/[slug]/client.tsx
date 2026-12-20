@@ -311,6 +311,7 @@ export type GuestLabels = {
   comment: string;
   consentEmail: string;
   consentWhatsapp: string;
+  consentAds: string;
   dataText: string;
   continue: string;
   sending: string;
@@ -428,6 +429,10 @@ function GuestForm({
         <label className="flex items-start gap-2">
           <input type="checkbox" name="consentWhatsapp" defaultChecked={v.consentWhatsapp === "on"} className="mt-0.5 size-5 shrink-0" />
           {l.consentWhatsapp}
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" name="consentAds" defaultChecked={v.consentAds === "on"} className="mt-0.5 size-5 shrink-0" />
+          {l.consentAds}
         </label>
         <p className="text-xs text-muted-foreground">{l.dataText}</p>
       </div>

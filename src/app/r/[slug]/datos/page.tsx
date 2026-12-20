@@ -163,6 +163,7 @@ export default async function GuestPage({
           comment: t.comment,
           consentEmail: t.consentEmail(p.name),
           consentWhatsapp: t.consentWhatsapp(p.name),
+          consentAds: t.consentAds(p.name),
           dataText: t.dataText(p.name),
           continue: t.continue,
           sending: t.sending,

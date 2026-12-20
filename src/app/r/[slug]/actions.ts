@@ -142,6 +142,7 @@ export async function startBookingAction(
       consents: {
         email: fd.get("consentEmail") === "on",
         whatsapp: fd.get("consentWhatsapp") === "on",
+        ads: fd.get("consentAds") === "on",
       },
       attribution: {
         anonymousId: visit.aid,

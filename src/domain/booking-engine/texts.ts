@@ -104,6 +104,8 @@ const es = {
   comment: "¿Algo que tengamos que saber? (opcional)",
   consentEmail: (h: string) => `Quiero recibir novedades y propuestas de ${h} por email.`,
   consentWhatsapp: (h: string) => `Quiero recibir novedades y propuestas de ${h} por WhatsApp.`,
+  consentAds: (h: string) =>
+    `Acepto que ${h} me muestre sus anuncios en Facebook e Instagram (con mis datos cifrados).`,
   dataText: (h: string) =>
     `${h} usa estos datos para gestionar tu reserva. Si no la terminás, te mandamos un solo recordatorio.`,
   lodging: "Alojamiento",
@@ -238,6 +240,7 @@ const en: Texts = {
   comment: "Anything we should know? (optional)",
   consentEmail: (h) => `I want to receive news and offers from ${h} by email.`,
   consentWhatsapp: (h) => `I want to receive news and offers from ${h} on WhatsApp.`,
+  consentAds: (h) => `I agree that ${h} may show me its ads on Facebook and Instagram (with my data encrypted).`,
   dataText: (h) => `${h} uses these details to handle your booking. If you do not finish it, we send one reminder only.`,
   lodging: "Accommodation",
   total: "Total",
@@ -370,6 +373,7 @@ const pt: Texts = {
   comment: "Algo que a gente precise saber? (opcional)",
   consentEmail: (h) => `Quero receber novidades e ofertas de ${h} por email.`,
   consentWhatsapp: (h) => `Quero receber novidades e ofertas de ${h} pelo WhatsApp.`,
+  consentAds: (h) => `Aceito que ${h} me mostre seus anúncios no Facebook e Instagram (com meus dados criptografados).`,
   dataText: (h) => `${h} usa estes dados para cuidar da sua reserva. Se você não terminar, enviamos um único lembrete.`,
   lodging: "Hospedagem",
   total: "Total",

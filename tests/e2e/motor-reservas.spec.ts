@@ -93,6 +93,10 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   await expect(page.getByLabel(/Desayuno serrano/)).toHaveValue("2");
   await expect(depositNow).toContainText("88.000");
   await page.getByLabel("Teléfono").fill("+54 9 351 555 1234");
+  // El permiso para anuncios nunca viene marcado (día 14).
+  const ads = page.getByLabel(/me muestre sus anuncios/);
+  await expect(ads).not.toBeChecked();
+  await ads.check();
   await noOverflow(page);
   await page.screenshot({
     path: info.outputPath("2-datos.png"),
@@ -101,6 +105,13 @@ test("reserva desde el anuncio hasta la confirmación en el calendario", async (
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByTestId("pay")).toBeVisible();
+  const { data: guestRow } = await admin
+    .from("guests")
+    .select("id, consents(kind, granted)")
+    .eq("org_id", h.orgId)
+    .eq("email", `${name.toLowerCase()}-${h.run}@example.com`)
+    .single();
+  expect(guestRow?.consents).toContainEqual({ kind: "retargeting", granted: true });
   await expect(summary).toContainText("248.000");
   await expect(summary).toContainText("160.000");
   await expect(summary).toContainText("se paga en el alojamiento");

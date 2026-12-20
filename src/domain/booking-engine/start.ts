@@ -47,7 +47,7 @@ export type StartInput = {
     phone: string;
     comment?: string;
   };
-  consents: { email: boolean; whatsapp: boolean };
+  consents: { email: boolean; whatsapp: boolean; ads?: boolean };
   attribution: Attribution;
   /** Reserva que esta misma persona dejó a medias: se suelta esa fecha y se guarda la nueva. */
   previousQuoteId?: string | null;
@@ -229,6 +229,9 @@ export async function startWebBooking(
       : []),
     ...(i.consents.whatsapp
       ? [consent("marketing_whatsapp", t.consentWhatsapp(p.name))]
+      : []),
+    ...(i.consents.ads
+      ? [consent("retargeting", t.consentAds(p.name))]
       : []),
   ];
   const { error: consentError } = await db.from("consents").insert(granted);

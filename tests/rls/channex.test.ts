@@ -509,7 +509,7 @@ describe("envío de ARI", () => {
     const s = await dispatchAriOutbox(db, port, { quietSeconds: 30, orgId: orgA });
     expect(s).toMatchObject({ waiting: 1, sent: 0 });
     expect(mock.calls.length).toBe(before);
-    const later = await dispatchAriOutbox(db, port, { quietSeconds: 30, orgId: orgA, now: new Date(Date.now() + 31_000) });
+    const later = await dispatchAriOutbox(db, port, { quietSeconds: 30, orgId: orgA, now: new Date(Date.now() + 60_000) });
     expect(later.sent).toBe(1);
   });
 

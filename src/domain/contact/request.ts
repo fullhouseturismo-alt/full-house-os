@@ -1,25 +1,39 @@
 // Puerta única del marketing y la relación (docs/MOTOR-CONTACTO.md, "Interfaz"): junta los hechos
-// del huésped (bajas, consentimientos, ventana de WhatsApp, topes), le pide la decisión a
-// decide.ts y deja una fila en contact_log con su clave para no duplicar. Versión provisoria:
-// el día 14 se reemplaza por el motor completo con la misma firma.
+// del huésped (bajas, consentimientos, ventana de WhatsApp, topes, silencios, presión), calcula el
+// valor esperado, le pide la decisión a decide.ts y deja una fila en contact_log con su clave para
+// no duplicar. Si el nuevo pedido le gana el lugar a uno programado de menos valor, ese otro queda
+// cancelado con motivo "replaced" (y su emisor lo ve al ir a mandarlo).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { bookingEngineSettings } from "@/domain/booking-engine/settings";
 import { track } from "@/domain/events/track";
 import type { Database } from "@/lib/supabase/database.types";
 import {
   countRecent,
   decideContact,
+  marketingSlotsFrom,
   policyFrom,
   type ContactChannel,
+  type ContactPolicy,
   type ContactPurpose,
   type ContactSource,
   type Decision,
   type GuestFacts,
   type RejectReason,
+  type ValueInput,
 } from "./decide";
+import { contactPressure } from "./pressure";
+import {
+  centsPerUsd,
+  DEFAULT_MARGIN_CENTS,
+  probabilityFor,
+  type Learning,
+  type ProbabilityRules,
+} from "./value";
 
 type Db = SupabaseClient<Database>;
 
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 export type ContactRequest = {
   orgId: string;
@@ -42,7 +56,7 @@ export type ContactResult =
       decision: "scheduled";
       channel: ContactChannel;
       sendAt: string;
-      /** Sin modelo todavía (día 14): null. */
+      /** Valor esperado en centavos de la moneda del hotel. */
       expectedValue: number | null;
       /** Costo estimado en micro dólares. */
       cost: number;
@@ -57,7 +71,11 @@ type LogRow = {
   send_at: string | null;
   reason: string | null;
   cost_micros: number | null;
+  expected_value_cents: number | null;
 };
+
+const LOG_COLS =
+  "id, decision, channel, send_at, reason, cost_micros, expected_value_cents";
 
 function fromLog(row: LogRow): ContactResult {
   if ((row.decision === "scheduled" || row.decision === "sent") && row.channel)
@@ -65,7 +83,10 @@ function fromLog(row: LogRow): ContactResult {
       decision: "scheduled",
       channel: row.channel,
       sendAt: row.send_at ?? new Date().toISOString(),
-      expectedValue: null,
+      expectedValue:
+        row.expected_value_cents === null
+          ? null
+          : Number(row.expected_value_cents),
       cost: row.cost_micros ?? 0,
       logId: row.id,
     };
@@ -76,6 +97,9 @@ function fromLog(row: LogRow): ContactResult {
   };
 }
 
+const Rules = (raw: unknown): ProbabilityRules =>
+  raw && typeof raw === "object" ? (raw as ProbabilityRules) : {};
+
 /** Lee de la base todo lo que el motor necesita saber del huésped. */
 export async function loadGuestFacts(
   db: Db,
@@ -84,8 +108,17 @@ export async function loadGuestFacts(
     "orgId" | "propertyId" | "guestId" | "conversationId"
   >,
   now: Date,
-): Promise<{ facts: GuestFacts; policy: ReturnType<typeof policyFrom> }> {
-  const since = new Date(now.getTime() - 31 * 24 * HOUR).toISOString();
+): Promise<{
+  facts: GuestFacts;
+  policy: ContactPolicy;
+  value: Omit<ValueInput, "probability"> & {
+    rules: ProbabilityRules;
+    learning: Map<string, Learning>;
+    segment: string | null;
+  };
+}> {
+  const since = new Date(now.getTime() - 31 * DAY).toISOString();
+  const today = now.toISOString().slice(0, 10);
   const [
     guest,
     property,
@@ -94,24 +127,28 @@ export async function loadGuestFacts(
     suppressions,
     conv,
     waConv,
-    staying,
+    stays,
     log,
     preferences,
+    complaints,
+    pulses,
+    emails,
+    waSent,
   ] = await Promise.all([
     db
       .from("guests")
-      .select("email, timezone")
+      .select("email, phone_e164, timezone, segment")
       .eq("id", req.guestId)
       .maybeSingle(),
     db
       .from("properties")
-      .select("timezone")
+      .select("timezone, currency, settings")
       .eq("id", req.propertyId)
       .maybeSingle(),
     db
       .from("contact_policies")
       .select(
-        "weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from, send_to",
+        "weekly_cap, monthly_cap, whatsapp_marketing_monthly_cap, send_from, send_to, ev_threshold_multiplier, pressure_threshold, channel_costs, probability_rules, expected_margin_cents",
       )
       .eq("property_id", req.propertyId)
       .maybeSingle(),
@@ -130,27 +167,60 @@ export async function loadGuestFacts(
       : Promise.resolve({ data: null }),
     db
       .from("conversations")
-      .select("id")
+      .select("id, last_inbound_at")
       .eq("guest_id", req.guestId)
       .eq("channel", "whatsapp")
       .not("last_inbound_at", "is", null)
+      .order("last_inbound_at", { ascending: false })
       .limit(1),
     db
       .from("reservations")
-      .select("id")
+      .select("id, status, check_in")
       .eq("guest_id", req.guestId)
-      .eq("status", "checked_in")
-      .limit(1),
+      .in("status", ["confirmed", "checked_in"])
+      .gte("check_out", today),
     db
       .from("contact_log")
-      .select("channel, purpose, decision, send_at, created_at")
+      .select(
+        "id, channel, purpose, decision, send_at, created_at, outcome, topic, expected_value_cents",
+      )
       .eq("guest_id", req.guestId)
-      .gte("created_at", since),
+      .or(`created_at.gte.${since},send_at.gte.${since}`),
     db
       .from("email_preferences")
       .select("monthly, muted_topics")
       .eq("guest_id", req.guestId)
       .maybeSingle(),
+    db
+      .from("feedback_items")
+      .select("id")
+      .eq("guest_id", req.guestId)
+      .lte("sentiment", -1)
+      .gte("created_at", new Date(now.getTime() - 60 * DAY).toISOString())
+      .limit(1),
+    db
+      .from("events")
+      .select("properties")
+      .eq("guest_id", req.guestId)
+      .in("name", ["pulse_answered", "nps_answered"])
+      .gte("occurred_at", new Date(now.getTime() - 60 * DAY).toISOString())
+      .limit(20),
+    db
+      .from("email_sends")
+      .select("opened_at, clicked_at")
+      .eq("guest_id", req.guestId)
+      .in("status", ["sent", "delivered"])
+      .order("sent_at", { ascending: false })
+      .limit(12),
+    db
+      .from("contact_log")
+      .select("send_at")
+      .eq("guest_id", req.guestId)
+      .eq("channel", "whatsapp_template_marketing")
+      .eq("decision", "sent")
+      .gte("send_at", new Date(now.getTime() - 90 * DAY).toISOString())
+      .order("send_at", { ascending: false })
+      .limit(2),
   ]);
 
   // El consentimiento vale por la última decisión del huésped para ese canal.
@@ -164,27 +234,139 @@ export async function loadGuestFacts(
       ? new Date(new Date(c.last_inbound_at).getTime() + 24 * HOUR)
       : null;
 
+  const logRows = log.data ?? [];
+  const staying = (stays.data ?? []).some((r) => r.status === "checked_in");
+  const upcoming = (stays.data ?? []).some(
+    (r) => r.status === "confirmed" && r.check_in > today,
+  );
+  const preArrivalOffers = logRows.filter(
+    (r) =>
+      r.topic === "pre_arrival" &&
+      (r.decision === "scheduled" || r.decision === "sent"),
+  ).length;
+
+  const lowPulse = (pulses.data ?? []).some((e) => {
+    const p = e.properties as { score?: unknown } | null;
+    const score = Number(p?.score);
+    return Number.isFinite(score) && score <= 3;
+  });
+
+  let unopened = 0;
+  for (const e of emails.data ?? []) {
+    if (e.opened_at || e.clicked_at) break;
+    unopened++;
+  }
+
+  // Dos WhatsApp de marketing seguidos sin respuesta: pausa de 90 días desde el último.
+  const lastInbound = waConv.data?.[0]?.last_inbound_at
+    ? new Date(waConv.data[0].last_inbound_at)
+    : null;
+  const sentWa = (waSent.data ?? []).map((r) => new Date(r.send_at ?? 0));
+  const ignoredTwo =
+    sentWa.length === 2 &&
+    sentWa[0]!.getTime() < now.getTime() - 48 * HOUR &&
+    (!lastInbound || lastInbound < sentWa[1]!);
+  const pausedUntil = ignoredTwo
+    ? new Date(sentWa[0]!.getTime() + 90 * DAY)
+    : null;
+
+  const currency = property.data?.currency ?? "ARS";
+  const marginCents = await expectedMargin(
+    db,
+    req.propertyId,
+    guest.data?.segment ?? null,
+    policy.data?.expected_margin_cents ?? null,
+    currency,
+    now,
+  );
+  const learningRows = await db
+    .from("contact_learning")
+    .select("segment, channel, purpose, alpha, beta")
+    .eq("property_id", req.propertyId);
+  const learning = new Map<string, Learning>();
+  for (const l of learningRows.data ?? [])
+    learning.set(`${l.segment}|${l.channel}|${l.purpose}`, {
+      alpha: Number(l.alpha),
+      beta: Number(l.beta),
+    });
+
   return {
     policy: policyFrom(policy.data),
+    value: {
+      marginCents,
+      centsPerUsd: centsPerUsd(currency),
+      rules: Rules(policy.data?.probability_rules),
+      learning,
+      segment: guest.data?.segment ?? null,
+    },
     facts: {
       timezone:
         guest.data?.timezone ??
         property.data?.timezone ??
         "America/Argentina/Buenos_Aires",
       hasEmail: Boolean(guest.data?.email),
+      hasPhone: Boolean(guest.data?.phone_e164),
       suppressed: new Set((suppressions.data ?? []).map((s) => s.channel)),
       consents: {
         marketingEmail: latest.get("marketing_email") === true,
         marketingWhatsapp: latest.get("marketing_whatsapp") === true,
+        retargeting: latest.get("retargeting") === true,
       },
       whatsappReplied: (waConv.data ?? []).length > 0,
       serviceWindowExpiresAt: windowExpires,
-      staying: (staying.data ?? []).length > 0,
+      staying,
+      upcomingStay: upcoming ? { preArrivalOffers } : null,
+      recentComplaint: (complaints.data ?? []).length > 0 || lowPulse,
+      whatsappPausedUntil: pausedUntil,
+      unopenedEmailsInARow: unopened,
+      pressure: contactPressure(logRows, now),
+      hotelWhatsapp: Boolean(
+        bookingEngineSettings(property.data?.settings).whatsapp,
+      ),
       emailMonthly: preferences.data?.monthly ?? false,
       mutedTopics: new Set(preferences.data?.muted_topics ?? []),
-      recent: countRecent(log.data ?? [], now),
+      recent: countRecent(logRows, now),
+      marketingSlots: marketingSlotsFrom(logRows, now),
     },
   };
+}
+
+/**
+ * Margen esperado de una reserva directa: lo que cargó el hotel; si no, el promedio de sus
+ * reservas del último año (del segmento si hay al menos 5); si no, un valor por defecto.
+ */
+async function expectedMargin(
+  db: Db,
+  propertyId: string,
+  segment: string | null,
+  configured: number | null,
+  currency: string,
+  now: Date,
+): Promise<number> {
+  if (configured !== null && configured > 0) return Number(configured);
+  const { data } = await db
+    .from("reservations")
+    .select("total_cents, currency, guests(segment)")
+    .eq("property_id", propertyId)
+    .in("status", ["confirmed", "checked_in", "checked_out"])
+    .gte(
+      "check_in",
+      new Date(now.getTime() - 365 * DAY).toISOString().slice(0, 10),
+    )
+    .limit(500);
+  const rows = (data ?? []).filter(
+    (r) => r.currency === currency && Number(r.total_cents) > 0,
+  );
+  const avg = (list: typeof rows) =>
+    Math.round(
+      list.reduce((s, r) => s + Number(r.total_cents), 0) / list.length,
+    );
+  const bySegment = segment
+    ? rows.filter((r) => r.guests?.segment === segment)
+    : [];
+  if (bySegment.length >= 5) return avg(bySegment);
+  if (rows.length > 0) return avg(rows);
+  return DEFAULT_MARGIN_CENTS[currency] ?? DEFAULT_MARGIN_CENTS.ARS!;
 }
 
 /**
@@ -195,17 +377,17 @@ export async function requestContact(
   db: Db,
   req: ContactRequest,
 ): Promise<ContactResult> {
-  const cols = "id, decision, channel, send_at, reason, cost_micros";
   const { data: existing } = await db
     .from("contact_log")
-    .select(cols)
+    .select(LOG_COLS)
     .eq("dedup_key", req.dedupKey)
     .maybeSingle();
   if (existing) return fromLog(existing);
 
   const now = req.now ?? new Date();
-  const { facts, policy } = await loadGuestFacts(db, req, now);
-  const decision: Decision = decideContact({
+  const { facts, policy, value } = await loadGuestFacts(db, req, now);
+  const segment = value.segment ?? "all";
+  let decision: Decision = decideContact({
     purpose: req.purpose,
     topic: req.topic,
     allowedChannels: req.allowedChannels,
@@ -213,7 +395,31 @@ export async function requestContact(
     now,
     policy,
     guest: facts,
+    value: {
+      marginCents: value.marginCents,
+      centsPerUsd: value.centsPerUsd,
+      probability: (channel) =>
+        probabilityFor(
+          req.source,
+          channel,
+          value.rules,
+          value.learning.get(`${segment}|${channel}|${req.purpose}`) ??
+            value.learning.get(`all|${channel}|${req.purpose}`),
+        ),
+    },
   });
+
+  // Le gana el lugar a uno programado de menos valor: se cancela solo si sigue sin salir.
+  if (decision.decision === "scheduled" && decision.replaces) {
+    const { data: bumped } = await db
+      .from("contact_log")
+      .update({ decision: "cancelled", reason: "replaced" })
+      .eq("id", decision.replaces)
+      .eq("decision", "scheduled")
+      .select("id");
+    if (!bumped?.length)
+      decision = { decision: "rejected", reason: "weekly_cap" };
+  }
 
   const { data: row, error } = await db
     .from("contact_log")
@@ -224,6 +430,7 @@ export async function requestContact(
         guest_id: req.guestId,
         purpose: req.purpose,
         source: req.source,
+        topic: req.topic ?? null,
         priority: Math.max(1, Math.min(100, Math.round(req.priority))),
         requested_channels: req.allowedChannels,
         decision: decision.decision,
@@ -235,12 +442,15 @@ export async function requestContact(
             : null,
         cost_micros:
           decision.decision === "scheduled" ? decision.costMicros : null,
-        expected_value_cents: null,
+        expected_value_cents:
+          decision.decision === "scheduled"
+            ? decision.expectedValueCents
+            : null,
         dedup_key: req.dedupKey,
       },
       { onConflict: "dedup_key", ignoreDuplicates: true },
     )
-    .select(cols)
+    .select(LOG_COLS)
     .maybeSingle();
   if (error) throw new Error(`contact_log: ${error.message}`);
   // Otro proceso la escribió en paralelo: vale la primera.
@@ -249,7 +459,7 @@ export async function requestContact(
     (
       await db
         .from("contact_log")
-        .select(cols)
+        .select(LOG_COLS)
         .eq("dedup_key", req.dedupKey)
         .single()
     ).data;
@@ -287,4 +497,17 @@ export async function markContact(
       ...(patch.reason ? { reason: patch.reason } : {}),
     })
     .eq("id", logId);
+}
+
+/** Lo que ya decidió el motor para un contacto (para que el emisor no mande uno cancelado). */
+export async function contactStatus(
+  db: Db,
+  logId: string,
+): Promise<ContactResult | null> {
+  const { data } = await db
+    .from("contact_log")
+    .select(LOG_COLS)
+    .eq("id", logId)
+    .maybeSingle();
+  return data ? fromLog(data) : null;
 }

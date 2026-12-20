@@ -58,6 +58,7 @@ export const ORG_TABLES = [
   "email_events",
   "email_preferences",
   "email_signups",
+  "gap_fill_proposals",
   "contact_policies",
   "contact_log",
   "consents",
@@ -399,6 +400,16 @@ export async function buildFixture(
     text_shown: "Quiero recibir novedades",
   });
   await add("email_preferences", { guest_id: guest }, "guest_id");
+  await add("gap_fill_proposals", {
+    ...P,
+    date_from: today,
+    date_to: tomorrow,
+    occupancy: 0.4,
+    target: 0.7,
+    free_nights: 3,
+    segment_id: segment,
+    campaign_id: campaign,
+  });
   await add("email_events", {
     campaign_id: campaign,
     guest_id: guest,
