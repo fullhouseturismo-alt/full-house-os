@@ -371,10 +371,11 @@ La presión de contacto se calcula en la vista `analytics.v_contact_pressure` (c
 ```
 offers             id, org_id, property_id, name, description, category, price_cents, cost_cents, image_path,
                    segments text[], windows offer_window[], daily_capacity, active, pay_at_property bool null (null = según categoría)
-offer_impressions  id, org_id, property_id, offer_id, guest_id, reservation_id, window, segment, channel (whatsapp | guest_app),
+offer_impressions  id, org_id, property_id, offer_id, guest_id, reservation_id, window, segment, channel (whatsapp | guest_app | web | email), shown_on (una vez por día, momento y canal),
                    shown_at, accepted bool, accepted_at, revenue_cents
 orders             id, org_id, property_id, reservation_id, guest_id, items jsonb, total_cents, status (requested | confirmed | delivered | cancelled),
-                   payment (folio | mercadopago), offer_impression_id
+                   payment (folio | mercadopago), offer_impression_id, client_ref (evita el pedido doble), service_date (para el cupo), payment_link, mp_order_id, paid_at
+qr_access_attempts  intentos de apellido en el QR (sin guardar la IP, solo su huella). Solo el servidor
 tasks              id, org_id, property_id, type, unit_id, reservation_id, title, details, priority (low | normal | high | urgent),
                    due_at, assigned_user_id, status, origin (guest_app | message | survey | staff | system), source_ref, completed_at, photo_path
 ```

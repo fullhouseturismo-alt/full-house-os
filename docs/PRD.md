@@ -176,6 +176,14 @@ Requisitos:
 
 Aceptación: un huésped "familia con chicos" en su primera tarde ve ofertas de esa ventana; aceptar una suma a su cuenta.
 
+Cómo quedó (día 15):
+
+- El QR pide el apellido de la reserva la primera vez; ese celular queda habilitado hasta la salida. Sin nadie alojado muestra solo información general, sin wifi.
+- Una oferta destacada por vez, elegida por lo que deja (margen por probabilidad de aceptarla) y por tipo de huésped. Aprende de cada vez que se muestra y arranca con lo que aceptan los demás alojamientos. Se ve como máximo 2 días. Después de una queja o un puntaje bajo no se destaca nada.
+- Durante la estadía se ofrece solo en el conserje: el motor de contacto no deja mandar ventas a quien está alojado. Por mensaje sale una sola, antes de llegar.
+- El pedido se suma a la cuenta en un solo paso de la base (cupo, cargo y pedido). Con Mercado Pago también queda en la cuenta hasta que se acredite.
+- La mejora de unidad la ofrece recepción. La salida tardía y la entrada temprana aparecen solo si la unidad está libre.
+
 ### M16. Operaciones
 
 Requisitos: tablero de limpieza armado solo con llegadas, salidas y estadías; estados de unidad; tareas de mantenimiento con prioridad, tiempo objetivo y bloqueo opcional de la unidad; vista de celular para el personal; alerta si una tarea vence.
