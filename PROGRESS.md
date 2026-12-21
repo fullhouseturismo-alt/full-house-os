@@ -365,7 +365,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 ## Decisiones pendientes
 
-- **Día 15, usuario de limpieza:** para entrar como limpieza hace falta un email tuyo donde llegue el link de ingreso. Decime cuál y lo creo. Que limpieza ve las toallas y no ve lo de recepción ya está probado con un usuario descartable.
+- **Día 15, usuario de limpieza (resuelto 21/12):** creado en la demo con el Gmail de Matías y "+limpieza". Entra pidiendo el link con ese email.
 - **Día 15, ofertas durante la estadía:** salen solo en el conserje. Las reglas del motor de contacto no dejan mandarle ventas a quien está alojado. Por WhatsApp o email va una sola, antes de llegar.
 - **Día 15, 5 ofertas de La Guarida:** las pensás vos y las cargamos con el OK de la dueña.
 
