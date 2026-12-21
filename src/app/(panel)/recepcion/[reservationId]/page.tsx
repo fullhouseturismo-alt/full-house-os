@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ButtonLink } from "@/components/button-link";
 import { ActionForm } from "@/components/desk/action-form";
 import { CopyLink } from "@/components/desk/copy-link";
+import { surveyAnswer } from "@/domain/satisfaction/survey";
 import { InvoiceSection } from "@/components/desk/invoice-section";
 import { Field, Fold, Section, UnitStatusBadge } from "@/components/desk/parts";
 import { RegistrationForm } from "@/components/desk/registration-form";
@@ -22,6 +23,7 @@ import {
 import { UNIT_STATUS, type UnitStatus } from "@/domain/pms/housekeeping";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/domain/pms/folio";
 import { fiscalSettings } from "@/domain/pms/invoicing";
+import { addDays } from "@/domain/booking/stay";
 import { formatDate } from "@/lib/dates";
 import { deskForReservation, NO_DESK } from "@/lib/desk";
 import { RESERVATION_STATUS } from "@/lib/labels";
@@ -107,6 +109,13 @@ export default async function EstadiaPage({
   const confirmed = r.status === "confirmed";
   const unpaid = r.status === "tentative";
   const inHouse = r.status === "checked_in";
+  const survey =
+    r.status === "checked_out" ? await surveyAnswer(supabase, r.id) : null;
+  // El link del huésped deja de andar una semana después de la salida.
+  const surveyLink =
+    r.guest_token && addDays(r.check_out, 7) >= desk.today
+      ? `${appUrl().replace(/\/$/, "")}/g/${r.guest_token}/encuesta`
+      : null;
   const tooEarly = r.check_in > desk.today;
   const extraGuests = Math.min(Math.max(r.adults + r.children - 1, 0), 9);
 
@@ -337,6 +346,37 @@ export default async function EstadiaPage({
                   />
                 )}
               </div>
+            </Section>
+          )}
+          {r.status === "checked_out" && (survey || surveyLink) && (
+            <Section title="Encuesta de salida" testId="survey-card">
+              {survey ? (
+                <p className="text-sm">
+                  Puso <strong>{survey.nps} de 10</strong>.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Le llega sola al día siguiente de irse. Si querés, mandásela
+                    vos.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <CopyLink
+                      url={surveyLink!}
+                      label="Copiar link de la encuesta"
+                      testId="survey-link"
+                    />
+                    <a
+                      href={surveyLink!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-7 items-center rounded-lg border border-border px-2.5 text-sm hover:bg-muted"
+                    >
+                      Abrir la encuesta
+                    </a>
+                  </div>
+                </div>
+              )}
             </Section>
           )}
           <Section

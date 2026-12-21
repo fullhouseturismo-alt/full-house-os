@@ -27,6 +27,7 @@ export const READ_FUNCTIONS = new Set([
   "offer_priors",
   "offer_units_taken",
   "response_times",
+  "satisfaction_map",
   "segment_guests",
   "segment_summary",
   "unit_is_free",

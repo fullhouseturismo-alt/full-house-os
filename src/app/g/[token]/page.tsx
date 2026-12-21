@@ -15,6 +15,7 @@ import { bookingEngineSettings } from "@/domain/booking-engine/settings";
 import { loadGuestChat } from "@/domain/concierge/chat";
 import { pulseToday } from "@/domain/concierge/pulse";
 import { conciergeSettings, requestOptions } from "@/domain/concierge/settings";
+import { surveyAnswer, surveyOpen } from "@/domain/satisfaction/survey";
 import { formatLongDate } from "@/lib/dates";
 import { guestStay } from "@/lib/guest-link";
 import { guestOffers, guestOrders } from "@/lib/guest-offers";
@@ -45,7 +46,8 @@ export default async function GuestHome({
   const { reservation: r, property, settings, db, ref } = s;
   const concierge = conciergeSettings(property.settings);
   const estado = (await searchParams).pago;
-  const [offers, orders, chat, answered, tasks] = await Promise.all([
+  const surveyReady = surveyOpen(r, s.today);
+  const [offers, orders, chat, answered, tasks, survey] = await Promise.all([
     guestOffers(s),
     guestOrders(s),
     s.open ? loadGuestChat(db, ref) : [],
@@ -65,6 +67,7 @@ export default async function GuestHome({
             return data;
           })
       : [],
+    surveyReady ? surveyAnswer(db, r.id) : null,
   ]);
   return (
     <GuestShell
@@ -74,7 +77,11 @@ export default async function GuestHome({
     >
       <h1 className="font-heading text-2xl font-semibold">
         Hola{r.guests?.first_name ? `, ${r.guests.first_name}` : ""}.{" "}
-        {s.inHouse ? "Te damos la bienvenida." : "Esta es tu reserva."}
+        {s.inHouse
+          ? "Te damos la bienvenida."
+          : r.status === "checked_out"
+            ? "Gracias por venir."
+            : "Esta es tu reserva."}
       </h1>
       <dl
         className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm"
@@ -99,7 +106,23 @@ export default async function GuestHome({
           </dd>
         </div>
       </dl>
-      {!s.open ? (
+      {surveyReady && (
+        <Section title="¿Cómo te fue?" testId="guest-survey-card">
+          {survey ? (
+            <p className="text-sm">Gracias por contarnos.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">
+                Tres preguntas, un minuto. Nos sirve para mejorar.
+              </p>
+              <ButtonLink href={`/g/${token}/encuesta`} className="h-11 w-full">
+                Contar cómo me fue
+              </ButtonLink>
+            </>
+          )}
+        </Section>
+      )}
+      {r.status === "checked_out" ? null : !s.open ? (
         <p className="text-sm text-muted-foreground">
           Esta reserva ya no está activa. Si tenés dudas, escribile al
           alojamiento.

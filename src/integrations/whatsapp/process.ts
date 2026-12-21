@@ -7,6 +7,7 @@ import { ingestMessage } from "@/domain/messaging/inbound";
 import { applyStatus } from "@/domain/messaging/status";
 import { botSettingsFrom } from "@/domain/sales/bot-settings";
 import { approveAllDrafts } from "../drafts";
+import { answerPulseMessage } from "../pulse-reply";
 import { storeMedia, type WhatsAppIntegration } from "./client";
 import { parseWebhook } from "./webhook";
 
@@ -40,6 +41,8 @@ export type ProcessResult = {
   toTranscribe: string[];
   /** Mensajes nuevos que pueden necesitar respuesta del vendedor. */
   toReply: { conversationId: string; messageId: string }[];
+  /** Alojamientos con una respuesta al pulso recién guardada, para leerla por tema. */
+  toRead: { id: string; orgId: string }[];
   /** Respuestas "1" del encargado que aprobaron borradores. */
   managerApprovals: number;
 };
@@ -56,6 +59,7 @@ export async function processWhatsAppPayload(
     unknownNumbers: [],
     toTranscribe: [],
     toReply: [],
+    toRead: [],
     managerApprovals: 0,
   };
   const cache = new Map<string, IntegrationWithProperty | null>();
@@ -102,7 +106,22 @@ export async function processWhatsAppPayload(
     }
     result.messages++;
     if (r.needsTranscription) result.toTranscribe.push(r.messageId);
-    result.toReply.push({ conversationId: r.conversationId, messageId: r.messageId });
+    // Contestó "¿Cómo va todo?": ya quedó atendido, el vendedor no tiene que responder.
+    if (
+      await answerPulseMessage(db, {
+        conversationId: r.conversationId,
+        messageId: r.messageId,
+        text: m.text,
+        replyId: m.replyId,
+      })
+    ) {
+      result.toRead.push({ id: i.properties.id, orgId: i.org_id });
+      continue;
+    }
+    result.toReply.push({
+      conversationId: r.conversationId,
+      messageId: r.messageId,
+    });
   }
 
   for (const s of statuses) {
@@ -177,8 +196,16 @@ export async function storeWebhookEvent(
  * Si el mensaje es del teléfono del encargado y dice "1", aprueba los borradores pendientes de
  * la conversación con el borrador más reciente de ese alojamiento.
  */
-async function isManagerApproval(db: Db, i: IntegrationWithProperty, waId: string, text: string): Promise<boolean> {
-  const phone = botSettingsFrom(i.properties?.settings).manager_phone?.replace(/\D/g, "");
+async function isManagerApproval(
+  db: Db,
+  i: IntegrationWithProperty,
+  waId: string,
+  text: string,
+): Promise<boolean> {
+  const phone = botSettingsFrom(i.properties?.settings).manager_phone?.replace(
+    /\D/g,
+    "",
+  );
   if (!phone || phone !== waId.replace(/\D/g, "")) return false;
   if (text.trim() !== "1") return false;
   const { data } = await db

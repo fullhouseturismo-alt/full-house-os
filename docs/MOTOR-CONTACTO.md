@@ -49,7 +49,7 @@ Valores iniciales (HIPÓTESIS), editables por hotel en `contact_policies`:
 - **Silencios automáticos:**
   - Alojado: solo mensajes de servicio.
   - Con reserva futura: solo información de su estadía y ofertas de pre-llegada (máximo 1).
-  - Queja o pulso de 3 o menos en los últimos 60 días: solo recuperación, nada de venta.
+  - Queja, pulso de 3 o menos o encuesta de salida de 6 o menos en los últimos 60 días: solo recuperación, nada de venta.
   - Ignoró dos WhatsApp seguidos: WhatsApp en pausa 90 días, sigue el email.
   - No abrió 6 emails seguidos: pasa a frecuencia mensual; a los 12, se deja de enviar.
   - Pidió la baja de un canal: nunca más por ese canal.

@@ -47,7 +47,9 @@ const Message = z.object({
       name: z.string().optional(),
     })
     .optional(),
-  button: z.object({ text: z.string() }).optional(),
+  button: z
+    .object({ text: z.string(), payload: z.string().optional() })
+    .optional(),
   interactive: z
     .object({
       button_reply: z.object({ id: z.string(), title: z.string() }).optional(),
@@ -136,6 +138,8 @@ export type InboundWhatsApp = {
   sentAt: string;
   type: string;
   text: string | null;
+  /** Id del botón o de la opción elegida, si contestó tocando. */
+  replyId: string | null;
   media: InboundMedia | null;
   referral: z.infer<typeof Message>["referral"] | null;
 };
@@ -161,6 +165,12 @@ function messageText(m: z.infer<typeof Message>): string | null {
     return `Ubicación: ${m.location.name ?? ""} ${m.location.latitude},${m.location.longitude}`.trim();
   return null;
 }
+
+const replyId = (m: z.infer<typeof Message>): string | null =>
+  m.interactive?.list_reply?.id ??
+  m.interactive?.button_reply?.id ??
+  m.button?.payload ??
+  null;
 
 function messageMedia(m: z.infer<typeof Message>): InboundMedia | null {
   const audio = m.audio ?? m.voice;
@@ -232,6 +242,7 @@ export function parseWebhook(body: unknown): {
           sentAt: toIso(m.data.timestamp),
           type: m.data.type,
           text: messageText(m.data),
+          replyId: replyId(m.data),
           media: messageMedia(m.data),
           referral: m.data.referral ?? null,
         });

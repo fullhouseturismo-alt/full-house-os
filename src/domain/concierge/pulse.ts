@@ -1,6 +1,6 @@
 // "¿Cómo va todo?" del conserje: una respuesta por día y por estadía, del 1 al 5. Si es de 3 o
 // menos se crea una tarea urgente para resolverlo mientras la persona sigue alojada, y el motor de
-// contacto deja de mandarle ventas. Las encuestas completas llegan el día 16.
+// contacto deja de mandarle ventas. La encuesta de salida está en satisfaction/survey.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { track } from "@/domain/events/track";
 import type { Database, Json } from "@/lib/supabase/database.types";

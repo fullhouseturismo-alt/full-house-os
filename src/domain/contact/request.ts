@@ -3,6 +3,7 @@
 // valor esperado, le pide la decisión a decide.ts y deja una fila en contact_log con su clave para
 // no duplicar. Si el nuevo pedido le gana el lugar a uno programado de menos valor, ese otro queda
 // cancelado con motivo "replaced" (y su emisor lo ve al ir a mandarlo).
+import { isComplaint } from "@/domain/satisfaction/complaint";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bookingEngineSettings } from "@/domain/booking-engine/settings";
 import { track } from "@/domain/events/track";
@@ -202,7 +203,7 @@ export async function loadGuestFacts(
       .limit(1),
     db
       .from("events")
-      .select("properties")
+      .select("name, properties")
       .eq("guest_id", req.guestId)
       .in("name", ["pulse_answered", "nps_answered"])
       .gte("occurred_at", new Date(now.getTime() - 60 * DAY).toISOString())
@@ -247,11 +248,7 @@ export async function loadGuestFacts(
       (r.decision === "scheduled" || r.decision === "sent"),
   ).length;
 
-  const lowPulse = (pulses.data ?? []).some((e) => {
-    const p = e.properties as { score?: unknown } | null;
-    const score = Number(p?.score);
-    return Number.isFinite(score) && score <= 3;
-  });
+  const lowPulse = (pulses.data ?? []).some(isComplaint);
 
   let unopened = 0;
   for (const e of emails.data ?? []) {

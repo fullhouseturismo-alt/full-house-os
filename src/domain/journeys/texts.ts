@@ -3,6 +3,8 @@
 // que se manda a aprobar a Meta. La categoría la decide el contenido: lo que informa sobre la
 // reserva es utility; un saludo o una invitación a volver es marketing.
 
+import { pulseButtons } from "@/domain/satisfaction/pulse-answer";
+
 export type JourneyFacts = {
   firstName: string | null;
   propertyName: string;
@@ -18,6 +20,8 @@ export type JourneyFacts = {
   benefit?: string | null;
   /** Oferta elegida para esta persona, sin precio: el precio se ve en el link. */
   offer?: { name: string; description: string | null } | null;
+  /** Link directo para dejar la reseña en Google. */
+  reviewUrl?: string | null;
 };
 
 export type StepText = {
@@ -86,6 +90,37 @@ export function stepText(key: string, f: JourneyFacts): StepText {
         ],
         ...(link ? { button: { label: "Pedir algo", url: link } } : {}),
       };
+    case "pulso":
+      return {
+        subject: "¿Cómo va todo?",
+        lines: [
+          hi(f),
+          `¿Cómo va tu estadía en ${f.propertyName}? Contestá con un número del 1 (muy mal) al 5 (muy bien). Si algo no anda, lo resolvemos hoy.`,
+        ],
+        ...(link ? { button: { label: "Contestar", url: link } } : {}),
+      };
+    case "encuesta":
+      return {
+        subject: `¿Cómo la pasaste en ${f.propertyName}?`,
+        lines: [
+          hi(f),
+          `Gracias por elegir ${f.propertyName}. ¿Nos contás cómo te fue? Son tres preguntas y nos sirve para mejorar.`,
+        ],
+        ...(link
+          ? { button: { label: "Contar cómo me fue", url: `${link}/encuesta` } }
+          : {}),
+      };
+    case "resena":
+      return {
+        subject: "¿Nos dejás tu reseña en Google?",
+        lines: [
+          hi(f),
+          "Gracias por contestar la encuesta. Si tenés un minuto, dejanos tu reseña en Google: ayuda a que otros viajeros nos encuentren.",
+        ],
+        ...(f.reviewUrl
+          ? { button: { label: "Dejar mi reseña", url: f.reviewUrl } }
+          : {}),
+      };
     case "pre_salida":
       return {
         subject: "Mañana es tu salida",
@@ -130,6 +165,8 @@ export const JOURNEY_TEMPLATES: Record<
     variables: string[];
     examples: string[];
     params: (f: JourneyFacts) => string[];
+    /** Botones para contestar tocando. */
+    buttons?: string[];
   }
 > = {
   reserva_confirmada: {
@@ -187,5 +224,28 @@ export const JOURNEY_TEMPLATES: Record<
     variables: ["nombre", "alojamiento"],
     examples: ["Ana", "Cabañas del Arroyo"],
     params: (f) => [f.firstName ?? "", f.propertyName],
+  },
+  pulso: {
+    category: "utility",
+    body: "Hola {{1}}, ¿cómo va tu estadía en {{2}}? Contestá con un número del 1 (muy mal) al 5 (muy bien). Si algo no anda, lo resolvemos hoy.",
+    variables: ["nombre", "alojamiento"],
+    examples: ["Ana", "Cabañas del Arroyo"],
+    params: (f) => [f.firstName ?? "", f.propertyName],
+    buttons: pulseButtons().map((b) => b.title),
+  },
+  encuesta: {
+    category: "utility",
+    body: "Hola {{1}}, gracias por tu estadía en {{2}}. ¿Nos contás cómo te fue? Son tres preguntas: {{3}} y nos sirve para mejorar.",
+    variables: ["nombre", "alojamiento", "link"],
+    examples: [
+      "Ana",
+      "Cabañas del Arroyo",
+      "https://full-house-os.vercel.app/g/ejemplo/encuesta",
+    ],
+    params: (f) => [
+      f.firstName ?? "",
+      f.propertyName,
+      f.guestLink ? `${f.guestLink}/encuesta` : "",
+    ],
   },
 };

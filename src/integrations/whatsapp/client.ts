@@ -111,6 +111,13 @@ export type OutboundPayload =
       type: "interactive";
       body: string;
       buttons: { id: string; title: string }[];
+    }
+  | {
+      /** Lista para elegir una opción (hasta 10). Los botones de Meta llegan solo a 3. */
+      type: "list";
+      body: string;
+      button: string;
+      options: { id: string; title: string }[];
     };
 
 function toGraphMessage(to: string, p: OutboundPayload) {
@@ -149,6 +156,26 @@ function toGraphMessage(to: string, p: OutboundPayload) {
         type: "image",
         image: { link: p.link, caption: p.caption },
       };
+    case "list":
+      return {
+        ...base,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: { text: p.body },
+          action: {
+            button: p.button.slice(0, 20),
+            sections: [
+              {
+                title: p.button.slice(0, 24),
+                rows: p.options
+                  .slice(0, 10)
+                  .map((o) => ({ id: o.id, title: o.title.slice(0, 24) })),
+              },
+            ],
+          },
+        },
+      };
     case "interactive":
       return {
         ...base,
@@ -157,12 +184,10 @@ function toGraphMessage(to: string, p: OutboundPayload) {
           type: "button",
           body: { text: p.body },
           action: {
-            buttons: p.buttons
-              .slice(0, 3)
-              .map((b) => ({
-                type: "reply",
-                reply: { id: b.id, title: b.title.slice(0, 20) },
-              })),
+            buttons: p.buttons.slice(0, 3).map((b) => ({
+              type: "reply",
+              reply: { id: b.id, title: b.title.slice(0, 20) },
+            })),
           },
         },
       };
@@ -268,6 +293,8 @@ export type TemplateDefinition = {
   category: "UTILITY" | "MARKETING";
   body: string;
   examples: string[];
+  /** Botones de respuesta rápida (hasta 10, de 25 letras). */
+  buttons?: string[];
 };
 
 /** Plantillas de la cuenta (WABA). */
@@ -311,6 +338,17 @@ export async function createTemplate(
             ? { example: { body_text: [t.examples] } }
             : {}),
         },
+        ...(t.buttons?.length
+          ? [
+              {
+                type: "BUTTONS",
+                buttons: t.buttons.map((text) => ({
+                  type: "QUICK_REPLY",
+                  text: text.slice(0, 25),
+                })),
+              },
+            ]
+          : []),
       ],
     },
   );

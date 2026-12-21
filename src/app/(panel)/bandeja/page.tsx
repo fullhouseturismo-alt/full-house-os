@@ -575,7 +575,7 @@ export default async function BandejaPage({
                       m.sender_type === "system" ? (
                         <li
                           key={m.id}
-                          className="self-center text-xs text-muted-foreground"
+                          className="max-w-full self-center text-xs wrap-anywhere text-muted-foreground"
                         >
                           {m.body} · {formatDateTime(m.sent_at)}
                         </li>

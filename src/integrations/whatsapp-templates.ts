@@ -3,6 +3,7 @@
 // Meta no la revisa hasta que exista la app. El estado "aprobada" solo lo pone Meta.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { templateProblems } from "@/domain/journeys/templates";
+import { JOURNEY_TEMPLATES } from "@/domain/journeys/texts";
 import type { Database } from "@/lib/supabase/database.types";
 import { ensureJourneyTemplates } from "./journeys";
 import { createTemplate, isMock, listTemplates } from "./whatsapp/client";
@@ -62,6 +63,7 @@ export async function submitTemplates(
         category: t.category === "marketing" ? "MARKETING" : "UTILITY",
         body: t.body,
         examples,
+        buttons: JOURNEY_TEMPLATES[t.name]?.buttons,
       });
       metaId = r.id;
       status = statusFrom(r.status);

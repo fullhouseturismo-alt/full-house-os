@@ -113,8 +113,8 @@ Un pago simulado baja la seña y el ROAS a HIPÓTESIS.
 | Extra por estadía | ingreso de extras / estadías |
 | Aceptación de ofertas | ofertas aceptadas / ofertas mostradas, por oferta, segmento y ventana |
 | Pulso | promedio de la respuesta del segundo día (1 a 5) |
-| NPS | % de promotores (9 y 10) − % de detractores (0 a 6) |
-| Satisfacción por aspecto | promedio de sentimiento (−2 a 2) por aspecto, con cantidad de menciones |
+| NPS | % de promotores (9 y 10) − % de detractores (0 a 6). VERIFICADO; con menos de 10 respuestas se avisa que es una pista |
+| Satisfacción por aspecto | promedio de sentimiento (−2 a 2) por aspecto, con cantidad de menciones. PROXY: lo lee la IA, siempre con cita textual |
 | Tiempo de resolución | mediana entre creación y cierre de tareas, por tipo |
 | Recuperaciones | pulsos de 3 o menos con tarea de recuperación cerrada antes del check-out |
 

@@ -33,6 +33,13 @@ import {
   type JourneyFacts,
   type StepText,
 } from "@/domain/journeys/texts";
+import { pulseToday } from "@/domain/concierge/pulse";
+import { pulseButtons } from "@/domain/satisfaction/pulse-answer";
+import {
+  reviewLinkFor,
+  satisfactionSettings,
+} from "@/domain/satisfaction/settings";
+import { surveyAnswer, trackReviewRequest } from "@/domain/satisfaction/survey";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { sendToConversation } from "./channels";
@@ -393,6 +400,46 @@ function emailHtml(property: PropertyRow, t: StepText): string {
   return `<!doctype html><html lang="es"><body style="margin:0;background:#f5f5f4;font-family:Arial,sans-serif;color:#1c1917"><div style="max-width:600px;margin:0 auto;background:#ffffff"><div style="background:${engine.color};color:#ffffff;padding:20px 24px;font-size:20px;font-weight:bold">${esc(property.name)}</div><div style="padding:24px;font-size:16px;line-height:1.5">${t.lines.map((l) => `<p style="margin:0 0 16px">${esc(l)}</p>`).join("")}${button}</div></div></body></html>`;
 }
 
+/** El pulso, la encuesta y la reseña salen solo si todavía tienen sentido. */
+async function satisfactionGate(
+  db: Db,
+  run: RunRow,
+  property: PropertyRow,
+  step: string,
+  now: Date,
+): Promise<{ skip?: string; reviewUrl?: string }> {
+  const r = run.reservations;
+  if (!r || !["pulso", "encuesta", "resena"].includes(step)) return {};
+  // En modo acelerado los días son minutos: no se espera a que recepción haga el check-in.
+  const quick = Boolean(run.accelerated_minutes);
+  if (step === "pulso") {
+    if (r.status !== "checked_in" && !(quick && r.status === "confirmed"))
+      return { skip: "not_staying" };
+    const answered = await pulseToday(
+      db,
+      stayRef(run, r),
+      formatInTimeZone(now, property.timezone, "yyyy-MM-dd"),
+    );
+    return answered ? { skip: "already_answered" } : {};
+  }
+  if (r.status === "confirmed" && !quick) return { skip: "not_staying" };
+  const answer = await surveyAnswer(db, r.id);
+  if (step === "encuesta") return answer ? { skip: "already_answered" } : {};
+  const settings = satisfactionSettings(property.settings);
+  if (!settings.review_url) return { skip: "no_review_link" };
+  if (!answer) return { skip: "no_answer" };
+  const reviewUrl = reviewLinkFor(settings, answer.nps);
+  return reviewUrl ? { reviewUrl } : { skip: "not_promoter" };
+}
+
+const stayRef = (run: RunRow, r: NonNullable<RunRow["reservations"]>) => ({
+  orgId: run.org_id,
+  propertyId: run.property_id!,
+  reservationId: r.id,
+  guestId: run.guest_id,
+  unitId: r.reservation_units.find((u) => u.active)?.unit_id ?? null,
+});
+
 type Delivery =
   { ok: true; simulated: boolean } | { ok: false; reason: string };
 
@@ -411,6 +458,11 @@ async function deliver(
   const { run, property, channel, plan, facts, conversationId } = ctx;
   let text = stepText(plan.step.key, facts);
   const guest = run.guests;
+  // Con esta marca se reconoce la respuesta cuando llega.
+  const survey: Record<string, string> | undefined =
+    plan.step.key === "pulso" && run.reservation_id
+      ? { survey: "pulse", reservation_id: run.reservation_id }
+      : undefined;
   if (channel === "email" || channel === "whatsapp_invite") {
     if (!guest?.email) return { ok: false, reason: "no_email" };
     if (channel === "whatsapp_invite") {
@@ -458,7 +510,15 @@ async function deliver(
       orgId: run.org_id,
       conversationId,
       senderType: "system",
-      content: { type: "text", body: plainText(text) },
+      // En la charla se contesta tocando: el link sobra.
+      content: survey
+        ? {
+            type: "text",
+            body: plainText({ ...text, button: undefined }),
+            options: { button: "Elegir del 1 al 5", items: pulseButtons() },
+          }
+        : { type: "text", body: plainText(text) },
+      meta: survey,
     });
     return r.ok
       ? { ok: true, simulated: process.env.WHATSAPP_MODE !== "live" }
@@ -485,6 +545,7 @@ async function deliver(
         conversationId,
         senderType: "system",
         content: { type: "template", templateId: t.id, params },
+        meta: survey,
       });
       return r.ok
         ? { ok: true, simulated: false }
@@ -503,7 +564,12 @@ async function deliver(
       status: "sent",
       category: "utility",
       costMicros: costMicros("utility"),
-      meta: { template: name, simulated: true, template_status: t.status },
+      meta: {
+        ...survey,
+        template: name,
+        simulated: true,
+        template_status: t.status,
+      },
     });
     return { ok: true, simulated: true };
   }
@@ -639,6 +705,11 @@ export async function processRun(
       await note(p, { status: "skipped", reason: "late" });
       continue;
     }
+    const gate = await satisfactionGate(db, run, property, p.step.key, now);
+    if (gate.skip) {
+      await note(p, { status: "skipped", reason: gate.skip });
+      continue;
+    }
     const contact = await requestContact(db, {
       orgId: run.org_id,
       propertyId: property.id,
@@ -697,7 +768,11 @@ export async function processRun(
       property,
       channel: contact.channel,
       plan: p,
-      facts: { ...facts, offer: next?.featured ?? null },
+      facts: {
+        ...facts,
+        offer: next?.featured ?? null,
+        reviewUrl: gate.reviewUrl,
+      },
       conversationId,
       logId: contact.logId,
     });
@@ -714,6 +789,12 @@ export async function processRun(
       continue;
     }
     await markContact(db, contact.logId, { decision: "sent" });
+    if (gate.reviewUrl && r)
+      await trackReviewRequest(
+        db,
+        stayRef(run, r),
+        contact.channel === "email" ? "email" : "whatsapp",
+      );
     if (stay && next?.featured)
       await recordShown(db, stay, {
         offerId: next.featured.id,

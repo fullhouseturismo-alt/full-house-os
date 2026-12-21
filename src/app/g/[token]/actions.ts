@@ -4,7 +4,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { savePulse } from "@/domain/concierge/pulse";
 import { REQUEST_KEYS } from "@/domain/concierge/settings";
 import { createGuestRequest } from "@/domain/concierge/tasks";
 import { eligibleOffers, recordShown } from "@/domain/offers/next";
@@ -12,8 +11,19 @@ import { ORDER_ERROR_TEXT, placeOrder } from "@/domain/offers/order";
 import { mercadoPagoFor } from "@/integrations/mercadopago";
 import { orderPaymentLink, payOrder } from "@/integrations/order-payment";
 import { offerStay } from "@/lib/guest-offers";
-import { botSettingsFrom } from "@/domain/sales/bot-settings";
+import { recordPulse } from "@/integrations/pulse-reply";
 import { notifyManager } from "@/integrations/notify-manager";
+import { botSettingsFrom } from "@/domain/sales/bot-settings";
+import {
+  reviewLinkFor,
+  satisfactionSettings,
+} from "@/domain/satisfaction/settings";
+import {
+  saveSurvey,
+  surveyOpen,
+  trackReviewRequest,
+} from "@/domain/satisfaction/survey";
+import { readSoon } from "@/lib/read-soon";
 import type { FormResult } from "@/lib/desk";
 import { guestStay } from "@/lib/guest-link";
 import { rateLimit } from "@/lib/rate-limit";
@@ -74,17 +84,13 @@ export async function guestPulseAction(fd: FormData): Promise<FormResult> {
     return no(SLOW);
   const s = await guestStay(p.data.token);
   if (!s?.inHouse) return no("Esto se responde durante la estadía.");
-  const r = await savePulse(s.db, s.ref, { ...p.data, today: s.today });
-  if (r.low && !r.repeated)
-    await notifyManager(s.db, {
-      orgId: s.ref.orgId,
-      propertyId: s.ref.propertyId,
-      conversationId: null,
-      guestId: s.ref.guestId,
-      kind: "task",
-      managerPhone: botSettingsFrom(s.property.settings).manager_phone,
-      text: `Un huésped alojado${s.unitName ? ` en ${s.unitName}` : ""} puso ${p.data.score} de 5 en "¿Cómo va todo?". Acercate a ver qué pasó.`,
-    });
+  await recordPulse(s.db, s.ref, {
+    ...p.data,
+    today: s.today,
+    settings: s.property.settings,
+    unitName: s.unitName,
+  });
+  readSoon(s.ref);
   revalidatePath(`/g/${p.data.token}`);
   return { ok: true };
 }
@@ -175,5 +181,44 @@ export async function simulateOrderPaymentAction(
   if (r.status === "rejected")
     return no("No se pudo registrar el pago. Avisá en recepción.");
   revalidatePath(`/g/${p.data.token}`);
+  return { ok: true };
+}
+
+const Survey = z.object({
+  token: z.string().max(60),
+  // Vacío no es un cero.
+  nps: z
+    .string()
+    .regex(/^(\d|10)$/)
+    .transform(Number),
+  best: z.string().max(1000).default(""),
+  improve: z.string().max(1000).default(""),
+});
+
+export async function guestSurveyAction(fd: FormData): Promise<FormResult> {
+  const p = Survey.safeParse(Object.fromEntries(fd));
+  if (!p.success) return no("Elegí un número del 0 al 10.");
+  if (!rateLimit(`guest-survey:${p.data.token}`, 6, 10 * 60_000))
+    return no(SLOW);
+  const s = await guestStay(p.data.token);
+  if (!s || !surveyOpen(s.reservation, s.today))
+    return no("Las preguntas se habilitan el día de tu salida.");
+  const r = await saveSurvey(s.db, s.ref, p.data);
+  if (!r.repeated) {
+    if (r.detractor)
+      await notifyManager(s.db, {
+        orgId: s.ref.orgId,
+        propertyId: s.ref.propertyId,
+        conversationId: null,
+        guestId: s.ref.guestId,
+        kind: "task",
+        managerPhone: botSettingsFrom(s.property.settings).manager_phone,
+        text: `Un huésped que se fue${s.unitName ? ` de ${s.unitName}` : ""} puso ${p.data.nps} de 10 en la encuesta. Conviene llamarlo.`,
+      });
+    if (reviewLinkFor(satisfactionSettings(s.property.settings), p.data.nps))
+      await trackReviewRequest(s.db, s.ref, "guest_app");
+    readSoon(s.ref);
+  }
+  revalidatePath(`/g/${p.data.token}`, "layout");
   return { ok: true };
 }

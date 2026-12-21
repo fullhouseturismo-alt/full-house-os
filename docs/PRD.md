@@ -191,11 +191,11 @@ Requisitos: tablero de limpieza armado solo con llegadas, salidas y estadías; e
 ### M17. Satisfacción y reputación
 
 Requisitos:
-- Pulso el segundo día. Con 3 o menos: alerta inmediata y tarea de recuperación.
+- Pulso el segundo día, por WhatsApp (botones 1 a 5) y en el conserje. Con 3 o menos: alerta inmediata, tarea de recuperación y una pregunta abierta.
 - Encuesta post-estadía: NPS, lo mejor, qué mejorarías.
-- Extracción por aspecto con Claude Haiku sobre encuestas, conversaciones y reseñas.
+- Extracción por aspecto con Claude Haiku sobre encuestas, mensajes desde el check-in, reseñas importadas (CSV) y notas del equipo.
 - Mapa de satisfacción por mes, unidad, segmento y etapa (digital y física).
-- Pedido de reseña solo a promotores, con link directo a Google.
+- Pedido de reseña con link directo a Google: por defecto solo a promotores (decisión de Matías, 21/12/2026), con la opción de pedírsela a todos. Las reglas de Google piden no elegir a quién se le pide.
 
 ### M18. Revenue y finanzas
 

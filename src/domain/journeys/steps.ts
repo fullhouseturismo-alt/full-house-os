@@ -2,7 +2,8 @@
 // la estadía, cuándo sale cada uno y con qué propósito. Lógica pura: arma el calendario a partir de
 // las fechas de la reserva (si la reserva cambia, el calendario cambia solo) y, en modo acelerado,
 // pasa los días a minutos. Lo de servicio sale siempre por el canal más barato que alcance; lo de
-// venta pide permiso al motor de contacto. El pulso y lo de después de la estadía llegan el día 16.
+// venta pide permiso al motor de contacto. El pulso sale el segundo día; la encuesta, al día siguiente
+// de irse; y la reseña se pide a los tres días, según lo que contestó.
 import { localToUtc } from "@/lib/dates";
 import type { ContactChannel, ContactPurpose } from "@/domain/contact/decide";
 
@@ -24,6 +25,8 @@ export type StepDef = {
   template?: string;
   /** Si no se pudo mandar a tiempo, se saltea (no tiene sentido tarde). */
   skipIfLateHours: number;
+  /** Solo en estadías de al menos estas noches. */
+  minNights?: number;
 };
 
 const SERVICE: ContactChannel[] = [
@@ -40,7 +43,7 @@ export const JOURNEYS: Record<
   estadia: {
     name: "Estadía",
     description:
-      "Desde que reserva hasta que se va: confirmación, check-in online, antes de llegar, bienvenida y salida.",
+      "Desde que reserva hasta después de irse: confirmación, check-in online, antes de llegar, bienvenida, pulso, salida, encuesta y reseña.",
     steps: [
       {
         key: "confirmacion",
@@ -93,6 +96,18 @@ export const JOURNEYS: Record<
         skipIfLateHours: 20,
       },
       {
+        key: "pulso",
+        label: "¿Cómo va todo? (pulso)",
+        anchor: "check_in",
+        offsetHours: 24 + 11,
+        purpose: "service",
+        channels: SERVICE,
+        template: "pulso",
+        skipIfLateHours: 8,
+        // El segundo día de una sola noche ya es el de salida: alcanza con la encuesta.
+        minNights: 2,
+      },
+      {
         key: "pre_salida",
         label: "Antes de irse (salida tardía)",
         anchor: "check_out",
@@ -101,6 +116,26 @@ export const JOURNEYS: Record<
         channels: SERVICE,
         template: "pre_salida",
         skipIfLateHours: 12,
+      },
+      {
+        key: "encuesta",
+        label: "Encuesta al irse",
+        anchor: "check_out",
+        offsetHours: 24 + 11,
+        purpose: "service",
+        channels: SERVICE,
+        template: "encuesta",
+        skipIfLateHours: 72,
+      },
+      {
+        key: "resena",
+        label: "Pedido de reseña en Google",
+        anchor: "check_out",
+        offsetHours: 72 + 11,
+        purpose: "relationship",
+        topic: "resena",
+        channels: ["whatsapp_session", "email"],
+        skipIfLateHours: 72,
       },
     ],
   },
@@ -193,7 +228,14 @@ export function journeyPlan(
   opts: { startedAt: Date; minutesPerDay: number | null },
 ): StepPlan[] {
   const out: StepPlan[] = [];
+  const nights =
+    a.checkIn && a.checkOut
+      ? Math.round(
+          (Date.parse(a.checkOut) - Date.parse(a.checkIn)) / 86_400_000,
+        )
+      : 0;
   JOURNEYS[key].steps.forEach((step, index) => {
+    if (step.minNights && nights < step.minNights) return;
     const due = stepDueAt(step, a);
     if (!due) return;
     out.push({
@@ -225,8 +267,16 @@ const ANCHOR_TEXT: Record<Anchor, [string, string, string]> = {
   booked: ["al reservar", "", ""],
   check_in: ["el día que llega", "antes de llegar", "después de llegar"],
   check_out: ["el día que se va", "antes de irse", "después de irse"],
-  birthday: ["el día de su cumpleaños", "antes de su cumpleaños", "después de su cumpleaños"],
-  anniversary: ["al año de su llegada", "antes del aniversario", "después del aniversario"],
+  birthday: [
+    "el día de su cumpleaños",
+    "antes de su cumpleaños",
+    "después de su cumpleaños",
+  ],
+  anniversary: [
+    "al año de su llegada",
+    "antes del aniversario",
+    "después del aniversario",
+  ],
 };
 
 /** Cuándo sale un paso, en palabras: "2 días antes de llegar, 11 h". */

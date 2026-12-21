@@ -121,7 +121,7 @@ describe("viaje del huésped en modo acelerado", () => {
     );
 
     // Cada día dura un minuto: a los 10 minutos ya pasó todo.
-    for (const m of [1, 2, 3, 4, 5, 6, 10])
+    for (const m of [1, 2, 3, 4, 5, 6, 7, 8, 9, 12])
       await runJourneys(db, {
         propertyId: h.propertyId,
         now: new Date(t0.getTime() + m * MIN),
@@ -135,8 +135,13 @@ describe("viaje del huésped en modo acelerado", () => {
       "oferta_previa",
       "pre_llegada",
       "bienvenida",
+      "pulso",
       "pre_salida",
+      "encuesta",
+      "resena",
     ]);
+    // Sin link de Google cargado no se pide reseña.
+    expect(log.pop()).toMatchObject({ status: "skipped", reason: "no_review_link" });
     expect(log.every((l) => l.status === "sent")).toBe(true);
     expect(log.every((l) => l.channel === "email")).toBe(true);
 
@@ -145,7 +150,7 @@ describe("viaje del huésped en modo acelerado", () => {
       .select("name, properties")
       .eq("guest_id", guestId)
       .eq("name", "journey_step_sent");
-    expect(events).toHaveLength(6);
+    expect(events).toHaveLength(8);
     const { data: contacts } = await db
       .from("contact_log")
       .select("decision, purpose")
@@ -158,7 +163,7 @@ describe("viaje del huésped en modo acelerado", () => {
   it("sin permiso de email la oferta antes de llegar se saltea con su motivo y el resto sale", async () => {
     const { reservationId } = await booking({ consent: false, fromDays: 2 });
     const t0 = new Date();
-    for (const m of [0, 1, 2, 3, 4, 8])
+    for (const m of [0, 1, 2, 3, 4, 5, 6, 8, 11])
       await runJourneys(db, {
         propertyId: h.propertyId,
         now: new Date(t0.getTime() + m * MIN),
@@ -168,7 +173,7 @@ describe("viaje del huésped en modo acelerado", () => {
       status: "skipped",
       reason: "no_consent",
     });
-    expect(log.filter((l) => l.status === "sent")).toHaveLength(5);
+    expect(log.filter((l) => l.status === "sent")).toHaveLength(7);
   });
 
   it("si la reserva se cancela, el viaje se corta", async () => {

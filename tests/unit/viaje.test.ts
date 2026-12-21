@@ -34,7 +34,10 @@ describe("calendario del viaje", () => {
       "oferta_previa",
       "pre_llegada",
       "bienvenida",
+      "pulso",
       "pre_salida",
+      "encuesta",
+      "resena",
     ]);
     const at = (k: string) =>
       plan.find((p) => p.step.key === k)!.dueAt.toISOString();
@@ -100,10 +103,11 @@ describe("calendario del viaje", () => {
       { startedAt: BOOKED, minutesPerDay: 1 },
     );
     const last = plan.at(-1)!;
-    expect(last.dueAt.getTime() - BOOKED.getTime()).toBeLessThan(6 * MIN);
+    const exit = plan.find((p) => p.step.key === "pre_salida")!;
+    expect(last.dueAt.getTime() - BOOKED.getTime()).toBeLessThan(9 * MIN);
     expect(isLate(last, new Date(BOOKED.getTime() + 999 * MIN), 1)).toBe(false);
     expect(
-      isLate(last, new Date(last.dueAt.getTime() + 13 * 3_600_000), null),
+      isLate(exit, new Date(exit.dueAt.getTime() + 13 * 3_600_000), null),
     ).toBe(true);
   });
 
@@ -188,7 +192,10 @@ describe("cuándo sale cada paso, en palabras", () => {
       "2 días antes de llegar, 11 h",
       "el día antes de llegar, 11 h",
       "el día que llega, 15 h",
+      "1 día después de llegar, 11 h",
       "el día antes de irse, 18 h",
+      "1 día después de irse, 11 h",
+      "3 días después de irse, 11 h",
     ]);
   });
 });

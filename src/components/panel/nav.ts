@@ -92,7 +92,7 @@ export const NAV: NavGroup[] = [
         href: "/conserje",
         icon: Sparkles,
       },
-      { label: "Satisfacción", href: "/satisfaccion", icon: Star, day: 16 },
+      { label: "Satisfacción", href: "/satisfaccion", icon: Star },
     ],
   },
   {

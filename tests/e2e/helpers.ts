@@ -58,6 +58,13 @@ export async function pickProperty(page: Page, name: string) {
     await expect(switcher).toBeEnabled();
     await expect(switcher).toHaveValue(value);
   }).toPass({ timeout: 40_000 });
+  // Si ya venía elegido por ser el primero de la lista, no se guardó: otra prueba que cree un hotel
+  // en paralelo podría quedar primera y cambiar la pantalla.
+  await page
+    .context()
+    .addCookies([
+      { name: "fhos_property", value, url: new URL("/", page.url()).href },
+    ]);
 }
 
 /**

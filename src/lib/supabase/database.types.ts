@@ -2778,6 +2778,140 @@ export type Database = {
           },
         ]
       }
+      feedback_notes: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          guest_id: string | null
+          id: string
+          is_demo: boolean
+          org_id: string
+          property_id: string
+          reservation_id: string | null
+          unit_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          guest_id?: string | null
+          id?: string
+          is_demo?: boolean
+          org_id: string
+          property_id: string
+          reservation_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          guest_id?: string | null
+          id?: string
+          is_demo?: boolean
+          org_id?: string
+          property_id?: string
+          reservation_id?: string | null
+          unit_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_notes_guest_id_fkey"
+            columns: ["guest_id"]
+            isOneToOne: false
+            referencedRelation: "guests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_notes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_notes_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_notes_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_notes_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_reads: {
+        Row: {
+          attempts: number
+          created_at: string
+          id: string
+          items: number
+          org_id: string
+          property_id: string
+          source: string
+          source_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          id?: string
+          items?: number
+          org_id: string
+          property_id: string
+          source: string
+          source_id: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          id?: string
+          items?: number
+          org_id?: string
+          property_id?: string
+          source?: string
+          source_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_reads_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_reads_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       folio_items: {
         Row: {
           amount_cents: number
@@ -7101,6 +7235,10 @@ export type Database = {
         }[]
       }
       ensure_main_folio: { Args: { p_reservation_id: string }; Returns: string }
+      fail_feedback: {
+        Args: { p_property_id: string; p_source: string; p_source_id: string }
+        Returns: undefined
+      }
       folio_charge: {
         Args: {
           p_date?: string
@@ -7232,6 +7370,21 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      pending_feedback: {
+        Args: { p_limit?: number; p_property_id: string }
+        Returns: {
+          adults: number
+          body: string
+          children: number
+          context: string
+          guest_id: string
+          reservation_id: string
+          said_at: string
+          source: string
+          source_id: string
+          unit_id: string
+        }[]
+      }
       place_guest_order: {
         Args: {
           p_date: string
@@ -7295,6 +7448,24 @@ export type Database = {
           replies: number
           responder: Database["public"]["Enums"]["sender_type"]
         }[]
+      }
+      satisfaction_map: {
+        Args: { p_from: string; p_property_id: string }
+        Returns: Json
+      }
+      save_feedback: {
+        Args: {
+          p_guest_id: string
+          p_items: Json
+          p_property_id: string
+          p_reservation_id: string
+          p_said_at: string
+          p_segment: string
+          p_source: string
+          p_source_id: string
+          p_unit_id: string
+        }
+        Returns: boolean
       }
       save_guest_registrations: {
         Args: {

@@ -147,10 +147,6 @@ export default async function JourneysPage() {
               <li>Seguimiento de cotizaciones sin respuesta (desde la bandeja).</li>
               <li>Reserva web empezada y sin pagar.</li>
             </ul>
-            <p className="mt-1 text-muted-foreground">
-              La encuesta de satisfacción y el mensaje después de la estadía llegan con la parte de
-              satisfacción.
-            </p>
           </div>
         </div>
       </Section>

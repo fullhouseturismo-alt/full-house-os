@@ -1,6 +1,7 @@
 // Próxima oferta de una estadía: junta las que se pueden vender ahora (momento, tipo de huésped, cupo
 // del día, lugar real para salida tardía) y destaca una sola, elegida por bandit.ts. Si la persona se
 // quejó o puntuó bajo, no se destaca nada: primero se resuelve.
+import { isComplaint } from "@/domain/satisfaction/complaint";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { StayRef } from "@/domain/concierge/tasks";
@@ -163,7 +164,7 @@ async function silenced(db: Db, stay: OfferStay, now: Date): Promise<boolean> {
       .limit(1),
     db
       .from("events")
-      .select("properties")
+      .select("name, properties")
       .eq("guest_id", stay.guestId)
       .in("name", ["pulse_answered", "nps_answered"])
       .gte("occurred_at", since)
@@ -181,10 +182,7 @@ async function silenced(db: Db, stay: OfferStay, now: Date): Promise<boolean> {
   return (
     feedback.data!.length > 0 ||
     open.data!.length > 0 ||
-    pulses.data!.some((e) => {
-      const score = Number((e.properties as { score?: unknown } | null)?.score);
-      return Number.isFinite(score) && score <= 3;
-    })
+    pulses.data!.some(isComplaint)
   );
 }
 

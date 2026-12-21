@@ -402,6 +402,12 @@ feedback_items    id, org_id, property_id, guest_id, reservation_id, unit_id, so
                   aspect, sentiment smallint (-2 a 2), severity (low | medium | high), quote, journey_stage, segment
 reviews           id, org_id, property_id, platform (google | booking | tripadvisor | airbnb), external_id, rating, text, author,
                   published_at, response, responded_at
+feedback_notes    id, org_id, property_id, unit_id, reservation_id, guest_id, body, created_by, is_demo (lo que anota el equipo)
+feedback_reads    id, org_id, property_id, source, source_id (único por origen), status (read | failed), attempts, items
+                  (qué texto ya leyó la IA; hasta 3 intentos si la respuesta viene mal armada)
+
+Una sola encuesta de salida por estadía (índice único). Funciones: pending_feedback, save_feedback y fail_feedback (solo el
+servidor) y satisfaction_map(property, desde), que arma el mapa con los permisos de quien mira.
 ```
 
 Aspectos (lista configurable por alojamiento, estos por defecto): `limpieza`, `descanso`, `desayuno`, `gastronomia`, `atencion`, `checkin`, `pileta_spa`, `wifi`, `ruido`, `ubicacion`, `precio_calidad`, `actividades_chicos`, `estado_unidad`, `comunicacion_previa`.

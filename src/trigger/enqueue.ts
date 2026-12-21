@@ -190,12 +190,22 @@ export async function latestInbound(
  */
 export async function afterInbound(
   db: SupabaseClient<Database>,
-  r: { toTranscribe: string[]; toReply: InboundJob[] },
+  r: {
+    toTranscribe: string[];
+    toReply: InboundJob[];
+    toRead?: { id: string; orgId: string }[];
+  },
 ): Promise<void> {
   // El huésped contestó (o pidió la baja): se cancelan los seguimientos de su cotización.
   await cancelFollowupsForInbound(db, r.toReply).catch((err: unknown) =>
     Sentry.captureException(err, { tags: { area: "quote-followups" } }),
   );
+  for (const p of r.toRead ?? []) {
+    const { readFeedback } = await import("@/ai/feedback/read");
+    await readFeedback(db, p, { limit: 8 }).catch((err: unknown) =>
+      Sentry.captureException(err, { tags: { area: "satisfaccion" } }),
+    );
+  }
   const waitingQueue = new Set<string>();
   for (const id of r.toTranscribe) {
     const how = await enqueueTranscription(db, id).catch(

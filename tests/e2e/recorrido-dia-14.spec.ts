@@ -88,7 +88,7 @@ const day = (n: number) =>
     .slice(0, 10);
 
 test("los pasos del día 14", async ({ page }, info) => {
-  test.setTimeout(600_000);
+  test.setTimeout(840_000);
   const shot = (name: string) =>
     page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
   await loginAs(page, matias);
@@ -144,7 +144,7 @@ test("los pasos del día 14", async ({ page }, info) => {
     await expect(run.getByTestId("paso-pre_salida")).toBeVisible({
       timeout: 420_000,
     });
-    await expect(run).toContainText("Terminado", { timeout: 60_000 });
+    await expect(run).toContainText("Terminado", { timeout: 300_000 });
     const steps = await run
       .locator("[data-testid^=paso-]")
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
@@ -154,7 +154,10 @@ test("los pasos del día 14", async ({ page }, info) => {
       "paso-oferta_previa",
       "paso-pre_llegada",
       "paso-bienvenida",
+      "paso-pulso",
       "paso-pre_salida",
+      "paso-encuesta",
+      "paso-resena",
     ]);
     // Cargada desde el panel no tiene permiso de marketing: la oferta se saltea con su motivo.
     await expect(run.getByTestId("paso-oferta_previa")).toContainText(

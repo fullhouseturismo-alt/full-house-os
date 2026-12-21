@@ -22,7 +22,12 @@ type Db = SupabaseClient<Database>;
 type Enums = Database["public"]["Enums"];
 
 export type SendContent =
-  | { type: "text"; body: string }
+  | {
+      type: "text";
+      body: string;
+      /** Opciones para contestar tocando (solo WhatsApp). */
+      options?: { button: string; items: { id: string; title: string }[] };
+    }
   | { type: "template"; templateId: string; params: string[] };
 
 export type SendResult =
@@ -63,6 +68,8 @@ export async function sendToConversation(
     content: SendContent;
     /** Completa un borrador del vendedor en vez de crear un mensaje nuevo. */
     draft?: RecordOutboundInput["draft"];
+    /** Datos para reconocer la respuesta (encuestas). */
+    meta?: Record<string, string>;
   },
 ): Promise<SendResult> {
   const c = await loadConversationForSend(
@@ -96,7 +103,10 @@ export async function sendToConversation(
     };
   } else {
     body = input.content.body.trim();
-    waPayload = { type: "text", body };
+    const options = input.content.options;
+    waPayload = options
+      ? { type: "list", body, button: options.button, options: options.items }
+      : { type: "text", body };
   }
 
   const plan = await planOutbound(
@@ -115,10 +125,10 @@ export async function sendToConversation(
     body,
     category: plan.category,
     costMicros: plan.costMicros,
-    meta: (template ? { template: template.name } : {}) as Record<
-      string,
-      string
-    >,
+    meta: {
+      ...input.meta,
+      ...(template ? { template: template.name } : {}),
+    } as Record<string, string>,
     draft: input.draft,
   };
 
