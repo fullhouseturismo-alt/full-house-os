@@ -14,7 +14,8 @@ const TONE: Record<string, string> = {
 };
 export const signed = (v: number) => {
   const t = dec(v, 1);
-  return v > 0 && t !== "0,0" ? `+${t}` : t;
+  if (/^[-−]?0,0$/.test(t)) return "0,0";
+  return v > 0 ? `+${t}` : t;
 };
 const mentions = (n: number) => `${n} ${n === 1 ? "mención" : "menciones"}`;
 

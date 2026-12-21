@@ -1,6 +1,7 @@
 // Satisfacción sin base: respuesta al pulso, a quién se le pide la reseña, planilla de reseñas, mapa y
 // cita textual.
 import { describe, expect, it } from "vitest";
+import { signed } from "@/components/satisfaction/grid";
 import { isLiteral } from "@/ai/feedback/read";
 import { JOURNEYS, journeyPlan } from "@/domain/journeys/steps";
 import { templateProblems } from "@/domain/journeys/templates";
@@ -261,6 +262,18 @@ describe("mapa", () => {
   it("tonos y meses", () => {
     expect([-2, -0.5, 0, 0.5, 1.5].map(tone)).toEqual([-2, -1, 0, 1, 2]);
     expect(monthsBack("2027-01", 3)).toEqual(["2026-11", "2026-12", "2027-01"]);
+  });
+});
+
+describe("número con signo", () => {
+  it("lo que redondea a cero va sin signo", () => {
+    expect([-0.04, 0.04, 0, -0.5, 1.25].map(signed)).toEqual([
+      "0,0",
+      "0,0",
+      "0,0",
+      expect.stringMatching(/^[-−]0,5$/),
+      "+1,3",
+    ]);
   });
 });
 
