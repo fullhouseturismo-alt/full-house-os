@@ -40,6 +40,18 @@ Regla de combinación: una métrica calculada con varias entradas toma la etique
 | Diferencia de caja | contado − esperado en el cierre de cada turno | Por medio de pago y por persona |
 | Ocupación de equilibrio | costos fijos del mes / (margen de contribución por noche × noches disponibles) | HIPÓTESIS si los costos no están completos |
 
+Definiciones del día 17 (una sola en la base: vistas `analytics.v_reservation_economics`, `v_months`, `v_channel_economics`, `v_cash_projection`):
+
+- *Fechas:* lo que dejó cada canal y las comisiones se cuentan por fecha de llegada. Ocupación, ADR y facturación, por noche. Las señas del asistente, por fecha de pago.
+- *Comisión de un portal:* la del contrato cargado en Costos y comisiones, vigente el día en que se hizo la reserva. Sin contrato se usa la que informó el portal y la etiqueta es HIPÓTESIS.
+- *Costos:* un costo que se repite sigue con el último importe cargado. Todo es fijo menos la categoría "Variable". Las comisiones no se cargan como costo: se descuentan solas.
+- *Margen por noche:* (alojamiento + extras − comisión − costo del medio de pago − costos variables) / noches vendidas.
+- *Ocupación de equilibrio:* HIPÓTESIS si el mes no terminó, si falta un costo fijo o variable de ese mes (o es el repetido del anterior), o si falta la comisión de contrato de un portal que vendió.
+- *Caja proyectada:* PROXY, porque una cancelación la baja.
+- *Pauta por reserva:* todavía no se descuenta del neto por canal; la economía de la pauta está en la pantalla Pauta.
+- *Sugerencias de tarifa:* PROXY. Miran pocas unidades con tiempo por delante, ventas por encima del año anterior, y feriados o eventos que ya se están vendiendo. Solo suben, hasta 25%, y nunca a menos de 7 días (`src/domain/revenue/rate-rules.ts`).
+- *Avisos:* los umbrales están en `src/domain/alerts/rules.ts`. Cada aviso lleva la etiqueta de su dato.
+
 ## Comercial
 
 | Métrica | Fórmula |

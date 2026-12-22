@@ -93,7 +93,7 @@ Agregado el día 2 (migraciones `20261211170000` a `20261211171000`):
 - `refresh_kpi_daily(property, desde, hasta)`: copia `analytics.v_kpi_daily` en `kpi_daily`. Solo rol de servicio.
 - Triggers: `refresh_guest_value` (valor de vida = total de reservas confirmadas, alojadas o cerradas; estadías = reservas cerradas), `refresh_folio_balance` (saldo de la cuenta = suma de sus movimientos; los pagos van en negativo) y `sync_reservation_units_active`.
 - Tiempo real activado en `conversations` y `messages`.
-- Las vistas `analytics.*` usan `security_invoker`: cada usuario ve lo que le permiten las tablas. El esquema todavía no está expuesto en la API (se expone cuando un panel lo use) y el rol `copilot_ro` llega el día 17.
+- Las vistas `analytics.*` usan `security_invoker`: cada usuario ve lo que le permiten las tablas. El esquema todavía no está expuesto en la API (se expone cuando un panel lo use) y el rol `copilot_ro` se creó el día 17 (ver Esquema `analytics`).
 - Migraciones a fhos-dev: `npm run db:push` las aplica por la API de Supabase con `SUPABASE_ACCESS_TOKEN` (no usa la contraseña de la base).
 
 Agregado el día 3 (migración `20261211180000_identidad_y_rastreo`):
@@ -461,11 +461,23 @@ kpi_daily    property_id, date, units_available, units_sold, room_revenue_cents,
              direct_bookings, ota_bookings, commission_cents, commission_avoided_cents
              (tabla que llena una tarea nocturna; PK property_id + date)
 personas     id, org_id, property_id, name, description, size, avg_value_cents, traits jsonb, best_offers jsonb, brief jsonb, generated_at
+channel_commissions  property_id, channel (null = de referencia), pct, valid_from          comisión de contrato por portal
+calendar_events      property_id, name, starts_on, ends_on                            eventos de la zona para las sugerencias
+rate_suggestions     property_id, unit_type_id, date_from, date_to, pct, reasons jsonb, price_from_cents, price_to_cents,
+                     status (proposed | approved | dismissed | expired), decided_by, decided_at
+reports              property_id, period_from, period_to, facts jsonb, owner_text jsonb, technical_text jsonb,
+                     written_by (ai | template), email_status, whatsapp_status, sent_at   unique (property_id, period_from)
+alert_states         property_id, key, snoozed_until, notified_at                     avisos silenciados o ya mandados
+copilot_questions    property_id, user_id, question, answer jsonb, queries jsonb       cada persona ve solo las suyas
 ```
+
+Todas del área `management` (dueño, encargado y la agencia con acceso `full`) y por alojamiento. `rate_suggestions` y `reports` los escribe solo el servidor. `personas.cluster_key` identifica el grupo para rehacer la ficha sin duplicarla.
+
+Funciones de lectura de los paneles: `revenue_panel(property, desde, hasta)`, `revenue_outlook(property)` y `rate_facts(property, días)`; sin permiso devuelven `sin_permiso`. Solo servidor: `copilot_query`, `persona_clusters`, `assign_personas`.
 
 ### Esquema `analytics` (solo lectura, para paneles y copiloto)
 
-Vistas con una sola definición por métrica (`docs/METRICAS.md`), todas filtradas por `org_id`: `v_kpi_daily`, `v_channel_economics`, `v_ad_performance`, `v_funnel`, `v_response_times`, `v_offers_performance`, `v_satisfaction_by_aspect`, `v_cash_projection`, `v_pace`, `v_contact_pressure`, `v_campaign_results`, `v_occupancy_gaps`, `v_channel_sync_health`. El rol `copilot_ro` solo tiene `select` sobre este esquema y la variable `app.org_id` define el alcance.
+Vistas con una sola definición por métrica (`docs/METRICAS.md`), todas filtradas por `org_id`: `v_kpi_daily`, `v_channel_economics`, `v_ad_performance`, `v_funnel`, `v_response_times`, `v_offers_performance`, `v_satisfaction_by_aspect`, `v_cash_projection`, `v_pace`, `v_contact_pressure`, `v_campaign_results`, `v_occupancy_gaps`, `v_channel_sync_health`. El copiloto no lee estas vistas: tiene las suyas, `ask_*`, filtradas por el alojamiento elegido, y el rol `copilot_ro` solo puede leer esas.
 
 ## Datos de demostración
 

@@ -16,10 +16,16 @@ test.afterAll(async () => {
   await deleteTestUsers(admin, [user]);
 });
 
-test("Full House entra, crea un alojamiento y lo ve en la lista", async ({ page, isMobile }, info) => {
+test("Full House entra, crea un alojamiento y lo ve en la lista", async ({
+  page,
+  isMobile,
+}, info) => {
   await loginAs(page, user);
   const shot = (name: string) =>
-    page.screenshot({ path: `test-results/capturas/${info.project.name}-${name}.png`, fullPage: true });
+    page.screenshot({
+      path: `test-results/capturas/${info.project.name}-${name}.png`,
+      fullPage: true,
+    });
 
   if (isMobile) {
     await page.getByRole("button", { name: "Abrir menú" }).click();
@@ -30,7 +36,9 @@ test("Full House entra, crea un alojamiento y lo ve en la lista", async ({ page,
   await shot("inicio-menu");
   await nav.getByRole("link", { name: "Alojamientos" }).click();
 
-  await expect(page.getByRole("heading", { name: "Alojamientos" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Alojamientos" }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Nuevo alojamiento" }).first().click();
 
   await page.getByLabel("Nombre del alojamiento").fill(hotelName);
@@ -41,23 +49,39 @@ test("Full House entra, crea un alojamiento y lo ve en la lista", async ({ page,
   await page.getByRole("button", { name: "Crear alojamiento" }).click();
 
   await expect(page).toHaveURL(/\/alojamientos\?creado=1/);
-  await expect(page.getByTestId("property-list").getByText(hotelName).first()).toBeVisible();
+  await expect(
+    page.getByTestId("property-list").getByText(hotelName).first(),
+  ).toBeVisible();
   await expect(page.getByLabel("Alojamiento")).toHaveValue(/.+/);
   await shot("alojamientos");
 
   await page.goto("/consola");
-  await expect(page.getByRole("heading", { name: "Cartera de clientes" })).toBeVisible();
-  await expect(page.getByRole("main").getByText(hotelName)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Cartera de clientes" }),
+  ).toBeVisible();
+  // Está en la comparación y en la lista de clientes.
+  await expect(
+    page.getByTestId("fila").filter({ hasText: hotelName }),
+  ).toBeVisible();
   await shot("consola");
 });
 
-test("el modo oscuro se activa y se mantiene", async ({ page, isMobile }, info) => {
+test("el modo oscuro se activa y se mantiene", async ({
+  page,
+  isMobile,
+}, info) => {
   await loginAs(page, user);
   if (isMobile) await page.getByRole("button", { name: "Abrir menú" }).click();
-  await page.getByRole("button", { name: "Pasar a modo oscuro" }).last().click();
+  await page
+    .getByRole("button", { name: "Pasar a modo oscuro" })
+    .last()
+    .click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   if (isMobile) await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.screenshot({ path: `test-results/capturas/${info.project.name}-oscuro.png`, fullPage: true });
+  await page.screenshot({
+    path: `test-results/capturas/${info.project.name}-oscuro.png`,
+    fullPage: true,
+  });
 });

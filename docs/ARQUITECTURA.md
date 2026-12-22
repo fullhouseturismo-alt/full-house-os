@@ -94,15 +94,16 @@ Los eventos disparan `journey_runs`. La tarea `run-journey` avanza paso a paso c
 | `sync-pxsol` | cada 15 min | Lee reservas y disponibilidad de Pxsol |
 | `dispatch-outbox` | cada minuto | Envía conversiones y mensajes pendientes |
 | `ingest-ads` | 05:30 | Pauta del día anterior y últimos 7 días |
-| `refresh-kpis` | 06:00 | Llena `kpi_daily` |
+| `refresh-kpis` | 06:00 | Llena `kpi_daily` y recalcula las sugerencias de tarifa |
 | `evaluate-ad-rules` | cada hora | Reglas de pausa y escala |
-| `weekly-report` | lunes 08:30 | Informe semanal por alojamiento |
+| `check-alerts` | cada hora | Avisos: lo urgente va una vez al WhatsApp del encargado |
+| `weekly-report` | lunes 08:30 | Informe semanal por alojamiento (dueño y técnico) |
 | `generate-personas` | día 1 de cada mes | Personas y briefs |
 | `budget-guard` | cada hora | Alertas al 80% y corte al 100% |
 
 ### 8. Copiloto
 
-Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`. La consulta corre con `COPILOT_DB_URL` (rol `copilot_ro`), dentro de una transacción con `set_config('app.org_id', ...)`, `statement_timeout` de 5 segundos y límite de 500 filas. Se valida que sea un solo `select` o `with` sobre el esquema `analytics`.
+Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`. Primero la revisa `src/ai/copilot/sql-guard.ts` (un solo `select` o `with`, solo sobre las vistas `analytics.ask_*`) y después corre en la base con la función `copilot_query(property, sql)`, que solo puede llamar el servidor. Esa función es del rol `copilot_ro`: no entra a ninguna tabla, solo lee esas vistas, que ya vienen filtradas por el alojamiento elegido; tiene tiempo máximo y tope de filas. No hace falta ninguna conexión ni contraseña aparte. Cada pregunta queda en `copilot_questions` y la ve solo quien la hizo.
 
 ### 9. Motor de contacto
 

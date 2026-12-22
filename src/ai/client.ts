@@ -90,6 +90,16 @@ export async function aiSpendThisMonth(
   return Number(data ?? 0);
 }
 
+/** Tope mensual, en la moneda del alojamiento, pasado a millonésimas de dólar. */
+export function budgetLimitMicros(
+  cents: number,
+  currency: string | undefined,
+): number {
+  return currency === "USD"
+    ? cents * 10_000
+    : (cents / 100 / usdToArs()) * 1_000_000;
+}
+
 /** true si queda presupuesto. Sin tope cargado, no corta. */
 export async function withinAiBudget(
   db: Db,
@@ -109,11 +119,10 @@ export async function withinAiBudget(
     db.from("properties").select("currency").eq("id", propertyId).single(),
   ]);
   if (!budget) return true;
-  const limitUsdMicros =
-    property?.currency === "USD"
-      ? Number(budget.monthly_limit_cents) * 10_000
-      : (Number(budget.monthly_limit_cents) / 100 / usdToArs()) * 1_000_000;
-  return (await aiSpendThisMonth(db, propertyId)) < limitUsdMicros;
+  return (
+    (await aiSpendThisMonth(db, propertyId)) <
+    budgetLimitMicros(Number(budget.monthly_limit_cents), property?.currency)
+  );
 }
 
 export type CallContext = {

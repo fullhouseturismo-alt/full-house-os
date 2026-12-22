@@ -597,6 +597,55 @@ export type Database = {
           },
         ]
       }
+      alert_states: {
+        Row: {
+          created_at: string
+          id: string
+          key: string
+          notified_at: string | null
+          org_id: string
+          property_id: string
+          snoozed_until: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          key: string
+          notified_at?: string | null
+          org_id: string
+          property_id: string
+          snoozed_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key?: string
+          notified_at?: string | null
+          org_id?: string
+          property_id?: string
+          snoozed_until?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "alert_states_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "alert_states_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ari_sync_log: {
         Row: {
           at: string
@@ -1077,6 +1126,58 @@ export type Database = {
           },
         ]
       }
+      calendar_events: {
+        Row: {
+          created_at: string
+          ends_on: string
+          id: string
+          is_demo: boolean
+          name: string
+          org_id: string
+          property_id: string
+          starts_on: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on: string
+          id?: string
+          is_demo?: boolean
+          name: string
+          org_id: string
+          property_id: string
+          starts_on: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string
+          id?: string
+          is_demo?: boolean
+          name?: string
+          org_id?: string
+          property_id?: string
+          starts_on?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_movements: {
         Row: {
           amount_cents: number
@@ -1260,6 +1361,55 @@ export type Database = {
           },
           {
             foreignKeyName: "channel_adjustments_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      channel_commissions: {
+        Row: {
+          channel: Database["public"]["Enums"]["booking_channel"] | null
+          created_at: string
+          id: string
+          org_id: string
+          pct: number
+          property_id: string
+          updated_at: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel?: Database["public"]["Enums"]["booking_channel"] | null
+          created_at?: string
+          id?: string
+          org_id: string
+          pct: number
+          property_id: string
+          updated_at?: string
+          valid_from?: string
+        }
+        Update: {
+          channel?: Database["public"]["Enums"]["booking_channel"] | null
+          created_at?: string
+          id?: string
+          org_id?: string
+          pct?: number
+          property_id?: string
+          updated_at?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_commissions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "channel_commissions_property_id_fkey"
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
@@ -1812,6 +1962,58 @@ export type Database = {
           },
           {
             foreignKeyName: "conversations_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      copilot_questions: {
+        Row: {
+          answer: NonNullable<Json>
+          created_at: string
+          id: string
+          org_id: string
+          property_id: string
+          queries: NonNullable<Json>
+          question: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answer: NonNullable<Json>
+          created_at?: string
+          id?: string
+          org_id: string
+          property_id: string
+          queries?: NonNullable<Json>
+          question: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          answer?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          org_id?: string
+          property_id?: string
+          queries?: NonNullable<Json>
+          question?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "copilot_questions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "copilot_questions_property_id_fkey"
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "properties"
@@ -5146,6 +5348,7 @@ export type Database = {
           avg_value_cents: number | null
           best_offers: NonNullable<Json>
           brief: NonNullable<Json>
+          cluster_key: string | null
           created_at: string
           description: string | null
           generated_at: string
@@ -5162,6 +5365,7 @@ export type Database = {
           avg_value_cents?: number | null
           best_offers?: NonNullable<Json>
           brief?: NonNullable<Json>
+          cluster_key?: string | null
           created_at?: string
           description?: string | null
           generated_at?: string
@@ -5177,6 +5381,7 @@ export type Database = {
           avg_value_cents?: number | null
           best_offers?: NonNullable<Json>
           brief?: NonNullable<Json>
+          cluster_key?: string | null
           created_at?: string
           description?: string | null
           generated_at?: string
@@ -5706,6 +5911,86 @@ export type Database = {
           },
         ]
       }
+      rate_suggestions: {
+        Row: {
+          created_at: string
+          currency: string
+          date_from: string
+          date_to: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          org_id: string
+          pct: number
+          price_from_cents: number | null
+          price_to_cents: number | null
+          property_id: string
+          reasons: NonNullable<Json>
+          status: string
+          unit_type_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          date_from: string
+          date_to: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          org_id: string
+          pct: number
+          price_from_cents?: number | null
+          price_to_cents?: number | null
+          property_id: string
+          reasons?: NonNullable<Json>
+          status?: string
+          unit_type_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          date_from?: string
+          date_to?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          org_id?: string
+          pct?: number
+          price_from_cents?: number | null
+          price_to_cents?: number | null
+          property_id?: string
+          reasons?: NonNullable<Json>
+          status?: string
+          unit_type_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rate_suggestions_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_suggestions_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rate_suggestions_unit_type_id_fkey"
+            columns: ["unit_type_id"]
+            isOneToOne: false
+            referencedRelation: "unit_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rates: {
         Row: {
           created_at: string
@@ -5777,6 +6062,76 @@ export type Database = {
             columns: ["unit_type_id"]
             isOneToOne: false
             referencedRelation: "unit_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reports: {
+        Row: {
+          created_at: string
+          email_status: string | null
+          facts: NonNullable<Json>
+          id: string
+          is_demo: boolean
+          org_id: string
+          owner_text: NonNullable<Json>
+          period_from: string
+          period_to: string
+          property_id: string
+          sent_at: string | null
+          technical_text: NonNullable<Json>
+          updated_at: string
+          whatsapp_status: string | null
+          written_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email_status?: string | null
+          facts: NonNullable<Json>
+          id?: string
+          is_demo?: boolean
+          org_id: string
+          owner_text: NonNullable<Json>
+          period_from: string
+          period_to: string
+          property_id: string
+          sent_at?: string | null
+          technical_text: NonNullable<Json>
+          updated_at?: string
+          whatsapp_status?: string | null
+          written_by?: string
+        }
+        Update: {
+          created_at?: string
+          email_status?: string | null
+          facts?: NonNullable<Json>
+          id?: string
+          is_demo?: boolean
+          org_id?: string
+          owner_text?: NonNullable<Json>
+          period_from?: string
+          period_to?: string
+          property_id?: string
+          sent_at?: string | null
+          technical_text?: NonNullable<Json>
+          updated_at?: string
+          whatsapp_status?: string | null
+          written_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reports_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reports_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
             referencedColumns: ["id"]
           },
         ]
@@ -7023,6 +7378,7 @@ export type Database = {
         Args: { p_payment_id: string; p_reservation_id: string }
         Returns: undefined
       }
+      assign_personas: { Args: { p_property_id: string }; Returns: number }
       audience_guests: {
         Args: { p_audience_id: string }
         Returns: {
@@ -7180,6 +7536,10 @@ export type Database = {
           status: Database["public"]["Enums"]["outbox_status"]
           total: number
         }[]
+      }
+      copilot_query: {
+        Args: { p_property_id: string; p_sql: string }
+        Returns: Json
       }
       create_client_property: {
         Args: {
@@ -7385,6 +7745,7 @@ export type Database = {
           unit_id: string
         }[]
       }
+      persona_clusters: { Args: { p_property_id: string }; Returns: Json }
       place_guest_order: {
         Args: {
           p_date: string
@@ -7400,6 +7761,19 @@ export type Database = {
       post_room_nights: {
         Args: { p_reservation_id: string; p_until: string; p_user?: string }
         Returns: number
+      }
+      rate_facts: {
+        Args: { p_days?: number; p_property_id: string }
+        Returns: {
+          currency: string
+          day: string
+          free: number
+          last_year: number
+          price_cents: number
+          sold: number
+          unit_type_id: string
+          units: number
+        }[]
       }
       read_guest_documents: {
         Args: { p_ids: string[]; p_purpose: string }
@@ -7448,6 +7822,11 @@ export type Database = {
           replies: number
           responder: Database["public"]["Enums"]["sender_type"]
         }[]
+      }
+      revenue_outlook: { Args: { p_property_id: string }; Returns: Json }
+      revenue_panel: {
+        Args: { p_from: string; p_property_id: string; p_to: string }
+        Returns: Json
       }
       satisfaction_map: {
         Args: { p_from: string; p_property_id: string }

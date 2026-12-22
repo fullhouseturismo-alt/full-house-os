@@ -108,7 +108,8 @@ describe("viaje del huésped en modo acelerado", () => {
       consent: true,
       fromDays: 3,
     });
-    const t0 = new Date();
+    // El reloj de la compu puede ir un par de segundos atrás del de la base.
+    const t0 = new Date(Date.now() + 5_000);
     await runJourneys(db, { propertyId: h.propertyId, now: t0 });
     const first = await runOf(reservationId);
     const sentFirst = (first.log as unknown as StepLog[]).map((l) => l.step);
@@ -141,7 +142,10 @@ describe("viaje del huésped en modo acelerado", () => {
       "resena",
     ]);
     // Sin link de Google cargado no se pide reseña.
-    expect(log.pop()).toMatchObject({ status: "skipped", reason: "no_review_link" });
+    expect(log.pop()).toMatchObject({
+      status: "skipped",
+      reason: "no_review_link",
+    });
     expect(log.every((l) => l.status === "sent")).toBe(true);
     expect(log.every((l) => l.channel === "email")).toBe(true);
 
@@ -162,7 +166,8 @@ describe("viaje del huésped en modo acelerado", () => {
 
   it("sin permiso de email la oferta antes de llegar se saltea con su motivo y el resto sale", async () => {
     const { reservationId } = await booking({ consent: false, fromDays: 2 });
-    const t0 = new Date();
+    // El reloj de la compu puede ir un par de segundos atrás del de la base.
+    const t0 = new Date(Date.now() + 5_000);
     for (const m of [0, 1, 2, 3, 4, 5, 6, 8, 11])
       await runJourneys(db, {
         propertyId: h.propertyId,
@@ -178,7 +183,8 @@ describe("viaje del huésped en modo acelerado", () => {
 
   it("si la reserva se cancela, el viaje se corta", async () => {
     const { reservationId } = await booking({ consent: true, fromDays: 6 });
-    const t0 = new Date();
+    // El reloj de la compu puede ir un par de segundos atrás del de la base.
+    const t0 = new Date(Date.now() + 5_000);
     await runJourneys(db, { propertyId: h.propertyId, now: t0 });
     await must(
       db

@@ -70,7 +70,6 @@ async function noOverflow(page: Page) {
 
 // Solo arman un formulario o usan nada más que la lista de alojamientos, que se prueba abajo.
 const ONLY_PROPERTIES = [
-  "/",
   "/alojamientos",
   "/alojamientos/nuevo",
   "/conserje",
@@ -88,8 +87,7 @@ test("cada pantalla del panel avisa si falla una lectura", async ({ page }) => {
   for (const route of routes) {
     const tab = await page.context().newPage();
     await openPage(tab, SCREENS[route]!.url(ids));
-    // Inicio además lee las conversiones rechazadas, así que también avisa.
-    if (published || (route !== "/" && ONLY_PROPERTIES.includes(route))) {
+    if (published || ONLY_PROPERTIES.includes(route)) {
       await expect.soft(tab.locator("h1, h2").first(), route).toBeVisible();
       await expect.soft(notice(tab), route).toHaveCount(0);
     } else {

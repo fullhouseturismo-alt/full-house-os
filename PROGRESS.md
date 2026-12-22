@@ -2,12 +2,12 @@
 
 ## Estado actual
 
-- **Día en curso:** 16 terminado. Pulso del segundo día por WhatsApp (simulado) y en el conserje, con aviso y tarea si es de 3 o menos; encuesta de salida; lectura por tema con Claude Haiku de encuestas, mensajes, reseñas y notas; pedido de reseña en Google solo a quien puso 9 o 10 (se puede cambiar por hotel); mapa de satisfacción y lo más valorado. La encuesta y los mensajes se leen al llegar; la vuelta automática cada 15 minutos corre con `npm run trigger:dev` abierto, y si no, está el botón **Leer lo nuevo ahora**. Del día 15: terminado. Conserje del huésped por QR (pide el apellido la primera vez), pedidos que son tareas con aviso si vencen, chat con recepción que entra a la Bandeja, catálogo de ofertas, motor que elige una por vez y aprende, y pedidos a la cuenta o con Mercado Pago (simulado). El aviso de tarea vencida corre con `npm run trigger:dev` abierto. Del día 14: terminado, con WhatsApp y email **simulados**. El motor de contacto decide cada mensaje de venta: canal más barato que sirve, valor esperado, topes, horario, silencios y presión de contacto. Cada reserva confirmada recorre su viaje (confirmación, check-in online, oferta antes de llegar, cómo llegar, bienvenida, antes de irse) y se ve en la ficha del huésped; hay modo acelerado para probarlo en minutos. Plantillas de WhatsApp listas para mandar a Meta (simulado). Fechas flojas: propone la campaña para aprobar con un toque. Las tareas de fondo (viajes cada minuto, fechas flojas a las 7) corren solo con `npm run trigger:dev` abierto; con la pantalla Viajes abierta y el modo acelerado prendido, avanzan igual. Del día 13: con el envío de emails **simulado** hasta tener un dominio. Email tiene campañas, segmentos, plantillas, borrador con Claude, resultados con etiqueta, baja con un clic, preferencias del huésped y formulario de alta para la web. Los huéspedes de la demo nunca reciben un email real, aunque se active el envío. Falta, y depende del dominio de Full House: verificarlo en Resend y ver que la prueba llegue a la bandeja principal de Gmail. Del día 12: terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
+- **Día en curso:** 17 terminado. Inicio es el panel del dueño (cinco números en pesos, sin siglas) y Revenue y finanzas tiene los números de gerencia, costos y comisiones por portal, y sugerencias de tarifa que solo suben y se aprueban a mano. Copiloto que contesta preguntas sobre el alojamiento elegido y solo lee; informe semanal en dos versiones (envío por email y WhatsApp **simulado**); tipos de huésped; avisos; y comparación de alojamientos en Consola. Lo automático (números a las 6, avisos cada hora, informe del lunes 8.30, tipos de huésped el día 1) corre con `npm run trigger:dev` abierto; si no, hay botones. Del día 16: Pulso del segundo día por WhatsApp (simulado) y en el conserje, con aviso y tarea si es de 3 o menos; encuesta de salida; lectura por tema con Claude Haiku de encuestas, mensajes, reseñas y notas; pedido de reseña en Google solo a quien puso 9 o 10 (se puede cambiar por hotel); mapa de satisfacción y lo más valorado. La encuesta y los mensajes se leen al llegar; la vuelta automática cada 15 minutos corre con `npm run trigger:dev` abierto, y si no, está el botón **Leer lo nuevo ahora**. Del día 15: terminado. Conserje del huésped por QR (pide el apellido la primera vez), pedidos que son tareas con aviso si vencen, chat con recepción que entra a la Bandeja, catálogo de ofertas, motor que elige una por vez y aprende, y pedidos a la cuenta o con Mercado Pago (simulado). El aviso de tarea vencida corre con `npm run trigger:dev` abierto. Del día 14: terminado, con WhatsApp y email **simulados**. El motor de contacto decide cada mensaje de venta: canal más barato que sirve, valor esperado, topes, horario, silencios y presión de contacto. Cada reserva confirmada recorre su viaje (confirmación, check-in online, oferta antes de llegar, cómo llegar, bienvenida, antes de irse) y se ve en la ficha del huésped; hay modo acelerado para probarlo en minutos. Plantillas de WhatsApp listas para mandar a Meta (simulado). Fechas flojas: propone la campaña para aprobar con un toque. Las tareas de fondo (viajes cada minuto, fechas flojas a las 7) corren solo con `npm run trigger:dev` abierto; con la pantalla Viajes abierta y el modo acelerado prendido, avanzan igual. Del día 13: con el envío de emails **simulado** hasta tener un dominio. Email tiene campañas, segmentos, plantillas, borrador con Claude, resultados con etiqueta, baja con un clic, preferencias del huésped y formulario de alta para la web. Los huéspedes de la demo nunca reciben un email real, aunque se active el envío. Falta, y depende del dominio de Full House: verificarlo en Resend y ver que la prueba llegue a la bandeja principal de Gmail. Del día 12: terminado, con la lectura de Meta, Google y TikTok **simulada** (la demo trae 4 meses de Meta). Pauta muestra costo por seña, ROAS real, costo por consulta calificada, tasa de calificada a seña y la lectura de 4 partes. Falta comparar el gasto con un Administrador de anuncios real, que pide la app de Meta, y TikTok no tiene conector. Los públicos de retargeting están listos por dentro y van a quedar vacíos hasta que el día 14 sume la casilla de permiso. Del día 11: cada consulta calificada, cotización, reserva empezada y seña se encola una sola vez para Meta, Google Ads, TikTok y Google Analytics, y se ve en Conversiones. Falta probarlo contra una cuenta real: para Meta, el píxel de prueba con su token y código (ver "Día 11" en "Decisiones pendientes"). El pago es **simulado** (para el real de prueba falta el paso 9 de "Día 7") y los emails también (falta un dominio verificado en Resend). Siguen pendientes: cuenta de Afip SDK, formulario de Channex (`docs/CHANNEX-CERTIFICACION.md`). Las tareas en segundo plano, incluidos el recordatorio de las 2 horas y el aviso a Channex, corren solo con `npm run trigger:dev` abierto en la compu.
 - **App publicada:** https://full-house-os.vercel.app (cada push a `main` publica solo)
-- **Próximo comando:** `/siguiente` (día 17: revenue y finanzas, copiloto, informe semanal, personas)
+- **Próximo comando:** `/siguiente` (día 18: biblioteca de creativos, publicación en Meta, reglas, consola multi-hotel)
 - **Modo:** una sola sesión (plan de 19 días). Lo eligió Matías el 15/12/2026.
 - **Bloqueos:** la app de Meta no está creada (frena WhatsApp real: la bandeja anda con el número simulado; el día 5 el vendedor se prueba igual con el simulador)
-- **Última actualización:** 21/12/2026
+- **Última actualización:** 22/12/2026
 
 ## Plan de 19 días
 
@@ -28,7 +28,7 @@
 - [x] Día 14: motor de contacto y viaje del huésped (escalera de canales, topes, silencios, secuencias, relleno de fechas flojas), con WhatsApp y email simulados
 - [x] Día 15: conserje QR, catálogo de ofertas, motor de próxima oferta, tareas
 - [x] Día 16: satisfacción y reputación (pulso, encuestas, aspectos, mapa, reseñas)
-- [ ] Día 17: revenue y finanzas, copiloto, informe semanal, personas
+- [x] Día 17: revenue y finanzas, copiloto, informe semanal, personas, avisos
 - [ ] Día 18: biblioteca de creativos, publicación en Meta, reglas, consola multi-hotel
 - [ ] Día 19: blindaje, alta guiada de hoteles, salida a producción del piloto
 
@@ -93,11 +93,25 @@ Vacías (el sistema usa modo simulado mientras tanto):
 - **Google (antes del día 11):** `GOOGLE_CLOUD_PROJECT_ID`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET`.
 - **TikTok (antes del día 11):** `TIKTOK_PIXEL_CODE`, `TIKTOK_EVENTS_ACCESS_TOKEN`, `TIKTOK_APP_ID`, `TIKTOK_APP_SECRET`.
 - **Webhooks (se generan en su día):** `MP_WEBHOOK_SECRET` (día 7), `CHANNEX_WEBHOOK_SECRET` (día 8), `RESEND_WEBHOOK_SECRET` (día 13).
-- **Opcionales o más adelante:** `AFIPSDK_ACCESS_TOKEN` (antes del día 9, opcional), `COPILOT_DB_URL` (día 17), `SUPABASE_PROD_DB_URL` (día 19), `WINDSOR_API_KEY`.
+- **Opcionales o más adelante:** `AFIPSDK_ACCESS_TOKEN` (antes del día 9, opcional), `SUPABASE_PROD_DB_URL` (día 19), `WINDSOR_API_KEY`.
 
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Día 17
+
+Recorrido el 22/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-17.spec.ts`), en un alojamiento de prueba. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Arriba, en "Alojamiento", tiene que estar elegido **Complejo Sierras Demo**.
+
+1. **El panel del dueño:** menú **Inicio**. Leé los cinco números y "Para mirar hoy". Decime si lo entendería alguien que tiene cabañas y no sabe de hotelería.
+2. **Preguntale al copiloto:** menú **Copiloto**. En "Tu pregunta" escribí: ¿Cuánto dejó cada canal en octubre, neto de comisiones? → **Preguntar**. Tarda unos segundos. Trae el número, un gráfico, el período y la etiqueta. Booking, Airbnb y Despegar salen como estimación, porque la demo no tiene cargada la comisión de su contrato.
+3. **Otra pregunta:** tocá **¿Qué tipo de huésped gasta más en extras?** Después hacele una tuya, difícil.
+4. **Los números de gerencia:** menú **Revenue y finanzas**. Con la flecha de la izquierda, al lado del mes, andá hasta **Octubre de 2026**. En "Lo que dejó cada canal", Booking dice HIPÓTESIS.
+5. **Cargar una comisión:** pestaña **Costos y comisiones**. En "Booking (%)" poné 17 → **Guardar comisiones**. Volvé a la pestaña **Números**, a octubre: el neto de Booking cambió y ahora dice VERIFICADO.
+6. **Una sugerencia de tarifa:** pestaña **Sugerencias de tarifa**. Leé el motivo de la primera → **Subir tarifa** → **Sí, confirmar**. La siguiente, **Descartar**. Es la demo: no cambia ningún precio real.
+7. **El informe semanal:** menú **Informes**. Leé la versión **Para el dueño** y después **Técnica**. Decime si lo mandarías así. La pestaña **Tipos de huésped** muestra quiénes vienen y qué ofrecerles.
+8. **Los avisos:** menú **Avisos**. En uno, **Silenciar una semana**: pasa a "Silenciados". **Volver a mostrar** lo trae de nuevo.
+9. **Comparar alojamientos:** menú **Consola**. Con un solo cliente con datos se ve poco: sirve cuando haya más.
 
 ### Día 16
 
@@ -379,6 +393,11 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 | Vercel | **Falla** | El inicio de sesión con `/mcp` da "No se pudo iniciar sesión" después de autorizar (tres intentos). Se resuelve el día 1 conectando Vercel al repositorio de GitHub desde vercel.com |
 
 ## Decisiones pendientes
+
+- **Día 17, comisiones reales:** hace falta el porcentaje del contrato de cada hotel con Booking, Airbnb y los demás. Mientras no se cargue, el neto de esos portales sale como estimación (15% de referencia, 18% Despegar).
+- **Día 17, a quién le llega el informe:** los emails se cargan en Informes → "A quién le llega". No sale ninguno de verdad hasta tener el dominio.
+- **Día 17, año anterior:** la demo empieza en junio de 2026, así que el ritmo de reservas todavía no se compara con el año pasado. En un hotel real se resuelve importando su historial.
+- **Día 17, contraseña del copiloto (ya no hace falta):** se resolvió dentro de la base, sin conexión aparte.
 
 - **Día 16, reseñas solo a contentos (decidido 21/12):** Matías eligió pedirla solo a quien puso 9 o 10. Las reglas de Google piden no elegir a quién se le pide: si lo detecta, puede borrar reseñas de la ficha. Se cambia por hotel en Satisfacción → Reseñas y comentarios → "A todos los que contestan la encuesta".
 - **Día 16, link de Google de La Guarida:** hace falta el de su Perfil de Empresa (Pedir opiniones). Sin link no se pide nada.

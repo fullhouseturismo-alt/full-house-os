@@ -198,7 +198,9 @@ El juez es `AI_MODEL_FAST` (con segunda opinión de `AI_MODEL_SELLER` si marca u
 
 ## Copiloto (para el panel)
 
-Mismo cliente de IA, otras instrucciones: responde preguntas sobre los datos del alojamiento usando `query_analytics(sql)` sobre el esquema `analytics`. Siempre devuelve el número, el período, la etiqueta de confianza y de qué vista salió. Si la pregunta no se puede responder con los datos, lo dice y sugiere qué dato falta. Tono: para dueños, en pesos y sin jerga; para Full House, técnico.
+Mismo cliente de IA, otras instrucciones: responde preguntas sobre los datos del alojamiento usando `query_analytics(sql)` sobre el esquema `analytics`. Siempre devuelve el número, el período, la etiqueta de confianza y de qué vista salió. Si la pregunta no se puede responder con los datos, lo dice y sugiere qué dato falta. Una etiqueta nunca puede ser mejor que la de los datos que leyó: la baja el código, no la IA.
+
+Código en `src/ai/copilot/`; las vistas se explican en `views.ts`. Prueba con 10 preguntas de respuesta conocida y una trampa que pide datos de otro hotel: `npm run evals:copiloto` (unos USD 0,18). Aprobada 10 de 10 el 22/12/2026. Tono: para dueños, en pesos y sin jerga; para Full House, técnico.
 
 ## Cómo está construido (día 5)
 

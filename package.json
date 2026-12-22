@@ -25,6 +25,7 @@
     "evals:audios": "dotenv -e .env.local -v EVAL_SUITE=audios -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=audios -- vitest run --project evals",
     "evals:humo": "dotenv -e .env.local -v EVAL_SUITE=humo -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=humo -- vitest run --project evals",
     "evals:email": "dotenv -e .env.local -v EVAL_SUITE=email -- vitest run --project evals tests/evals/email.test.ts",
+    "evals:copiloto": "dotenv -e .env.local -v EVAL_SUITE=copiloto -- vitest run --project evals tests/evals/copiloto.test.ts --disable-console-intercept",
     "evals:satisfaccion": "dotenv -e .env.local -v EVAL_SUITE=satisfaccion -- vitest run --project evals tests/evals/satisfaccion.test.ts --disable-console-intercept",
     "evals:costo": "dotenv -e .env.local -- tsx scripts/evals-costo.mts --solo"
   },

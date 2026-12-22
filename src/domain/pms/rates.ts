@@ -394,7 +394,10 @@ export async function applyRateRange(
 
   // A Channex solo viaja lo que tiene equivalente: precios y restricciones generales de estadía y
   // cierre. Restricciones por canal o de anticipación no cambian nada allá: no se encola.
-  if (rateRows.length > 0 || (restrictionRows.length > 0 && affectsChannex(input)))
+  if (
+    rateRows.length > 0 ||
+    (restrictionRows.length > 0 && affectsChannex(input))
+  )
     await enqueueAriPush(
       opts.ariDb ?? db,
       scope.value.orgId,
@@ -407,7 +410,10 @@ export async function applyRateRange(
         // Restricción sin plan = vale para todos los planes de esos tipos.
         ratePlanIds: input.ratePlanId ? [input.ratePlanId] : undefined,
         // Con días de la semana elegidos, solo esas fechas.
-        dates: dates.length < nightsBetween(dates[0]!, dates[dates.length - 1]!) + 1 ? dates : undefined,
+        dates:
+          dates.length < nightsBetween(dates[0]!, dates[dates.length - 1]!) + 1
+            ? dates
+            : undefined,
       },
     );
   return {
@@ -584,4 +590,67 @@ export async function copySeason(
       restrictionRows: restrictionRows.length,
     },
   };
+}
+
+/** Sube un porcentaje el precio ya cargado de cada noche, en todos los planes. Nunca lo baja. */
+export async function raiseRates(
+  db: Db,
+  input: {
+    propertyId: string;
+    unitTypeId: string;
+    from: string;
+    to: string;
+    pct: number;
+  },
+  opts: WriteOptions = {},
+): Promise<RatesResult<{ rateRows: number }>> {
+  if (!Number.isFinite(input.pct) || input.pct <= 0 || input.pct > 30)
+    return { ok: false, error: "ajuste_invalido" };
+  const scope = await checkScope(
+    db,
+    input.propertyId,
+    [input.unitTypeId],
+    null,
+  );
+  if (!scope.ok) return scope;
+  const { data, error } = await fetchAll((a, b) =>
+    db
+      .from("rates")
+      .select(
+        "org_id, property_id, unit_type_id, rate_plan_id, date, price_cents, extra_adult_cents, extra_child_cents, currency",
+      )
+      .eq("property_id", input.propertyId)
+      .eq("unit_type_id", input.unitTypeId)
+      .gte("date", input.from)
+      .lte("date", input.to)
+      .gt("price_cents", 0)
+      .order("id")
+      .range(a, b),
+  );
+  if (error) return { ok: false, error: "desconocido", detail: error };
+  if (!data.length) return { ok: false, error: "falta_precio" };
+  const rows: RateInsert[] = data.map((r) => ({
+    ...r,
+    price_cents: adjustPrice(Number(r.price_cents), input.pct),
+    extra_adult_cents: Number(r.extra_adult_cents),
+    extra_child_cents: Number(r.extra_child_cents),
+  }));
+  const failed = await upsertChunks(
+    (chunk) =>
+      db
+        .from("rates")
+        .upsert(chunk, { onConflict: "unit_type_id,rate_plan_id,date" }),
+    rows,
+  );
+  if (failed) return { ok: false, error: "desconocido", detail: failed };
+  await enqueueAriPush(
+    opts.ariDb ?? db,
+    scope.value.orgId,
+    input.propertyId,
+    [input.unitTypeId],
+    input.from,
+    input.to,
+    { scope: "rates" },
+  );
+  return { ok: true, value: { rateRows: rows.length } };
 }

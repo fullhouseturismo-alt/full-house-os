@@ -41,7 +41,8 @@ let b: WebHotel;
 let ownerB: TestUser;
 let quote: string;
 let guest: string;
-let n = 0;
+// Arranca en un número propio de cada corrida: dos tandas a la vez no se pisan.
+let n = Date.now();
 
 type Sent = { host: string; body: string };
 function net(answer: (host: string) => [number, unknown]) {
