@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { Megaphone } from "lucide-react";
 import Link from "next/link";
+import { ADS_TABS } from "@/components/ads/creative-parts";
 import {
   dec,
   Line,
@@ -15,7 +16,7 @@ import {
 } from "@/components/ads/parts";
 import { ButtonLink } from "@/components/button-link";
 import { ActionForm } from "@/components/desk/action-form";
-import { Section } from "@/components/desk/parts";
+import { Section, Tabs } from "@/components/desk/parts";
 import { EmptyState } from "@/components/empty-state";
 import { ConfidenceBadge } from "@/components/metrics/confidence-badge";
 import { PageHeader, textParam } from "@/components/panel/page-header";
@@ -67,11 +68,14 @@ export default async function PautaPage({ searchParams }: PageProps<"/pauta">) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
-        title="Pauta"
-        description="Cuánto cuesta cada seña y cuánto deja cada peso que se pone en anuncios."
-        actions={<PeriodNav path="/pauta" days={days} options={PERIODS} />}
-      />
+      <div>
+        <PageHeader
+          title="Pauta"
+          description="Cuánto cuesta cada seña y cuánto deja cada peso que se pone en anuncios."
+          actions={<PeriodNav path="/pauta" days={days} options={PERIODS} />}
+        />
+        <Tabs items={ADS_TABS} current="/pauta" />
+      </div>
       {current.isDemo && (
         <p className="text-xs text-muted-foreground" data-testid="demo-note">
           Datos de demostración: la cuenta, los anuncios y los montos no son

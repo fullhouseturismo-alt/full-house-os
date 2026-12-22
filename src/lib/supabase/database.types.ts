@@ -224,6 +224,117 @@ export type Database = {
           },
         ]
       }
+      ad_publications: {
+        Row: {
+          ad_code: string
+          ad_name: string
+          ad_set_id: string
+          approved_at: string | null
+          approved_by: string | null
+          approved_by_email: string | null
+          body: string
+          claimed_at: string | null
+          created_at: string
+          created_by: string | null
+          created_by_email: string | null
+          creative_id: string
+          error: string | null
+          external_ad_id: string | null
+          external_creative_id: string | null
+          external_media_id: string | null
+          headline: string
+          id: string
+          org_id: string
+          property_id: string
+          simulated: boolean
+          status: string
+          updated_at: string
+          wa_message: string
+        }
+        ComputedFields: never
+        Insert: {
+          ad_code: string
+          ad_name: string
+          ad_set_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_by_email?: string | null
+          body: string
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_email?: string | null
+          creative_id: string
+          error?: string | null
+          external_ad_id?: string | null
+          external_creative_id?: string | null
+          external_media_id?: string | null
+          headline: string
+          id?: string
+          org_id: string
+          property_id: string
+          simulated?: boolean
+          status?: string
+          updated_at?: string
+          wa_message: string
+        }
+        Update: {
+          ad_code?: string
+          ad_name?: string
+          ad_set_id?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_by_email?: string | null
+          body?: string
+          claimed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_email?: string | null
+          creative_id?: string
+          error?: string | null
+          external_ad_id?: string | null
+          external_creative_id?: string | null
+          external_media_id?: string | null
+          headline?: string
+          id?: string
+          org_id?: string
+          property_id?: string
+          simulated?: boolean
+          status?: string
+          updated_at?: string
+          wa_message?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_publications_ad_set_id_fkey"
+            columns: ["ad_set_id"]
+            isOneToOne: false
+            referencedRelation: "ad_sets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_publications_creative_id_fkey"
+            columns: ["creative_id"]
+            isOneToOne: false
+            referencedRelation: "creatives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_publications_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_publications_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ad_reach_periods: {
         Row: {
           ad_account_id: string
@@ -857,7 +968,12 @@ export type Database = {
           condition: NonNullable<Json>
           cooldown_hours: number
           created_at: string
+          created_by: string | null
           id: string
+          last_run: Json | null
+          last_run_at: string | null
+          live_at: string | null
+          live_by_email: string | null
           mode: string
           name: string
           org_id: string
@@ -873,7 +989,12 @@ export type Database = {
           condition?: NonNullable<Json>
           cooldown_hours?: number
           created_at?: string
+          created_by?: string | null
           id?: string
+          last_run?: Json | null
+          last_run_at?: string | null
+          live_at?: string | null
+          live_by_email?: string | null
           mode?: string
           name: string
           org_id: string
@@ -888,7 +1009,12 @@ export type Database = {
           condition?: NonNullable<Json>
           cooldown_hours?: number
           created_at?: string
+          created_by?: string | null
           id?: string
+          last_run?: Json | null
+          last_run_at?: string | null
+          live_at?: string | null
+          live_by_email?: string | null
           mode?: string
           name?: string
           org_id?: string
@@ -2086,6 +2212,10 @@ export type Database = {
           brief: NonNullable<Json>
           copy_variants: NonNullable<Json>
           created_at: string
+          created_by: string | null
+          file_bytes: number | null
+          file_mime: string | null
+          format: string | null
           hook: string | null
           id: string
           kind: string
@@ -2095,8 +2225,10 @@ export type Database = {
           performance: NonNullable<Json>
           persona_id: string | null
           property_id: string
+          source: string
           status: string
           updated_at: string
+          wa_message: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2105,6 +2237,10 @@ export type Database = {
           brief?: NonNullable<Json>
           copy_variants?: NonNullable<Json>
           created_at?: string
+          created_by?: string | null
+          file_bytes?: number | null
+          file_mime?: string | null
+          format?: string | null
           hook?: string | null
           id?: string
           kind: string
@@ -2114,8 +2250,10 @@ export type Database = {
           performance?: NonNullable<Json>
           persona_id?: string | null
           property_id: string
+          source?: string
           status?: string
           updated_at?: string
+          wa_message?: string | null
         }
         Update: {
           angle?: string | null
@@ -2123,6 +2261,10 @@ export type Database = {
           brief?: NonNullable<Json>
           copy_variants?: NonNullable<Json>
           created_at?: string
+          created_by?: string | null
+          file_bytes?: number | null
+          file_mime?: string | null
+          format?: string | null
           hook?: string | null
           id?: string
           kind?: string
@@ -2132,8 +2274,10 @@ export type Database = {
           performance?: NonNullable<Json>
           persona_id?: string | null
           property_id?: string
+          source?: string
           status?: string
           updated_at?: string
+          wa_message?: string | null
         }
         Relationships: [
           {
@@ -6713,6 +6857,8 @@ export type Database = {
           org_id: string
           rule_id: string
           target_external_id: string | null
+          target_level: string | null
+          target_name: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -6727,6 +6873,8 @@ export type Database = {
           org_id: string
           rule_id: string
           target_external_id?: string | null
+          target_level?: string | null
+          target_name?: string | null
           updated_at?: string
         }
         Update: {
@@ -6740,6 +6888,8 @@ export type Database = {
           org_id?: string
           rule_id?: string
           target_external_id?: string | null
+          target_level?: string | null
+          target_name?: string | null
           updated_at?: string
         }
         Relationships: [

@@ -106,6 +106,20 @@ export async function demoCampaign(admin: Db, propertyId: string) {
   return data.id;
 }
 
+/** Una pieza de la biblioteca del alojamiento, para abrir su pantalla. */
+export async function demoCreative(admin: Db, propertyId: string) {
+  const { data, error } = await admin
+    .from("creatives")
+    .select("id")
+    .eq("property_id", propertyId)
+    .order("created_at")
+    .order("id")
+    .limit(1)
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
 /** El cierre de ayer se habilita a las 3:00 de Argentina: de madrugada la pantalla lo avisa. */
 export function beforeDailyCloseHour(now = new Date()): boolean {
   const h = Number(

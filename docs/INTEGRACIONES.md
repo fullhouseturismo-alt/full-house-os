@@ -87,6 +87,14 @@ Verificado el 16/12/2026 (Graph API v25.0, vigente hasta el 29/7/2028; la últim
 
 Subir imagen o video, crear creativo y crear anuncio dentro de un conjunto existente, **siempre en `PAUSED`**. Activar solo con aprobación en el panel. Nomenclatura: `FH | <hotel> | <persona> | <ángulo> | <formato> | <AAAAMMDD>`. Reglas de pausa y escala: cambian estado o presupuesto del conjunto, en modo prueba por defecto.
 
+Cómo quedó (día 18, 22/12/2026, simulado: falta la app de Meta):
+
+- `src/integrations/meta/publish.ts` sube la foto (`/adimages`) o el video (`/advideos`), crea el creativo (`/adcreatives`) con botón de WhatsApp y mensaje ya escrito, y crea el anuncio (`/ads`) con `status: PAUSED`. **Sin probar contra una cuenta real.**
+- Un video tarda en procesarse en Meta: queda en `processing` y la tarea `continue-ad-uploads` lo termina. Si algo falla, el motivo se ve en Creativos → Para aprobar.
+- El mensaje de WhatsApp lleva `(ref:CÓDIGO)`. Con ese código, `adReferral` sabe de qué anuncio vino la consulta aunque Meta no mande su marca de clic; en la Bandeja no se muestra.
+- Solo un administrador de Full House activa un anuncio (`approvePublication`). La base no acepta uno activo sin quién lo aprobó y cuándo.
+- Un alojamiento de demostración, o `META_ADS_MODE` distinto de `live`, nunca llama a Meta: el anuncio queda guardado con el cartel "Simulado".
+
 ## Google
 
 - **Google Ads API.** Desde el 10/9/2026 el developer token dejó de usarse: el nivel de acceso va atado al proyecto de Google Cloud que genera las credenciales OAuth. Explorer se pide desde la página de la Google Ads API en ese proyecto; Basic pide verificación de marca y se revisa en minutos (VERIFICADO). Autenticación OAuth con la cuenta administradora de Full House y encabezado `login-customer-id`. Usar la API REST si la librería pide token.

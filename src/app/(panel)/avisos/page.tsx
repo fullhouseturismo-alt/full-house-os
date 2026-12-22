@@ -23,6 +23,7 @@ const WATCHED = [
   "Huéspedes que la están pasando mal según el pulso",
   "Links de pago con más de 24 horas sin pagar",
   "Pauta que se encareció y anuncios gastados",
+  "Reglas de pauta que se cumplieron, sin contar las de modo prueba",
   "Presupuesto de inteligencia artificial o WhatsApp al 80%",
   "Portales que dejaron de sincronizar",
 ];

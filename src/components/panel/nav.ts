@@ -5,6 +5,7 @@ import {
   Bell,
   CalendarDays,
   CircleDollarSign,
+  Clapperboard,
   ConciergeBell,
   Building2,
   Globe,
@@ -86,6 +87,7 @@ export const NAV: NavGroup[] = [
     label: "Marketing",
     items: [
       { label: "Pauta", href: "/pauta", icon: Megaphone },
+      { label: "Creativos", href: "/creativos", icon: Clapperboard },
       { label: "Conversiones", href: "/conversiones", icon: Send },
       { label: "Email", href: "/email", icon: Mail },
       { label: "Contacto y viaje", href: "/contacto", icon: Bell },

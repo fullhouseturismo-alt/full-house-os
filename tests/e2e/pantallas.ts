@@ -6,6 +6,8 @@ export type Ids = {
   reservation: string;
   /** Campaña de pauta de la demo. */
   campaign: string;
+  /** Una pieza de la biblioteca de la demo. */
+  creative: string;
   /** Campaña de email y un envío del hotel de prueba, y un alta sin confirmar. */
   emailCampaign: string;
   emailSend: string;
@@ -54,6 +56,10 @@ export const SCREENS: Record<string, Screen> = {
   "/contacto/viajes": panel("/contacto/viajes"),
   "/contacto/fechas-flojas": panel("/contacto/fechas-flojas"),
   "/contacto/plantillas": panel("/contacto/plantillas"),
+  "/creativos": panel("/creativos"),
+  "/creativos/nuevo": panel("/creativos/nuevo"),
+  "/creativos/aprobar": panel("/creativos/aprobar"),
+  "/creativos/[id]": panel((i) => `/creativos/${i.creative}`),
   "/conversiones": panel("/conversiones"),
   "/email": panel("/email"),
   "/email/[id]": panel((i) => `/email/${i.emailCampaign}`),
@@ -67,6 +73,7 @@ export const SCREENS: Record<string, Screen> = {
   "/operaciones": panel("/operaciones"),
   "/pauta": panel("/pauta"),
   "/pauta/[campaignId]": panel((i) => `/pauta/${i.campaign}`),
+  "/pauta/reglas": panel("/pauta/reglas"),
   "/pipeline": panel("/pipeline"),
   "/plata-en-la-mesa": panel("/plata-en-la-mesa"),
   "/recepcion": panel("/recepcion"),

@@ -73,6 +73,28 @@ function splitName(name: string | null | undefined) {
   };
 }
 
+async function adReferral(
+  db: Db,
+  orgId: string,
+  code: string | null,
+): Promise<AdReferral | null> {
+  if (!code) return null;
+  const { data } = await db
+    .from("ad_publications")
+    .select("external_ad_id, headline")
+    .eq("org_id", orgId)
+    .eq("ad_code", code)
+    .not("external_ad_id", "is", null)
+    .maybeSingle();
+  return data
+    ? {
+        source_type: "ad",
+        source_id: data.external_ad_id!,
+        headline: data.headline,
+      }
+    : null;
+}
+
 export async function ingestMessage(
   db: Db,
   input: InboundInput,
@@ -86,10 +108,11 @@ export async function ingestMessage(
 
   const refCode = extractRefCode(input.text);
   const body = input.text && refCode ? stripRefCode(input.text) : input.text;
+  // Si Meta no dijo de qué anuncio vino, lo dice el código que el anuncio dejó escrito en el mensaje.
   const referral =
     input.referral && Object.keys(input.referral).length
       ? input.referral
-      : null;
+      : await adReferral(db, input.orgId, refCode);
 
   const guest = input.stayGuestId
     ? { guestId: input.stayGuestId }

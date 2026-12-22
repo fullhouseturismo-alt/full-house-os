@@ -10,6 +10,7 @@ import {
   openPage,
   pickProperty,
   demoCampaign,
+  demoCreative,
 } from "./helpers";
 import { SCREENS, type Ids } from "./pantallas";
 
@@ -37,6 +38,7 @@ test.beforeAll(async () => {
   ids = {
     reservation: r!.id,
     campaign: await demoCampaign(admin, prop!.id),
+    creative: await demoCreative(admin, prop!.id),
     emailCampaign: "",
     emailSend: "",
     signup: "",
@@ -99,6 +101,29 @@ test("cada pantalla del panel avisa si falla una lectura", async ({ page }) => {
     }
     await tab.close();
   }
+});
+
+test("en Consola, un alojamiento que no se puede leer no tapa la pantalla", async ({
+  page,
+}) => {
+  await loginAs(page, user);
+  await pickProperty(page, "Complejo Sierras Demo");
+  const broken = page.getByTestId("fila-falla");
+  if (!published) await fail(page, "revenue_panel");
+  await page.goto("/consola");
+  if (!published) {
+    await expect(
+      broken.filter({ hasText: "Complejo Sierras Demo" }),
+    ).toContainText("No se pudieron cargar sus números.");
+    await expect(notice(page)).toHaveCount(0);
+    await noOverflow(page);
+    await restore(page);
+    await broken.first().getByRole("button", { name: "Reintentar" }).click();
+  }
+  await expect(
+    page.getByTestId("fila").filter({ hasText: "Complejo Sierras Demo" }),
+  ).toBeVisible();
+  await expect(broken).toHaveCount(0);
 });
 
 test("Reintentar vuelve a pedir los datos", async ({ page }, info) => {

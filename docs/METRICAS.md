@@ -115,6 +115,10 @@ Un pago simulado baja la seña y el ROAS a HIPÓTESIS.
 
 **Lectura de 4 partes (Caro Dubi):** dentro de cada conjunto de anuncios, para cada anuncio: porcentaje del gasto del conjunto, frecuencia, CPM y CPA (costo por seña o, con pocas señas, CPQL), y su posición frente a los otros anuncios del mismo conjunto. Nunca se suman conjuntos ni se comparan anuncios de conjuntos distintos.
 
+**Objetivos de costo:** lo máximo que el hotel quiere pagar por una seña y por una consulta calificada. Se cargan en Pauta → Reglas y las reglas comparan contra eso. Sin objetivo cargado, la regla no se cumple nunca.
+
+**Comparación anónima (Consola):** mediana de ocupación, ADR, parte directa y conversión de cotización a seña de otros alojamientos del mismo tipo y provincia (el ADR, además, de la misma moneda). Hacen falta al menos 3 parecidos: con menos se podría adivinar de quién es cada número. Los de demostración se comparan solo entre ellos.
+
 **Fatiga creativa:** frecuencia subiendo 3 días seguidos y, en los últimos 7 días, CTR saliente y hook rate al menos 5% por debajo de los 7 anteriores. En una foto o un carrusel alcanza con el CTR. Se comparan semanas porque un día suelto tiene pocos clics: mirando día contra día, en la demo marcaba 4 anuncios de 8 cuando el cansado es uno.
 
 ## Experiencia

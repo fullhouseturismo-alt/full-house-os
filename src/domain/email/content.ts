@@ -183,7 +183,7 @@ export function withUtm(
 const BANNED: { re: RegExp; label: string }[] = [
   { re: /\bengagement\b/i, label: "engagement" },
   { re: /\boptimi[zc]/i, label: "optimizar" },
-  { re: /\bpotenci(a|ar|amos|á|e|en)\b/i, label: "potenciar" },
+  { re: /\bpotenci(a|ar|amos|á|e|en)(?![a-zñáéíóú])/i, label: "potenciar" },
   { re: /soluciones integrales/i, label: "soluciones integrales" },
   { re: /\bsinergia/i, label: "sinergia" },
   { re: /excelente pregunta/i, label: "¡Excelente pregunta!" },

@@ -154,6 +154,35 @@ async function adFacts(
   return { ads, tired };
 }
 
+async function ruleFacts(
+  db: Db,
+  propertyId: string,
+  now: Date,
+): Promise<AlertFacts["adRules"]> {
+  const rows = must(
+    "reglas",
+    await db
+      .from("rule_runs")
+      .select(
+        "rule_id, target_name, action_taken, automation_rules!inner(name, property_id, mode, active)",
+      )
+      .eq("automation_rules.property_id", propertyId)
+      .eq("automation_rules.mode", "live")
+      .eq("automation_rules.active", true)
+      .eq("matched", true)
+      .eq("dry_run", false)
+      .gte("evaluated_at", ago(now, DAY))
+      .order("evaluated_at", { ascending: false })
+      .limit(200),
+  )!;
+  return [...Map.groupBy(rows, (r) => r.rule_id)].map(([id, list]) => ({
+    id,
+    name: list[0]!.automation_rules.name,
+    targets: [...new Set(list.map((r) => r.target_name ?? "un anuncio"))],
+    failed: list.some((r) => r.action_taken === "failed"),
+  }));
+}
+
 async function unpaidLinks(db: Db, propertyId: string, now: Date) {
   const rows = must(
     "cotizaciones",
@@ -292,9 +321,10 @@ export async function loadAlertFacts(
       .single(),
   )!;
   const today = toLocalDateString(now, p.timezone);
-  const [ad, waiting, panel, pulses, links, budgets, channels] =
+  const [ad, adRules, waiting, panel, pulses, links, budgets, channels] =
     await Promise.all([
       adFacts(db, propertyId, p.org_id, p.is_demo, now),
+      ruleFacts(db, propertyId, now),
       db
         .from("conversations")
         .select("id", { count: "exact", head: true })
@@ -324,6 +354,7 @@ export async function loadAlertFacts(
   return {
     ads: ad.ads,
     tiredAds: ad.tired,
+    adRules,
     waiting: waiting.count ?? 0,
     response: { answered: response.answered, medianSeconds: response.median },
     lowPulses: pulses.count ?? 0,
@@ -344,6 +375,7 @@ export async function loadAlerts(
   active: Alert[];
   snoozed: (Alert & { until: string })[];
   notified: Set<string>;
+  budgets: AlertFacts["budgets"];
 }> {
   const [facts, states] = await Promise.all([
     loadAlertFacts(db, propertyId, now),
@@ -364,6 +396,7 @@ export async function loadAlerts(
   return {
     active,
     snoozed,
+    budgets: facts.budgets,
     notified: new Set(
       [...byKey.values()].filter((s) => s.notified_at).map((s) => s.key),
     ),

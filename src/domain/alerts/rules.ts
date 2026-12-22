@@ -8,6 +8,7 @@ type Confidence = Database["public"]["Enums"]["confidence"];
 export type AlertKind =
   | "ads_cost"
   | "ad_fatigue"
+  | "ad_rule"
   | "response"
   | "pulse"
   | "payment"
@@ -28,6 +29,7 @@ export type Alert = {
 export const ALERT_LABEL: Record<AlertKind, string> = {
   ads_cost: "Pauta",
   ad_fatigue: "Pauta",
+  ad_rule: "Pauta",
   response: "Consultas",
   pulse: "Huéspedes",
   payment: "Cobros",
@@ -55,6 +57,8 @@ export type AdCost = {
 export type AlertFacts = {
   ads: AdCost[];
   tiredAds: { id: string; name: string }[];
+  /** Reglas activas (no en modo prueba) que se cumplieron en el último día. */
+  adRules: { id: string; name: string; targets: string[]; failed: boolean }[];
   waiting: number;
   response: { answered: number; medianSeconds: number | null };
   lowPulses: number;
@@ -191,6 +195,18 @@ export function alertsFrom(
           ", ",
         )}${f.tiredAds.length > 3 ? " y otros" : ""}. Conviene una pieza nueva.`,
       action: { label: "Ver pauta", href: "/pauta" },
+      confidence: "verified",
+    });
+  for (const r of f.adRules)
+    out.push({
+      key: `ad_rule:${r.id}`,
+      kind: "ad_rule",
+      severity: r.failed ? "high" : "medium",
+      title: r.failed
+        ? `Una regla no pudo actuar: ${r.name}`
+        : `Se cumplió una regla: ${r.name}`,
+      text: `Fue en las últimas 24 horas, en ${r.targets.slice(0, 3).join(", ")}${r.targets.length > 3 ? " y otros" : ""}.`,
+      action: { label: "Ver qué pasó", href: "/pauta/reglas" },
       confidence: "verified",
     });
   for (const b of f.budgets) {

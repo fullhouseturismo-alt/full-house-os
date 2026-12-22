@@ -430,10 +430,17 @@ ad_reach_periods   org_id, ad_account_id, platform, level, external_id, days (7 
 retargeting_audiences  id, org_id, property_id, name, external_id, fingerprint, size, simulated, last_synced_at, last_error   unique (property_id, name)
 retargeting_members    audience_id, guest_id, org_id, until   PK (audience_id, guest_id). Sin emails ni teléfonos
 creatives          id, org_id, property_id, name, kind (video | image | carousel), asset_paths text[], hook, angle, persona_id,
-                   copy_variants jsonb, brief jsonb, status (idea | approved | published | archived), meta_creative_id, performance jsonb
+                   copy_variants jsonb, brief jsonb, status (idea | approved | published | archived), meta_creative_id, performance jsonb,
+                   format (reel | static | carousel), wa_message, source (upload | ai | platform), file_mime, file_bytes, created_by
+                   Archivos en el bucket privado "creatives" (jpg, png, mp4 y mov, hasta 50 MB), carpeta org/alojamiento
+ad_publications    id, org_id, property_id, creative_id, ad_set_id, ad_name, headline, body, wa_message, ad_code (único, 6 letras o números),
+                   status (draft | uploading | processing | paused | active | failed | discarded), simulated, external_media_id,
+                   external_creative_id, external_ad_id, error, claimed_at, created_by, created_by_email, approved_by, approved_by_email, approved_at
+                   Activo exige quién aprobó y cuándo. Solo escribe el servidor
 automation_rules   id, org_id, property_id, name, scope jsonb, condition jsonb, action (pause | scale_budget | alert), action_params jsonb,
-                   cooldown_hours, mode (dry_run | live) default 'dry_run', active
-rule_runs          id, org_id, rule_id, target_external_id, evaluated_at, matched, action_taken, dry_run, details jsonb
+                   cooldown_hours, mode (dry_run | live) default 'dry_run', active, created_by, live_by_email, live_at, last_run_at, last_run jsonb
+                   El hotel crea y edita solo en dry_run; live lo pone Full House. Objetivos de costo en properties.settings.ad_targets
+rule_runs          id, org_id, rule_id, target_external_id, target_name, target_level (ad | adset), evaluated_at, matched, action_taken, dry_run, details jsonb
 ```
 
 ## Integración y sistema

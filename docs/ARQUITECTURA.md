@@ -74,6 +74,10 @@ Las cuentas las conecta solo Full House desde Integraciones, porque su acceso ve
 
 **Públicos de retargeting:** el motor de contacto (día 14) crea un `retargeting_audiences` y suma huéspedes con vencimiento a `retargeting_members`. `sync-custom-audiences` sube a Meta solo a quienes tienen permiso vigente y ninguna baja (lo decide `audience_guests()` en la base). Si no queda nadie, borra el público de Meta.
 
+**Publicar un anuncio:** `publishPaused()` (`src/integrations/ad-publish.ts`) lo sube en pausa y `approvePublication()` lo activa. Son dos pasos separados a propósito: nada gasta plata sin el OK de una persona de Full House, que queda anotada en `ad_publications`.
+
+**Reglas de pauta:** `evaluateAdRules()` (`src/integrations/ad-rules.ts`) mira cada regla prendida con los números de la última ingesta y anota en `rule_runs` lo que encontró. Nace en modo prueba. Actúa solo si un administrador de Full House la pasó a `live`, el alojamiento no es de demostración, `META_ADS_MODE=live` y los números están al día. Cada anuncio o conjunto espera las horas de enfriamiento antes de repetirse. Subir presupuesto pide un techo por día y cambia como mucho 30% por vez. Las cuentas están en `src/domain/ad-rules/rules.ts`.
+
 ### 6. Viaje del huésped
 
 Los eventos disparan `journey_runs`. La tarea `run-journey` avanza paso a paso con esperas duraderas de Trigger.dev; antes de cada paso revisa condiciones (por ejemplo, si el huésped ya respondió o ya reservó, el seguimiento se cancela). Los pasos de marketing y relación piden permiso a `requestContact()`; si el motor rechaza, el paso queda registrado con el motivo y la secuencia sigue.
@@ -95,7 +99,8 @@ Los eventos disparan `journey_runs`. La tarea `run-journey` avanza paso a paso c
 | `dispatch-outbox` | cada minuto | Envía conversiones y mensajes pendientes |
 | `ingest-ads` | 05:30 | Pauta del día anterior y últimos 7 días |
 | `refresh-kpis` | 06:00 | Llena `kpi_daily` y recalcula las sugerencias de tarifa |
-| `evaluate-ad-rules` | cada hora | Reglas de pausa y escala |
+| `evaluate-ad-rules` | cada hora, minuto 15 | Reglas de pausa y escala |
+| `continue-ad-uploads` | cada 5 min | Termina de publicar los videos que Meta estaba procesando |
 | `check-alerts` | cada hora | Avisos: lo urgente va una vez al WhatsApp del encargado |
 | `weekly-report` | lunes 08:30 | Informe semanal por alojamiento (dueño y técnico) |
 | `generate-personas` | día 1 de cada mes | Personas y briefs |

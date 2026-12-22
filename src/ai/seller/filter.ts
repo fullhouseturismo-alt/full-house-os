@@ -13,13 +13,19 @@ const BANNED: { re: RegExp; label: string }[] = [
     label: "No dudes en consultar",
   },
   { re: /quedo atent[oa]/i, label: "Quedo atento" },
-  { re: /quedo a (tu |su |vuestra )?(entera )?disposici[oó]n/i, label: "Quedo a disposición" },
-  { re: /(^|[.!?¡¿]\s*)(entiendo que|te entiendo|lo entiendo)\b/i, label: "Entiendo que" },
+  {
+    re: /quedo a (tu |su |vuestra )?(entera )?disposici[oó]n/i,
+    label: "Quedo a disposición",
+  },
+  {
+    re: /(^|[.!?¡¿]\s*)(entiendo que|te entiendo|lo entiendo)\b/i,
+    label: "Entiendo que",
+  },
   { re: /como asistente virtual/i, label: "Como asistente virtual" },
   { re: /en qu[eé] puedo ayudarte hoy/i, label: "¿En qué puedo ayudarte hoy?" },
   { re: /\bengagement\b/i, label: "engagement" },
   { re: /\boptimi[zc]/i, label: "optimizar" },
-  { re: /\bpotenci(ar|amos|á)\b/i, label: "potenciar" },
+  { re: /\bpotenci(ar|amos|á)/i, label: "potenciar" },
   { re: /soluciones integrales/i, label: "soluciones integrales" },
   { re: /\bsinergia/i, label: "sinergia" },
   {

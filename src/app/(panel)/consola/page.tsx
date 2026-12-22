@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button-link";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
-import { pct } from "@/components/ads/parts";
-import { ConfidenceBadge } from "@/components/metrics/confidence-badge";
-import { MonthNav, cash } from "@/components/revenue/parts";
+import { MonthNav } from "@/components/revenue/parts";
 import { textParam } from "@/components/panel/page-header";
-import { lowest } from "@/domain/metrics/ads";
-import { kpisOf, monthOf, waitText } from "@/domain/revenue/panel";
+import { byUrgency, comparePeers } from "@/domain/console/portfolio";
+import { monthOf } from "@/domain/revenue/panel";
 import { getPanelContext } from "@/lib/auth";
 import { toLocalDateString } from "@/lib/dates";
 import { canManage } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { loadPanel } from "../revenue/data";
+import { PropertyCard } from "./card";
+import { loadCards } from "./data";
+import { FailedCard } from "./failed-card";
+import { OpenProperty } from "./open-property";
 
 export const metadata: Metadata = { title: "Consola Full House" };
 
@@ -57,13 +58,14 @@ export default async function ConsolaPage({
   const visible = ctx.properties.filter(
     (p) => allowed.has(p.orgId) && canManage(ctx, p.orgId, p.id),
   );
-  const rows = await Promise.all(
-    visible.slice(0, MAX_COMPARED).map(async (p) => {
-      const d = await loadPanel(supabase, p.id, month.from, month.to);
-      return { p, d, k: kpisOf(d) };
-    }),
+  const { cards, failed } = await loadCards(
+    supabase,
+    visible.slice(0, MAX_COMPARED),
+    month,
   );
-  rows.sort((a, b) => (b.k.occupancy ?? -1) - (a.k.occupancy ?? -1));
+  const rows = byUrgency(cards);
+  const all = rows.map((r) => r.compare);
+  const urgent = rows.filter((r) => r.high > 0).length;
 
   return (
     <div className="dark -mx-4 -my-6 min-h-full bg-background px-4 py-6 text-foreground lg:-mx-8 lg:-my-8 lg:px-8 lg:py-8">
@@ -86,63 +88,36 @@ export default async function ConsolaPage({
           </div>
         </dl>
 
-        {rows.length > 0 && (
+        {rows.length + failed.length > 0 && (
           <section className="mt-8" data-testid="comparacion">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-heading text-xl font-semibold">
-                Alojamientos comparados
+                Tus alojamientos
               </h2>
               <MonthNav path="/consola" month={month.key} />
             </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Primero los que más te necesitan.{" "}
+              {urgent > 0
+                ? `${urgent} con algo urgente.`
+                : failed.length === 0 && "Ninguno tiene algo urgente."}
+            </p>
             <ul className="mt-4 space-y-3">
-              {rows.map(({ p, d, k }) => {
-                const facts: [string, string][] = [
-                  ["Ocupación", pct(k.occupancy)],
-                  ["ADR", cash(k.adrCents, d.currency)],
-                  ["RevPAR", cash(k.revparCents, d.currency)],
-                  ["Facturación", cash(k.revenueCents, d.currency)],
-                  ["Directas", pct(k.directShare)],
-                  ["Cotización a seña", pct(k.depositRate)],
-                  ["Primera respuesta", waitText(d.response.median)],
-                  ["Señas del asistente", String(d.assistant.count)],
-                ];
-                return (
-                  <li
-                    key={p.id}
-                    className="rounded-xl border border-border p-4"
-                    data-testid="fila"
-                  >
-                    <p className="flex flex-wrap items-center gap-2 font-medium">
-                      {p.name}
-                      {p.isDemo && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                          Demostración
-                        </span>
-                      )}
-                      <ConfidenceBadge
-                        level={lowest([d.assistant.confidence])}
-                        className="ml-auto"
-                      />
-                    </p>
-                    <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4 lg:grid-cols-8">
-                      {facts.map(([label, value]) => (
-                        <div key={label} className="min-w-0">
-                          <dt className="text-xs text-muted-foreground">
-                            {label}
-                          </dt>
-                          <dd className="mt-0.5 font-medium tabular-nums">
-                            {value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </li>
-                );
-              })}
+              {failed.map((p) => (
+                <FailedCard key={p.id} name={p.name} />
+              ))}
+              {rows.map((r) => (
+                <PropertyCard
+                  key={r.p.id}
+                  card={r}
+                  peers={comparePeers(r.compare, all)}
+                  open={<OpenProperty id={r.p.id} name={r.p.name} />}
+                />
+              ))}
             </ul>
-            {visible.length > rows.length && (
+            {visible.length > MAX_COMPARED && (
               <p className="mt-3 text-sm text-muted-foreground">
-                Se comparan los primeros {rows.length} de {visible.length}.
+                Se muestran los primeros {MAX_COMPARED} de {visible.length}.
               </p>
             )}
           </section>

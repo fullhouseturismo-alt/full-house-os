@@ -159,6 +159,7 @@ describe("avisos", () => {
     response: { answered: 0, medianSeconds: null },
     lowPulses: 0,
     unpaidLinks: 0,
+    adRules: [],
     budgets: [],
     channels: [],
   };

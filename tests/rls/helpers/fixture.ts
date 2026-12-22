@@ -73,6 +73,7 @@ export const ORG_TABLES = [
   "ad_sets",
   "creatives",
   "ads",
+  "ad_publications",
   "ad_insights_daily",
   "ad_reach_periods",
   "retargeting_audiences",
@@ -490,6 +491,16 @@ export async function buildFixture(
     external_id: `a-${tag}`,
     name: "Anuncio",
     creative_id: creative,
+  });
+  await add("ad_publications", {
+    ...P,
+    creative_id: creative,
+    ad_set_id: adSet,
+    ad_name: "FH | Prueba",
+    headline: "Título",
+    body: "Texto",
+    wa_message: "Hola",
+    ad_code: crypto.randomUUID().replaceAll("-", "").slice(0, 6).toUpperCase(),
   });
   await add(
     "ad_insights_daily",

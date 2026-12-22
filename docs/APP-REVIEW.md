@@ -39,11 +39,24 @@ Se graba con una cuenta publicitaria real que tenga gasto en los últimos 7 día
 ## ads_management y business_management
 
 - `business_management`: alcanza con el paso 2 del video anterior, que muestra la lista de cuentas del negocio.
-- `ads_management`: se pide por los públicos personalizados y por la publicación de anuncios del día 18. El video se graba cuando exista esa pantalla; para los públicos hace falta la casilla de permiso de anuncios personalizados, que llega con el día 14.
+- `ads_management`: se pide por la publicación de anuncios, las reglas de pauta y los públicos personalizados. Tiene su propio video.
+
+## ads_management (publicar anuncios y reglas)
+
+La pantalla ya está (día 18). Falta la app de Meta: hoy todo sale con el cartel "Simulado" y así no sirve para la revisión. Se graba con una cuenta publicitaria real, un conjunto de anuncios de mensajes de WhatsApp que ya exista y un video propio de menos de 50 MB.
+
+1. Mostrar el panel con la URL visible y entrar con el usuario de prueba. Elegir el alojamiento arriba, en "Alojamiento".
+2. Menú **Creativos** → pestaña **Pedir un brief** → elegir "Para quién" y "Formato" → **Armar el brief**. Mostrar los 5 textos. Subtítulo: "The tool drafts the ad. A person chooses the text and uploads the video".
+3. En "Subir la pieza terminada", elegir el video → **Subir archivo**.
+4. En "Armar el anuncio": elegir el conjunto en "Conjunto de anuncios", el texto en "Texto de base" → **Subir en pausa**. Subtítulo: "The ad is always created with status PAUSED. It cannot spend money yet".
+5. Abrir al lado el Administrador de anuncios, entrar al conjunto y mostrar el anuncio nuevo **en pausa**, con el mismo nombre que en el panel.
+6. Volver al panel, pestaña **Para aprobar** → **Aprobar y activar** → **Sí, confirmar**. Subtítulo: "Only an agency administrator can activate an ad. We store who approved it and when".
+7. En el Administrador, recargar y mostrar que el anuncio pasó a activo o en revisión. Volver a ponerlo en pausa a mano al terminar.
+8. Menú **Pauta** → pestaña **Reglas** → en "Gastó 2 veces el objetivo sin ninguna seña", **Usar esta** → **Guardar en modo prueba** → **Revisar ahora**. Mostrar "Qué pasó". Subtítulo: "New rules only log what they would do. An administrator turns them on".
 
 ### Texto para el formulario (en inglés)
 
-> Full House OS is a hotel management system used by a marketing agency and its hotel clients. We read campaigns, ad sets, ads and daily insights from ad accounts the agency manages, and show them next to the bookings each ad generated, so the hotel knows the real cost of a paid booking. Custom audiences include only guests who opted in to personalized ads. Emails and phone numbers are hashed with SHA-256 before being sent, and guests who withdraw consent are removed in the next daily sync.
+> Full House OS is a hotel management system used by a marketing agency and its hotel clients. We read campaigns, ad sets, ads and daily insights from ad accounts the agency manages, and show them next to the bookings each ad generated, so the hotel knows the real cost of a paid booking. With ads_management we create ads inside an ad set the hotel already has, always paused, and an agency administrator approves each one before it runs. Optional rules can pause an ad or change an ad set's daily budget by at most 30%, with a daily cap; they start in a log-only mode and an administrator has to turn them on. Custom audiences include only guests who opted in to personalized ads. Emails and phone numbers are hashed with SHA-256 before being sent, and guests who withdraw consent are removed in the next daily sync.
 
 ## Texto para el formulario de WhatsApp (en inglés)
 

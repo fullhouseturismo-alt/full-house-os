@@ -214,6 +214,11 @@ async function main() {
           benefit: "salida tardía hasta las 14, sin cargo",
           whatsapp: "+5493515550000",
         },
+        // Objetivos de ejemplo para las reglas de pauta.
+        ad_targets: {
+          deposit_cents: cent(15_000),
+          qualified_cents: cent(8_000),
+        },
       },
     },
   ]);
@@ -1810,9 +1815,7 @@ async function main() {
       id: a.uuid(),
       name: "Familias que ya vinieron",
       definition: {
-        reglas: [
-          { campo: "party", valor: "family" },
-        ],
+        reglas: [{ campo: "party", valor: "family" }],
       },
     },
     {
@@ -2232,6 +2235,12 @@ async function main() {
           : "image",
       hook: x.nombre.split(": ")[1],
       status: "published",
+      source: "platform",
+      format: x.video
+        ? "reel"
+        : x.nombre.startsWith("Carrusel")
+          ? "carousel"
+          : "static",
     })),
   );
   await insertar(
@@ -2341,8 +2350,15 @@ async function main() {
     {
       ...base,
       name: "Avisar si la frecuencia pasa 3",
-      scope: { nivel: "ad" },
-      condition: { metrica: "frequency", op: ">", valor: 3, dias: 3 },
+      scope: { level: "ad" },
+      condition: {
+        metric: "frequency",
+        op: ">",
+        value: 3,
+        unit: "abs",
+        days: 7,
+        every_day: false,
+      },
       action: "alert",
       mode: "dry_run",
       active: true,
@@ -2350,8 +2366,15 @@ async function main() {
     {
       ...base,
       name: "Pausar anuncio con CPL alto",
-      scope: { nivel: "ad" },
-      condition: { metrica: "cpl_cents", op: ">", valor: cent(9_000), dias: 7 },
+      scope: { level: "ad" },
+      condition: {
+        metric: "cpl_cents",
+        op: ">",
+        value: cent(9_000),
+        unit: "abs",
+        days: 7,
+        every_day: false,
+      },
       action: "pause",
       mode: "dry_run",
       active: true,
