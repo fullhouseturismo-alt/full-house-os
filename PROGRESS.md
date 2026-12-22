@@ -111,7 +111,7 @@ Recorrido el 22/12 en la app publicada, en celular y en compu (`tests/e2e/recorr
 6. **Una sugerencia de tarifa:** pestaña **Sugerencias de tarifa**. Leé el motivo de la primera → **Subir tarifa** → **Sí, confirmar**. La siguiente, **Descartar**. Es la demo: no cambia ningún precio real.
 7. **El informe semanal:** menú **Informes**. Leé la versión **Para el dueño** y después **Técnica**. Decime si lo mandarías así. La pestaña **Tipos de huésped** muestra quiénes vienen y qué ofrecerles.
 8. **Los avisos:** menú **Avisos**. En uno, **Silenciar una semana**: pasa a "Silenciados". **Volver a mostrar** lo trae de nuevo.
-9. **Comparar alojamientos:** menú **Consola**. Con un solo cliente con datos se ve poco: sirve cuando haya más.
+9. **Comparar alojamientos:** menú **Consola**. La demo es la única con números de verdad para mirar: va a servir cuando haya más hoteles.
 
 ### Día 16
 
@@ -486,6 +486,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 22/12/2026: día 17 cerrado. Panel del dueño en Inicio, números de gerencia, costos y comisiones de contrato, sugerencias de tarifa que solo suben, copiloto (10 de 10 en preguntas de respuesta conocida, y no entrega datos de otro hotel), informe semanal del dueño y técnico, tipos de huésped, avisos y comparación en Consola. Números probados contra cuentas hechas a mano. 1275 tests, 180 de pantalla en celular y compu, y recorrido en la app publicada. De paso, dos pruebas viejas que chocaban si corrían dos tandas a la vez. Commit `fc749a8`.
 - 21/12/2026: día 16 cerrado. Pulso por WhatsApp y conserje, encuesta de salida, lectura por tema (30 textos revisados a mano: encontró 30 de 31 temas, 1 de más), pedido de reseña, mapa y lo más valorado. Se corrigió el silencio de ventas a quien se fue disconforme y los links cortados en la Bandeja del celular. Commit `338b989`.
 - 20/12/2026: día 15 cerrado. Conserje por QR con apellido (wifi solo en la estadía, sin nadie alojado solo información general), pedidos que son tareas con hora límite y aviso si vencen, pedidos detectados por la IA en las conversaciones, chat con recepción a la Bandeja y "¿Cómo va todo?". Catálogo de ofertas con plantillas (cabañas, hotel y spa solo adultos), motor que destaca una por vez y aprende, pedido a la cuenta o con Mercado Pago (simulado) sin cobrar dos veces ni vender de más, y pantalla Pedidos. Las pruebas encontraron que si se cortaba un pedido antes de crear su tarea el reintento no la creaba, que el panel mostraba ganancia completa en ofertas sin costo cargado y que la pantalla Viajes no se actualizaba cuando el paso lo daba otro proceso: corregidos. 1174 tests, prueba de doble venta 6 de 6, 81 de 84 punta a punta en celular y en compu (las 3 fallas, corregidas y repetidas en verde) y recorrido en la app publicada en los dos tamaños. Commits `4fa5241`, `405f41c` y `926c6f1`.
 - 20/12/2026: fechas flojas con objetivo de fin de semana y de días de semana por hotel (70% los dos para el piloto) y horizonte de 30 días editable. Corregido de paso: al correrse los tramos un día por día se habrían propuesto campañas repetidas para las mismas fechas. 1116 tests, pantallas de Contacto y viaje en celular y compu y recorrido en la app publicada. Commit `09ed6ab`.
