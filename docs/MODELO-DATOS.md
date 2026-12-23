@@ -500,3 +500,14 @@ Migración `20261212090000_bandeja_whatsapp.sql`:
 - Espacio de archivos `media` (privado, 25 MB): la primera carpeta es el `org_id` y lo lee quien tiene acceso al área comercial de esa organización.
 - Función `response_times(property, desde)`: tiempos de respuesta por franja horaria (madrugada, mañana, tarde, noche en la hora del alojamiento), canal y quién respondió.
 - Chat web: canal `webchat`, `external_thread_id` = visitante anónimo. El consentimiento de datos se guarda con `source = 'chat_web'`.
+
+## Cambios del día 19 (blindaje)
+
+Migraciones `20261228090000` a `20261228093000`:
+
+- **Permisos por alojamiento en la base.** Cada tabla con `property_id` tiene una política restrictiva `<tabla>_property`: quien está limitado a un alojamiento no lee ni escribe los otros de su empresa. Las filas sin alojamiento de `outbox`, `journey_runs`, `events`, `ai_runs` y `email_events` tampoco las ve. Lo mismo para los archivos de `media` y `creatives`. Huéspedes y consentimientos se comparten en toda la empresa a propósito.
+- **Permisos rápidos.** Las políticas usan `org_id in (select readable_orgs('área'))` y `orgs_with_role(roles)`, que se resuelven una vez por consulta. **Una tabla nueva sigue este patrón**, no `can_read(org_id, ...)` por fila.
+- **`anon` no tiene permisos** sobre ninguna tabla ni los recibe en tablas nuevas. Las rutas públicas leen desde el servidor.
+- **Equipo.** Solo quien cumple `can_manage_team(org)` (dueño de toda la empresa o `agency_admin`) escribe en `memberships`, y el alojamiento tiene que ser de esa empresa. `profiles.email` es único, se copia de Auth cuando cambia y nadie lo puede editar: una persona solo cambia su nombre y su teléfono.
+- **Datos del huésped (Ley 25.326).** `erase_guest(p_guest)` borra o vuelve anónimo todo lo personal y completa `guests.erased_at`. Quedan las reservas y los importes sin nombre, y las facturas y fichas de pasajeros hasta que vence su plazo legal. Errores: `sin_permiso`, `estadia_abierta`, `ya_borrado`, `no_existe`. `guest_file_trash.bucket` indica de qué depósito se borra el archivo.
+- `audit_log`: acciones nuevas `guest_exported`, `guest_erased`, `member_added`, `member_role_changed`, `member_removed` y `bot_braked`.

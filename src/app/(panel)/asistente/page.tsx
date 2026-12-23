@@ -27,6 +27,7 @@ import { canManage, canSell } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
   deleteKnowledgeAction,
+  brakeBotAction,
   saveBotSettingsAction,
   saveKnowledgeAction,
   savePoliciesAction,
@@ -77,7 +78,7 @@ export default async function AsistentePage() {
   }
   const property = ctx.current;
   const manage = canManage(ctx, property.orgId, property.id);
-  const editKnowledge = manage || canSell(ctx, property.orgId);
+  const editKnowledge = manage || canSell(ctx, property.orgId, property.id);
   const supabase = await createClient();
   const [
     { data: row },
@@ -142,6 +143,26 @@ export default async function AsistentePage() {
           </Badge>
         }
       />
+
+      {manage && (s.mode === "copilot" || s.mode === "autopilot") && (
+        <Card>
+          <CardHeader>
+            <CardTitle>¿Está respondiendo mal?</CardTitle>
+            <CardDescription>
+              Frenalo acá. Sigue escribiendo, pero cada respuesta queda en
+              borrador hasta que alguien la apruebe en la bandeja.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SaveForm
+              action={brakeBotAction}
+              submitLabel="Pasar a sombra ahora"
+              variant="outline"
+              testId="bot-brake"
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

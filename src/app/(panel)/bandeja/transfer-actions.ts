@@ -47,10 +47,10 @@ export async function confirmTransferAction(
   // RLS con la sesión: si no la ve, no es de su hotel.
   const { data: quote } = await supabase
     .from("quotes")
-    .select("id, org_id, status")
+    .select("id, org_id, property_id, status")
     .eq("id", parsed.data.quoteId)
     .maybeSingle();
-  if (!quote || !canConfirmPayments(ctx, quote.org_id))
+  if (!quote || !canConfirmPayments(ctx, quote.org_id, quote.property_id))
     return {
       ok: false,
       message: "No tenés permiso para confirmar cobros de este alojamiento.",

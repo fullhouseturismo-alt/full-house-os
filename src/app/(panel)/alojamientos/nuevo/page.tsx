@@ -15,8 +15,8 @@ export default async function NuevoAlojamientoPage() {
     <div className="mx-auto max-w-xl">
       <h1 className="text-3xl font-semibold">Nuevo alojamiento</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Con esto alcanza para empezar. Unidades, tarifas y políticas se cargan
-        después.
+        Con esto alcanza para crearlo. Después, la puesta en marcha te lleva
+        paso por paso con lo que falta.
       </p>
       <NewPropertyForm isAgency={ctx.isAgencyAdmin} />
     </div>

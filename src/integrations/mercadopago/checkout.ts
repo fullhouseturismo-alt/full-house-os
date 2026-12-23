@@ -19,6 +19,11 @@ export function isMercadoPagoMock(): boolean {
   return mpMode() === "mock";
 }
 
+/** El botón "pagar de prueba" existe solo en alojamientos de demostración: nunca en un hotel real. */
+export function canSimulatePayment(isDemo: boolean | undefined): boolean {
+  return isDemo === true && isMercadoPagoMock();
+}
+
 export type PaymentLink = {
   url: string;
   expiresAt: string;

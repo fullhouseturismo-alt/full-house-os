@@ -136,6 +136,10 @@ Acción de servidor que llama a Claude con la herramienta `query_analytics(sql)`
 4. Los botones pasan por `/api/email/clic`, que registra el clic y suma `utm_content` con el id del envío. La reserva web lo guarda y así se sabe qué campaña la trajo.
 5. La baja está en `/e/[sendId]` y en el botón de Gmail (`/api/email/baja`). Escribe en `suppressions` y cancela lo que estaba en cola.
 
+### 13. Puesta en marcha
+
+`/alojamientos/puesta-en-marcha` muestra qué falta cargar en un hotel. La lista sale de los datos (`src/domain/setup/steps.ts`), no de marcas a mano: un paso está hecho cuando lo cargado alcanza. Tipos, unidades y planes se cargan en `/alojamientos/unidades`, y las personas en `/equipo`. Un alojamiento marcado "Es para practicar" lleva `is_demo = true`: ahí funciona el pago simulado y nada sale a proveedores reales. Qué hacer ante una falla: `docs/RUNBOOK.md`.
+
 ## Patrones de código
 
 - **Adaptadores con modo simulado:** permiten construir y probar todo aunque una aprobación no haya salido.

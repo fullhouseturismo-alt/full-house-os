@@ -1,8 +1,9 @@
-// Cada 5 minutos: webhooks guardados (WhatsApp, Mercado Pago y Resend) que no se terminaron de procesar (la función se cortó,
+// Cada 5 minutos: webhooks guardados (WhatsApp, Instagram, Mercado Pago y Resend) que no se terminaron de procesar (la función se cortó,
 // error pasajero) se vuelven a procesar. Como cada mensaje se guarda una sola vez, repetir es seguro.
 import { logger, schedules } from "@trigger.dev/sdk";
 import { processStoredMercadoPagoEvent } from "@/integrations/mercadopago/webhook";
 import { processStoredResendEvent } from "@/integrations/resend/webhook";
+import { processStoredInstagramEvent } from "@/integrations/instagram/process";
 import { processStoredEvent } from "@/integrations/whatsapp/process";
 import { createServiceClient } from "@/lib/supabase/service";
 import { afterInbound } from "./enqueue";
@@ -17,7 +18,7 @@ export const reprocessWebhooks = schedules.task({
     const { data: pending } = await db
       .from("webhook_events")
       .select("id, provider")
-      .in("provider", ["whatsapp", "mercadopago", "resend"])
+      .in("provider", ["whatsapp", "instagram", "mercadopago", "resend"])
       .is("processed_at", null)
       .lt("received_at", new Date(now - 2 * 60_000).toISOString())
       .gt("received_at", new Date(now - 24 * 3_600_000).toISOString())
@@ -31,7 +32,10 @@ export const reprocessWebhooks = schedules.task({
         } else if (ev.provider === "resend") {
           await processStoredResendEvent(db, ev.id);
         } else {
-          const result = await processStoredEvent(db, ev.id);
+          const result =
+            ev.provider === "instagram"
+              ? await processStoredInstagramEvent(db, ev.id)
+              : await processStoredEvent(db, ev.id);
           if (result) await afterInbound(db, result);
         }
         done++;

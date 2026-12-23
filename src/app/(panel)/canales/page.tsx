@@ -210,9 +210,11 @@ export default async function CanalesPage({
       mapping.total === 0 ? (
         <EmptyState
           title="No hay nada para mapear"
-          description="Cargá tipos de unidad en Alojamientos y al menos un plan de tarifa. Después volvé acá."
+          description="Cargá tus unidades y al menos un plan de tarifa. Después volvé acá."
           action={
-            <ButtonLink href="/alojamientos">Ir a Alojamientos</ButtonLink>
+            <ButtonLink href="/alojamientos/unidades">
+              Cargar unidades
+            </ButtonLink>
           }
         />
       ) : (
@@ -434,9 +436,11 @@ export default async function CanalesPage({
       units.length === 0 ? (
         <EmptyState
           title="No hay unidades activas"
-          description="Cargá las unidades en Alojamientos para conectar sus calendarios iCal."
+          description="Cargá tus unidades para conectar sus calendarios iCal."
           action={
-            <ButtonLink href="/alojamientos">Ir a Alojamientos</ButtonLink>
+            <ButtonLink href="/alojamientos/unidades">
+              Cargar unidades
+            </ButtonLink>
           }
         />
       ) : (

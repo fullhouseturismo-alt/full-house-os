@@ -32,7 +32,6 @@ test("Full House entra, crea un alojamiento y lo ve en la lista", async ({
   }
   const nav = page.getByRole("navigation", { name: "Módulos" }).last();
   await expect(nav.getByRole("link", { name: "Consola" })).toBeVisible();
-  await expect(nav.getByText("Próximamente").first()).toBeVisible();
   await shot("inicio-menu");
   await nav.getByRole("link", { name: "Alojamientos" }).click();
 
@@ -48,7 +47,9 @@ test("Full House entra, crea un alojamiento y lo ve en la lista", async ({
   await shot("nuevo-alojamiento");
   await page.getByRole("button", { name: "Crear alojamiento" }).click();
 
-  await expect(page).toHaveURL(/\/alojamientos\?creado=1/);
+  await expect(page).toHaveURL(/\/alojamientos\/puesta-en-marcha\?creado=1/);
+  if (isMobile) await page.getByRole("button", { name: "Abrir menú" }).click();
+  await page.getByRole("link", { name: "Alojamientos", exact: true }).click();
   await expect(
     page.getByTestId("property-list").getByText(hotelName).first(),
   ).toBeVisible();

@@ -19,6 +19,11 @@ export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const raw = await request.text();
+  if (raw.length > 64_000)
+    return NextResponse.json(
+      { error: "Cuerpo demasiado grande" },
+      { status: 413 },
+    );
   let body: unknown = null;
   try {
     body = raw ? JSON.parse(raw) : null;

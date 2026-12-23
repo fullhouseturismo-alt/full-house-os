@@ -83,6 +83,14 @@ export async function removeGuestFiles(db: Db, paths: string[]): Promise<void> {
   await db.from("guest_file_trash").delete().in("path", paths);
 }
 
+async function removeChatFiles(db: Db, paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  const { error } = await db.storage.from("media").remove(paths);
+  if (error)
+    throw new Error(`No se pudieron borrar archivos: ${error.message}`);
+  await db.from("guest_file_trash").delete().in("path", paths);
+}
+
 /** Anota archivos que quizás quedaron sueltos. La tarea horaria borra solo los que no usa ninguna ficha. */
 export async function trashGuestFiles(db: Db, paths: string[]): Promise<void> {
   if (paths.length)
@@ -96,13 +104,16 @@ export async function trashGuestFiles(db: Db, paths: string[]): Promise<void> {
 export async function sweepGuestFiles(db: Db): Promise<number> {
   const { data, error } = await db
     .from("guest_file_trash")
-    .select("path")
+    .select("path, bucket")
     .lt("created_at", new Date(Date.now() - 10 * 60_000).toISOString())
     .order("created_at")
     .limit(100);
   if (error) throw error;
-  const paths = data.map((t) => t.path);
-  if (!paths.length) return 0;
+  // Audios y fotos del chat de huéspedes que pidieron borrar sus datos.
+  const chat = data.filter((t) => t.bucket === "media").map((t) => t.path);
+  await removeChatFiles(db, chat);
+  const paths = data.filter((t) => t.bucket !== "media").map((t) => t.path);
+  if (!paths.length) return chat.length;
   const [photos, signatures] = await Promise.all([
     db
       .from("guest_registrations")
@@ -123,5 +134,5 @@ export async function sweepGuestFiles(db: Db): Promise<number> {
     await db.from("guest_file_trash").delete().in("path", inUse);
   const loose = paths.filter((p) => !used.has(p));
   await removeGuestFiles(db, loose);
-  return loose.length;
+  return loose.length + chat.length;
 }

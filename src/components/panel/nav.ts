@@ -13,6 +13,7 @@ import {
   Home,
   Inbox,
   KanbanSquare,
+  ListChecks,
   Mail,
   Megaphone,
   MessageCircleQuestion,
@@ -26,8 +27,8 @@ import {
   Star,
   Tags,
   TriangleAlert,
+  UserPlus,
   Users,
-  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -115,9 +116,14 @@ export const NAV: NavGroup[] = [
   {
     label: "Configuración",
     items: [
+      {
+        label: "Puesta en marcha",
+        href: "/alojamientos/puesta-en-marcha",
+        icon: ListChecks,
+      },
       { label: "Alojamientos", href: "/alojamientos", icon: Building2 },
       { label: "Integraciones", href: "/integraciones", icon: Plug },
-      { label: "Equipo", href: "/equipo", icon: Wallet, day: 19 },
+      { label: "Equipo", href: "/equipo", icon: UserPlus },
     ],
   },
   {

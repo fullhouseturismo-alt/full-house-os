@@ -2,12 +2,14 @@
 // Queda listo para cuando Meta apruebe el permiso de mensajes; mientras, se prueba simulado.
 import { after, NextResponse, type NextRequest } from "next/server";
 import { afterInbound } from "@/trigger/enqueue";
-import { processInstagramPayload } from "@/integrations/instagram/process";
+import { processStoredInstagramEvent } from "@/integrations/instagram/process";
 import { storeWebhookEvent } from "@/integrations/whatsapp/process";
 import { verifySignature } from "@/integrations/whatsapp/webhook";
 import type { Json } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createHash } from "node:crypto";
+
+export const maxDuration = 60;
 
 export function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;
@@ -25,6 +27,11 @@ export function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const raw = await request.text();
+  if (raw.length > 1_000_000)
+    return NextResponse.json(
+      { error: "Cuerpo demasiado grande" },
+      { status: 413 },
+    );
   if (
     !verifySignature(
       raw,
@@ -45,12 +52,8 @@ export async function POST(request: NextRequest) {
   const stored = await storeWebhookEvent(db, "instagram", id, body);
   if (stored.duplicate) return NextResponse.json({ ok: true, duplicate: true });
   after(async () => {
-    const result = await processInstagramPayload(db, body);
-    await db
-      .from("webhook_events")
-      .update({ processed_at: new Date().toISOString() })
-      .eq("id", stored.id);
-    await afterInbound(db, result);
+    const result = await processStoredInstagramEvent(db, stored.id);
+    if (result) await afterInbound(db, result);
   });
   return NextResponse.json({ ok: true });
 }

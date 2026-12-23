@@ -3504,15 +3504,18 @@ export type Database = {
       }
       guest_file_trash: {
         Row: {
+          bucket: string
           created_at: string
           path: string
         }
         ComputedFields: never
         Insert: {
+          bucket?: string
           created_at?: string
           path: string
         }
         Update: {
+          bucket?: string
           created_at?: string
           path?: string
         }
@@ -3691,6 +3694,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          erased_at: string | null
           first_name: string | null
           first_seen_at: string
           has_children: boolean | null
@@ -3724,6 +3728,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          erased_at?: string | null
           first_name?: string | null
           first_seen_at?: string
           has_children?: boolean | null
@@ -3756,6 +3761,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          erased_at?: string | null
           first_name?: string | null
           first_seen_at?: string
           has_children?: boolean | null
@@ -7564,6 +7570,7 @@ export type Database = {
         }
         Returns: string
       }
+      can_manage_team: { Args: { p_org: string }; Returns: boolean }
       can_read: { Args: { area: string; target: string }; Returns: boolean }
       can_see_property: {
         Args: { p_org: string; p_property: string }
@@ -7745,6 +7752,7 @@ export type Database = {
         }[]
       }
       ensure_main_folio: { Args: { p_reservation_id: string }; Returns: string }
+      erase_guest: { Args: { p_guest: string }; Returns: Json }
       fail_feedback: {
         Args: { p_property_id: string; p_source: string; p_source_id: string }
         Returns: undefined
@@ -7818,6 +7826,10 @@ export type Database = {
         Args: { roles: Database["public"]["Enums"]["member_role"][] }
         Returns: boolean
       }
+      is_property_limited: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       merge_guests: {
         Args: { p_primary: string; p_secondary: string }
         Returns: undefined
@@ -7880,6 +7892,10 @@ export type Database = {
         Args: { p_id: string; p_kind: string }
         Returns: string
       }
+      orgs_with_role: {
+        Args: { p_roles: Database["public"]["Enums"]["member_role"][] }
+        Returns: string[]
+      }
       pending_feedback: {
         Args: { p_limit?: number; p_property_id: string }
         Returns: {
@@ -7933,6 +7949,7 @@ export type Database = {
         }[]
       }
       read_secret: { Args: { p_id: string }; Returns: string }
+      readable_orgs: { Args: { p_area: string }; Returns: string[] }
       refresh_kpi_daily: {
         Args: { p_from: string; p_property_id: string; p_to: string }
         Returns: number

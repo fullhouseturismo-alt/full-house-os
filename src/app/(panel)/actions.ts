@@ -35,6 +35,8 @@ const propertySchema = z.object({
   city: z.string().trim().max(80).optional(),
   province: z.string().trim().max(80).optional(),
   accessLevel: z.enum(["full", "commercial"]).default("full"),
+  /** Alojamiento para practicar: permite pagos de prueba y sus números no cuentan. */
+  isTest: z.boolean().default(false),
 });
 
 export type CreatePropertyState = {
@@ -58,6 +60,7 @@ export async function createProperty(
     city: formData.get("city") || undefined,
     province: formData.get("province") || undefined,
     accessLevel: formData.get("accessLevel") || undefined,
+    isTest: formData.get("isTest") === "on",
   });
   if (!parsed.success) {
     const fieldErrors: CreatePropertyState["fieldErrors"] = {};
@@ -126,11 +129,30 @@ export async function createProperty(
       error: "Ya existe un alojamiento con ese nombre. Probá con otro.",
     };
 
+  if (data.isTest && ctx.isAgencyAdmin) {
+    const { data: marked, error } = await supabase
+      .from("properties")
+      .update({ is_demo: true })
+      .eq("id", newId)
+      .select("org_id");
+    if (error || !marked.length)
+      return {
+        error:
+          "Se creó, pero no quedó marcado como prueba. Avisale a Full House antes de usarlo.",
+      };
+    await supabase
+      .from("organizations")
+      .update({ is_demo: true })
+      .eq("id", marked[0]!.org_id);
+  }
+
   (await cookies()).set(PROPERTY_COOKIE, newId, {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 365,
   });
   revalidatePath("/", "layout");
-  redirect("/alojamientos?creado=1");
+  redirect("/alojamientos/puesta-en-marcha?creado=1");
 }

@@ -5,13 +5,18 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensureAgencyAdmin } from "@/lib/agency";
 import { createClient } from "@/lib/supabase/server";
 
-export async function finishLogin(): Promise<{ ok: false; message: string } | never> {
+export async function finishLogin(): Promise<
+  { ok: true } | { ok: false; message: string }
+> {
   const user = await getCurrentUser();
   if (!user) {
-    return { ok: false, message: "El link venció o ya se usó. Pedí uno nuevo." };
+    return {
+      ok: false,
+      message: "El link venció o ya se usó. Pedí uno nuevo.",
+    };
   }
   await ensureAgencyAdmin(user);
-  redirect("/");
+  return { ok: true };
 }
 
 export async function signOut() {

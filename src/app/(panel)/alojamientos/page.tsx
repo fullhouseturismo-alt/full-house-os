@@ -6,28 +6,20 @@ import { Badge } from "@/components/ui/badge";
 import { getPanelContext } from "@/lib/auth";
 import { formatDate } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { canManage } from "@/lib/permissions";
+import { Button } from "@/components/ui/button";
+import { openSetupAction } from "./actions";
+import { TYPE_LABELS } from "./types";
 
 export const metadata: Metadata = { title: "Alojamientos" };
 
-const TYPE_LABELS: Record<string, string> = {
-  hotel: "Hotel",
-  cabins: "Cabañas",
-  apart_hotel: "Apart hotel",
-  boutique: "Boutique",
-  hostel: "Hostel",
-  other: "Otro",
-};
-
-export default async function AlojamientosPage({
-  searchParams,
-}: PageProps<"/alojamientos">) {
+export default async function AlojamientosPage() {
   const ctx = await getPanelContext();
-  const { creado } = await searchParams;
   const supabase = await createClient();
   const { data: properties } = await supabase
     .from("properties")
     .select(
-      "id, name, type, city, province, created_at, is_demo, organizations(name)",
+      "id, org_id, name, type, city, province, created_at, is_demo, organizations(name)",
     )
     .order("created_at", { ascending: false });
 
@@ -49,15 +41,6 @@ export default async function AlojamientosPage({
           <ButtonLink href="/alojamientos/nuevo">Nuevo alojamiento</ButtonLink>
         )}
       </div>
-
-      {creado && (
-        <p
-          role="status"
-          className="mt-6 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm"
-        >
-          Alojamiento creado. Ya está elegido arriba.
-        </p>
-      )}
 
       {!properties || properties.length === 0 ? (
         <EmptyState
@@ -109,6 +92,19 @@ export default async function AlojamientosPage({
               <p className="text-xs text-muted-foreground">
                 Alta {formatDate(p.created_at)}
               </p>
+              {canManage(ctx, p.org_id, p.id) && (
+                <form action={openSetupAction}>
+                  <input type="hidden" name="propertyId" value={p.id} />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Puesta en marcha de ${p.name}`}
+                  >
+                    Puesta en marcha
+                  </Button>
+                </form>
+              )}
             </li>
           ))}
         </ul>

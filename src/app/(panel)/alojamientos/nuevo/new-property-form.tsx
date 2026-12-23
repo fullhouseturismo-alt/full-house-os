@@ -111,6 +111,19 @@ export function NewPropertyForm({ isAgency }: { isAgency: boolean }) {
         </div>
       )}
 
+      {isAgency && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="isTest" className="mt-0.5 size-5" />
+          <span>
+            Es para practicar
+            <span className="block text-xs text-muted-foreground">
+              Permite pagos de prueba y nada sale a huéspedes reales. No lo
+              marques en un hotel de verdad.
+            </span>
+          </span>
+        </label>
+      )}
+
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}

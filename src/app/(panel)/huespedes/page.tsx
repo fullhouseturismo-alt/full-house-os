@@ -34,7 +34,9 @@ export default async function HuespedesPage({
   const q = textParam(sp.q);
   const page = pageFrom(sp.pagina);
   const filterParam = textParam(sp.filtro);
-  const filter: Filter = FILTERS.some((f) => f.key === filterParam) ? (filterParam as Filter) : "todos";
+  const filter: Filter = FILTERS.some((f) => f.key === filterParam)
+    ? (filterParam as Filter)
+    : "todos";
 
   if (!ctx.current) {
     return (
@@ -61,11 +63,16 @@ export default async function HuespedesPage({
     .from("guests")
     .select(select as typeof columns, { count: "exact" })
     .eq("org_id", ctx.current.orgId)
-    .is("merged_into", null);
+    .is("merged_into", null)
+    .is("erased_at", null);
   if (filter === "con-estadias") query = query.gt("stays_count", 0);
   if (filter === "sin-reservas") query = query.eq("lifetime_value_cents", 0);
-  if (filter === "permiso-email") query = query.eq("consents.kind", "marketing_email").eq("consents.granted", true);
-  if (filter === "web") query = query.eq("guest_identities.kind", "anonymous_id");
+  if (filter === "permiso-email")
+    query = query
+      .eq("consents.kind", "marketing_email")
+      .eq("consents.granted", true);
+  if (filter === "web")
+    query = query.eq("guest_identities.kind", "anonymous_id");
   // Solo letras, números y signos comunes: así el texto no rompe el filtro.
   const term = q.replace(/[^\p{L}\p{N}@.+\s-]/gu, "").slice(0, 60);
   if (term) {
@@ -86,7 +93,9 @@ export default async function HuespedesPage({
       />
 
       <form className="mt-6 flex max-w-md gap-2" role="search">
-        {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
+        {filter !== "todos" && (
+          <input type="hidden" name="filtro" value={filter} />
+        )}
         <label htmlFor="q" className="sr-only">
           Buscar huésped
         </label>
@@ -101,7 +110,11 @@ export default async function HuespedesPage({
         </Button>
       </form>
 
-      <nav aria-label="Filtros" className="mt-4 flex flex-wrap gap-2" data-testid="guest-filters">
+      <nav
+        aria-label="Filtros"
+        className="mt-4 flex flex-wrap gap-2"
+        data-testid="guest-filters"
+      >
         {FILTERS.map((f) => {
           const params = new URLSearchParams();
           if (term) params.set("q", term);
@@ -114,7 +127,9 @@ export default async function HuespedesPage({
               aria-current={f.key === filter ? "page" : undefined}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
-                f.key === filter ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
+                f.key === filter
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border hover:bg-muted",
               )}
             >
               {f.label}
@@ -160,7 +175,10 @@ export default async function HuespedesPage({
                     className="flex flex-wrap items-baseline gap-x-3 px-4 py-3 md:table-row md:p-0"
                   >
                     <td className="w-full md:w-auto md:px-4 md:py-3">
-                      <Link href={`/huespedes/${g.id}`} className="font-medium hover:underline">
+                      <Link
+                        href={`/huespedes/${g.id}`}
+                        className="font-medium hover:underline"
+                      >
                         {g.display_name ?? "Sin nombre"}
                       </Link>
                       <p className="text-xs text-muted-foreground">
@@ -195,7 +213,10 @@ export default async function HuespedesPage({
             pageSize={PAGE_SIZE}
             total={count ?? 0}
             basePath="/huespedes"
-            params={{ q: term || undefined, filtro: filter === "todos" ? undefined : filter }}
+            params={{
+              q: term || undefined,
+              filtro: filter === "todos" ? undefined : filter,
+            }}
           />
         </>
       )}

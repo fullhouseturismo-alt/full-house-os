@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { ContactChannel, ContactSource } from "@/domain/contact";
 import { ensureJourneyTemplates } from "@/integrations/journeys";
 import type { Database } from "@/lib/supabase/database.types";
+import { CONTACT_CHANNEL } from "@/lib/labels";
 import { createServiceClient } from "@/lib/supabase/service";
 
 type Db = SupabaseClient<Database>;
@@ -17,14 +18,7 @@ export const CONTACT_TABS = [
   { href: "/contacto/reglas", label: "Reglas" },
 ];
 
-export const CHANNEL_LABEL: Record<ContactChannel, string> = {
-  whatsapp_session: "WhatsApp en la charla",
-  email: "Email",
-  whatsapp_invite: "Invitación a escribir",
-  retargeting: "Anuncio en Meta",
-  whatsapp_template_marketing: "Plantilla de marketing",
-  whatsapp_template_utility: "Plantilla de servicio",
-};
+export const CHANNEL_LABEL: Record<ContactChannel, string> = CONTACT_CHANNEL;
 
 export const SOURCE_LABEL: Record<ContactSource, string> = {
   campaign: "Campañas de email",

@@ -64,7 +64,7 @@ export async function importReservationsAction(
   const mapping = parsed.data.mapping as ImportMapping;
   const ctx = await getPanelContext();
   const property = ctx.properties.find((p) => p.id === propertyId);
-  if (!property || !canSell(ctx, property.orgId))
+  if (!property || !canSell(ctx, property.orgId, property.id))
     return {
       ok: false,
       message: "No tenés permiso para cargar reservas en este alojamiento.",

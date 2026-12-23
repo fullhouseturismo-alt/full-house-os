@@ -119,7 +119,7 @@ export default async function BandejaPage({
     );
   }
   const property = ctx.current;
-  const canWrite = canSell(ctx, property.orgId);
+  const canWrite = canSell(ctx, property.orgId, property.id);
   const supabase = await createClient();
 
   const columns =
@@ -738,19 +738,20 @@ export default async function BandejaPage({
                   >
                     Ver en el pipeline
                   </Link>
-                  {openQuote && canConfirmPayments(ctx, detail.org_id) && (
-                    <ConfirmTransfer
-                      quoteId={openQuote.id}
-                      defaultAmount={formatMoney(
-                        openQuote.deposit_cents,
-                        openQuote.currency === "USD" ? "USD" : "ARS",
-                      ).replace(/[^\d.,]/g, "")}
-                      depositLabel={formatMoney(
-                        openQuote.deposit_cents,
-                        openQuote.currency === "USD" ? "USD" : "ARS",
-                      )}
-                    />
-                  )}
+                  {openQuote &&
+                    canConfirmPayments(ctx, detail.org_id, property.id) && (
+                      <ConfirmTransfer
+                        quoteId={openQuote.id}
+                        defaultAmount={formatMoney(
+                          openQuote.deposit_cents,
+                          openQuote.currency === "USD" ? "USD" : "ARS",
+                        ).replace(/[^\d.,]/g, "")}
+                        depositLabel={formatMoney(
+                          openQuote.deposit_cents,
+                          openQuote.currency === "USD" ? "USD" : "ARS",
+                        )}
+                      />
+                    )}
                 </div>
               )}
             </aside>

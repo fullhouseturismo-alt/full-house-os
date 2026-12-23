@@ -19,6 +19,7 @@ import { depositNotices } from "@/integrations/deposit-notices";
 import {
   appUrl,
   createDepositLink,
+  canSimulatePayment,
   isMercadoPagoMock,
 } from "@/integrations/mercadopago/checkout";
 import { HOLD_COOKIE, ownQuoteId } from "@/lib/web-hold";
@@ -175,7 +176,7 @@ async function webQuote(fd: FormData) {
   const { data } = await db
     .from("quotes")
     .select(
-      "id, org_id, property_id, guest_id, deposit_cents, currency, status, valid_until, properties(slug)",
+      "id, org_id, property_id, guest_id, deposit_cents, currency, status, valid_until, properties(slug, is_demo)",
     )
     .eq("id", id.data)
     .eq("created_by_type", "web")
@@ -209,8 +210,8 @@ export async function holdAgainAction(fd: FormData): Promise<void> {
 
 /** Pago de prueba: corre el mismo camino que el aviso real de Mercado Pago. */
 export async function simulateWebDepositAction(fd: FormData): Promise<void> {
-  if (!isMercadoPagoMock()) return;
   const w = await webQuote(fd);
+  if (!canSimulatePayment(w?.q.properties?.is_demo)) return;
   if (!w || w.q.status !== "sent") return;
   if (w.q.valid_until && new Date(w.q.valid_until) < new Date()) return;
   await settleDeposit(

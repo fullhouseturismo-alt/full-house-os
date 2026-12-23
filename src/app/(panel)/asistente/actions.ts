@@ -19,7 +19,11 @@ export type FormState = { ok: boolean; message: string | null };
 async function current() {
   const ctx = await getPanelContext();
   if (!ctx.current) return null;
-  return { property: ctx.current, supabase: await createClient() };
+  return {
+    property: ctx.current,
+    userId: ctx.user.id,
+    supabase: await createClient(),
+  };
 }
 
 const lines = (v: FormDataEntryValue | null) =>
@@ -106,6 +110,43 @@ export async function saveBotSettingsAction(
     };
   revalidatePath("/asistente");
   return { ok: true, message: "Guardado." };
+}
+
+/** Freno de mano: el vendedor deja de mandar solo y cada respuesta queda en borrador. */
+export async function brakeBotAction(
+  _prev: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const c = await current();
+  if (!c) return { ok: false, message: "Elegí un alojamiento." };
+  const denied = {
+    ok: false,
+    message: "Esto lo puede hacer el dueño, el encargado o Full House.",
+  };
+  const { data: row } = await c.supabase
+    .from("properties")
+    .select("settings")
+    .eq("id", c.property.id)
+    .single();
+  if (!row) return denied;
+  const settings = (row.settings ?? {}) as Record<string, Json>;
+  const bot = (settings.bot ?? {}) as Record<string, Json>;
+  const { data: updated, error } = await c.supabase
+    .from("properties")
+    .update({ settings: { ...settings, bot: { ...bot, mode: "shadow" } } })
+    .eq("id", c.property.id)
+    .select("id");
+  if (error || !updated.length) return denied;
+  await c.supabase.from("audit_log").insert({
+    org_id: c.property.orgId,
+    user_id: c.userId,
+    action: "bot_braked",
+    entity: "property",
+    entity_id: c.property.id,
+    diff: { from: bot.mode ?? "shadow", to: "shadow" },
+  });
+  revalidatePath("/asistente");
+  return { ok: true, message: "Listo: no manda nada sin tu aprobación." };
 }
 
 export async function savePoliciesAction(

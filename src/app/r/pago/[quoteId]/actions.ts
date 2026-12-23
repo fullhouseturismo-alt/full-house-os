@@ -5,20 +5,23 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { settleDeposit } from "@/domain/pms/deposit";
 import { depositNotices } from "@/integrations/deposit-notices";
-import { appUrl, isMercadoPagoMock } from "@/integrations/mercadopago/checkout";
+import {
+  appUrl,
+  canSimulatePayment,
+} from "@/integrations/mercadopago/checkout";
 import { createServiceReader } from "@/lib/supabase/server";
 
 export async function simulateDepositAction(formData: FormData): Promise<void> {
-  if (!isMercadoPagoMock()) return;
   const parsed = z.uuid().safeParse(formData.get("quoteId"));
   if (!parsed.success) return;
   const db = await createServiceReader();
   const { data: q } = await db
     .from("quotes")
-    .select("id, deposit_cents, currency, status")
+    .select("id, deposit_cents, currency, status, properties(is_demo)")
     .eq("id", parsed.data)
     .maybeSingle();
   if (!q || q.status !== "sent") return;
+  if (!canSimulatePayment(q.properties?.is_demo)) return;
   await settleDeposit(
     db,
     {

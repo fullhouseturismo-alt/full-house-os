@@ -42,7 +42,7 @@ export async function moveOpportunityAction(
     )
     .eq("id", opportunityId)
     .maybeSingle();
-  if (!opp || !canSell(ctx, opp.org_id))
+  if (!opp || !canSell(ctx, opp.org_id, opp.property_id))
     return {
       ok: false,
       message: "No tenés permiso para mover esta oportunidad.",

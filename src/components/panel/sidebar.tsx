@@ -34,7 +34,10 @@ export function SidebarNav({
                 const active =
                   item.href === "/"
                     ? pathname === "/"
-                    : pathname.startsWith(item.href);
+                    : item.href === "/alojamientos"
+                      ? pathname.startsWith(item.href) &&
+                        !pathname.startsWith("/alojamientos/") // su propia entrada
+                      : pathname.startsWith(item.href);
                 if (item.day) {
                   return (
                     <li key={item.href}>

@@ -52,7 +52,19 @@ export async function mercadoPagoFor(
     kind: "mock",
     createOrder: async (input) => mockCreateOrder(appUrl(), input),
   };
-  if (mode === "mock") return mock;
+  // El cobro de prueba confirma reservas sin plata: solo en alojamientos de demostración.
+  const mockOnlyIfDemo = async (): Promise<MpGateway> => {
+    const { data: p } = await db
+      .from("properties")
+      .select("is_demo")
+      .eq("id", propertyId)
+      .maybeSingle();
+    if (p?.is_demo) return mock;
+    throw new MercadoPagoError(
+      "El alojamiento no tiene Mercado Pago conectado",
+    );
+  };
+  if (mode === "mock") return mockOnlyIfDemo();
 
   const { data: integration } = await db
     .from("integrations")
@@ -61,7 +73,7 @@ export async function mercadoPagoFor(
     .eq("provider", "mercadopago")
     .maybeSingle();
   const ids = (integration?.external_ids ?? {}) as Record<string, unknown>;
-  if (ids.mode === "mock") return mock;
+  if (ids.mode === "mock") return mockOnlyIfDemo();
 
   let token: string | null = null;
   let tokenSource: "vault" | "test" = "test";

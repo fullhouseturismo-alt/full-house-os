@@ -54,6 +54,16 @@ export const OPPORTUNITY_STAGE: Record<Enums["opportunity_stage"], string> = {
   lost: "Perdida",
 };
 
+/** Cómo le llega al huésped un mensaje del motor de contacto. */
+export const CONTACT_CHANNEL: Record<Enums["contact_channel"], string> = {
+  whatsapp_session: "WhatsApp en la charla",
+  email: "Email",
+  whatsapp_invite: "Invitación a escribir",
+  retargeting: "Anuncio en Meta",
+  whatsapp_template_marketing: "Plantilla de marketing",
+  whatsapp_template_utility: "Plantilla de servicio",
+};
+
 export const isDirectChannel = (c: Enums["booking_channel"]) =>
   c.startsWith("direct_");
 

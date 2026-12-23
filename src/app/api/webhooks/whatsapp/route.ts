@@ -34,6 +34,11 @@ export function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const raw = await request.text();
+  if (raw.length > 1_000_000)
+    return NextResponse.json(
+      { error: "Cuerpo demasiado grande" },
+      { status: 413 },
+    );
   const secret = process.env.META_APP_SECRET ?? "";
   if (
     !verifySignature(raw, request.headers.get("x-hub-signature-256"), secret)

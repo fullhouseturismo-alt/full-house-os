@@ -140,9 +140,11 @@ export default async function TarifasPage({
           className="mt-8"
           icon={<Tags />}
           title="Todavía no hay tipos de unidad"
-          description="Cargá los tipos de unidad en Alojamientos y después volvé a cargar las tarifas."
+          description="Primero cargá las unidades. Después volvé a poner los precios."
           action={
-            <ButtonLink href="/alojamientos">Ir a Alojamientos</ButtonLink>
+            <ButtonLink href="/alojamientos/unidades">
+              Cargar unidades
+            </ButtonLink>
           }
         />
       ) : (

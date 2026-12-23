@@ -42,7 +42,7 @@ async function conversationFor(conversationId: string) {
     .select("id, org_id, property_id")
     .eq("id", conversationId)
     .maybeSingle();
-  if (!data || !canSell(ctx, data.org_id)) return null;
+  if (!data || !canSell(ctx, data.org_id, data.property_id)) return null;
   return { ctx, supabase, conversation: data };
 }
 
@@ -218,7 +218,7 @@ export async function simulateInboundAction(
 ): Promise<ActionState> {
   const ctx = await getPanelContext();
   const property = ctx.current;
-  if (!property || !canSell(ctx, property.orgId))
+  if (!property || !canSell(ctx, property.orgId, property.id))
     return { ok: false, message: "No tenés permiso en este alojamiento." };
   const parsed = Simulate.safeParse({
     channel: formData.get("channel") ?? "whatsapp",

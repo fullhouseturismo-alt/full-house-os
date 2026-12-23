@@ -60,7 +60,7 @@ async function accessReservation(reservationId: string) {
     .select("id, org_id, property_id")
     .eq("id", reservationId)
     .maybeSingle();
-  if (!data || !canSell(ctx, data.org_id)) return null;
+  if (!data || !canSell(ctx, data.org_id, data.property_id)) return null;
   return { ctx, reservation: data, supabase };
 }
 
@@ -68,7 +68,7 @@ async function accessReservation(reservationId: string) {
 async function accessProperty(propertyId: string) {
   const ctx = await getPanelContext();
   const property = ctx.properties.find((p) => p.id === propertyId);
-  if (!property || !canSell(ctx, property.orgId)) return null;
+  if (!property || !canSell(ctx, property.orgId, property.id)) return null;
   return { ctx, property, supabase: await createClient() };
 }
 

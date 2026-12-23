@@ -31,6 +31,12 @@ let owner: TestUser;
 
 test.beforeAll(async () => {
   h = await createWebHotel(admin);
+  // Provincia propia: Consola la compara con parecidos, y otra prueba puede haber dejado hoteles.
+  await admin
+    .from("properties")
+    .update({ province: `Prueba ${h.run}` })
+    .eq("id", h.propertyId)
+    .throwOnError();
   ads = await seedAds(admin, h, 20);
   matias = await createAgencyAdmin(admin);
   owner = await createTestUser(admin, "e2e-duenio");

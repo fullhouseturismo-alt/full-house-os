@@ -10,7 +10,7 @@ import {
 } from "@/components/metrics/confidence-badge";
 import { textParam } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getPanelContext } from "@/lib/auth";
@@ -27,7 +27,9 @@ import {
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { mergeGuestsAction } from "../actions";
+import { ActionForm } from "@/components/desk/action-form";
+import { canManageOrg } from "@/lib/permissions";
+import { eraseGuestAction, mergeGuestsAction } from "../actions";
 
 export const metadata: Metadata = { title: "Ficha del huésped" };
 
@@ -81,8 +83,12 @@ export default async function FichaPage({
   const currency =
     ctx.properties.find((p) => p.orgId === guest.org_id)?.currency ?? "ARS";
   const canWrite =
-    ctx.isAgencyAdmin ||
-    ctx.roles.some((r) => r.orgId === guest.org_id && WRITE_ROLES.has(r.role));
+    !guest.erased_at &&
+    (ctx.isAgencyAdmin ||
+      ctx.roles.some(
+        (r) => r.orgId === guest.org_id && WRITE_ROLES.has(r.role),
+      ));
+  const canPrivacy = !guest.erased_at && canManageOrg(ctx, guest.org_id);
   const since30 = daysAgo(30);
   const since7 = daysAgo(7);
 
@@ -199,6 +205,7 @@ export default async function FichaPage({
           .select("id, display_name, email, phone_e164, stays_count")
           .eq("org_id", guest.org_id)
           .is("merged_into", null)
+          .is("erased_at", null)
           .neq("id", id)
           .or(
             `display_name.ilike.%${mergeTerm}%,email.ilike.%${mergeTerm}%,phone_e164.ilike.%${mergeTerm}%`,
@@ -243,6 +250,18 @@ export default async function FichaPage({
           {sp.error === "permiso"
             ? "No tenés permiso para unir fichas."
             : "No se pudieron unir las fichas. Probá de nuevo."}
+        </p>
+      )}
+
+      {guest.erased_at && (
+        <p
+          role="status"
+          data-testid="guest-erased"
+          className="mt-4 rounded-lg border border-border bg-muted px-4 py-3 text-sm"
+        >
+          Los datos personales de esta persona se borraron el{" "}
+          {formatDate(guest.erased_at)}. Quedan las reservas y los números, sin
+          nombre.
         </p>
       )}
 
@@ -708,6 +727,54 @@ export default async function FichaPage({
               )}
             </>
           )}
+        </section>
+      )}
+
+      {canPrivacy && (
+        <section
+          className="mt-6 rounded-xl border border-dashed border-border p-4"
+          aria-label="Datos personales"
+        >
+          <h2 className="font-heading text-lg font-semibold">
+            Datos personales
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Por ley, cada persona puede pedir una copia de sus datos o que los
+            borres. Queda registrado quién lo hizo.
+          </p>
+          <a
+            href={`/huespedes/${id}/exportar`}
+            download
+            className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
+          >
+            Bajar sus datos en Excel
+          </a>
+          <details className="mt-4">
+            <summary className="cursor-pointer text-sm font-medium">
+              Borrar sus datos
+            </summary>
+            <div className="mt-3 space-y-3 text-sm">
+              <p>
+                Se borran nombre, contacto, mensajes, audios y opiniones
+                escritas. No se puede deshacer. Las reservas y la plata quedan
+                sin nombre. Las facturas y el registro de pasajeros se guardan
+                hasta que vence el plazo legal.
+              </p>
+              <ActionForm
+                action={eraseGuestAction}
+                submit="Borrar sus datos"
+                variant="destructive"
+                confirm="¿Seguro? Se borra para siempre."
+                hidden={{ guestId: id }}
+                testId="erase-guest"
+              >
+                <label className="block max-w-xs space-y-1">
+                  <span>Escribí BORRAR para confirmar</span>
+                  <Input name="word" autoComplete="off" required />
+                </label>
+              </ActionForm>
+            </div>
+          </details>
         </section>
       )}
     </div>

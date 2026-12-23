@@ -130,7 +130,7 @@ export async function previewQuoteAction(
   if (!parsed.success) return { ok: false, message: INVALID };
   const ctx = await getPanelContext();
   const prop = ctx.properties.find((p) => p.id === parsed.data.propertyId);
-  if (!prop || !canSell(ctx, prop.orgId))
+  if (!prop || !canSell(ctx, prop.orgId, prop.id))
     return {
       ok: false,
       message: "No tenés permiso para cotizar en este alojamiento.",

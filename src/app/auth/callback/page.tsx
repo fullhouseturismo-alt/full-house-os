@@ -57,7 +57,10 @@ export default function AuthCallbackPage() {
     (async () => {
       if (!(await guardarSesion())) return setError(LINK_VENCIDO);
       const resultado = await finishLogin();
-      if (resultado && !resultado.ok) setError(resultado.message);
+      if (!resultado.ok) return setError(resultado.message);
+      // Carga completa a propósito: con redirect() desde la acción, tocar "Inicio" apenas
+      // se entra dejaba la pantalla en blanco (Next 16.5.1).
+      window.location.replace("/");
     })().catch(() =>
       setError("Algo falló al entrar. Probá de nuevo en un rato."),
     );

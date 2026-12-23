@@ -24,7 +24,7 @@ import {
 } from "@/domain/booking-engine/texts";
 import {
   createDepositLink,
-  isMercadoPagoMock,
+  canSimulatePayment,
 } from "@/integrations/mercadopago/checkout";
 import { activeHold, HOLD_MINUTES } from "@/domain/pms/hold";
 import { createServiceReader } from "@/lib/supabase/server";
@@ -62,7 +62,9 @@ const Items = z.looseObject({
 
 async function loadQuote(p: WebProperty, quoteId: string) {
   if (!z.uuid().safeParse(quoteId).success) return null;
-  const { data: q } = await (await createServiceReader())
+  const { data: q } = await (
+    await createServiceReader()
+  )
     .from("quotes")
     .select(
       "id, status, items, total_cents, deposit_cents, currency, valid_until, language, extras, reservations(guest_token, status)",
@@ -326,7 +328,7 @@ async function payButton(
   deposit: string,
 ): Promise<ReactNode> {
   const t = TEXTS[lang];
-  if (isMercadoPagoMock())
+  if (canSimulatePayment(p.isDemo))
     return (
       <form action={simulateWebDepositAction} className="space-y-2">
         <input type="hidden" name="quoteId" value={q.id} />

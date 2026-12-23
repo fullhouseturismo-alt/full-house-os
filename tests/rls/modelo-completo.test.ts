@@ -120,6 +120,19 @@ beforeAll(async () => {
   if (propError) throw propError;
   propA = props.find((p) => p.org_id === orgA)!.id;
 
+  // Segundo alojamiento de la misma empresa: su encargado no trabaja en el primero.
+  const { data: second, error: secondError } = await admin
+    .from("properties")
+    .insert({
+      org_id: orgA,
+      name: "Hotel A2",
+      slug: `modelo-hotel-a2-${id}`,
+      is_demo: true,
+    })
+    .select("id")
+    .single();
+  if (secondError) throw secondError;
+
   fixture = await buildFixture(admin, orgA, propA, id);
 
   for (const label of [
@@ -129,6 +142,7 @@ beforeAll(async () => {
     "housekeeping",
     "commercial",
     "full",
+    "otherProperty",
   ]) {
     users[label] = await createTestUser(admin, label.toLowerCase());
   }
@@ -148,6 +162,12 @@ beforeAll(async () => {
       org_id: orgA,
       property_id: propA,
       role: "housekeeping",
+    },
+    {
+      user_id: users.otherProperty.id,
+      org_id: orgA,
+      property_id: second.id,
+      role: "manager",
     },
     { user_id: users.commercial.id, org_id: agencyId, role: "agency_admin" },
     { user_id: users.full.id, org_id: agency2, role: "agency_admin" },
@@ -180,6 +200,15 @@ afterAll(async () => {
   await deleteTestUsers(admin, Object.values(users));
 }, 120_000);
 
+/** La ficha del huésped es una sola para toda la empresa, con sus permisos y sus bajas. */
+const SHARED_BY_ORG = new Set<OrgTable>([
+  "guests",
+  "guest_identities",
+  "consents",
+  "suppressions",
+  "email_preferences",
+]);
+
 describe.each(ORG_TABLES.map((t) => [t]))("%s", (table: OrgTable) => {
   it("el dueño del hotel ve su fila", async () => {
     const { count, error } = await seeRows(users.ownerA, table, orgA);
@@ -193,6 +222,12 @@ describe.each(ORG_TABLES.map((t) => [t]))("%s", (table: OrgTable) => {
 
   it("sin sesión no se ve", async () => {
     expect((await seeRows(anonClient(), table, orgA)).count).toBe(0);
+  });
+
+  it(`quien trabaja en otro alojamiento de la misma empresa ${SHARED_BY_ORG.has(table) ? "la ve, porque es compartida" : "no la ve"}`, async () => {
+    const { count } = await seeRows(users.otherProperty, table, orgA);
+    if (SHARED_BY_ORG.has(table)) expect(count).toBeGreaterThan(0);
+    else expect(count).toBe(0);
   });
 
   it("el dueño de otro hotel no la puede editar", async () => {
@@ -316,7 +351,11 @@ describe("unir fichas de huéspedes", () => {
     const { data, error } = await admin
       .from("guests")
       .insert([
-        { org_id: org, first_name: "Duplicada", email: `dup-1-${id}@example.test` },
+        {
+          org_id: org,
+          first_name: "Duplicada",
+          email: `dup-1-${id}@example.test`,
+        },
         { org_id: org, first_name: "Duplicada", phone_e164: "+5493510000000" },
       ])
       .select("id");
@@ -327,30 +366,60 @@ describe("unir fichas de huéspedes", () => {
   it("otro hotel y limpieza no pueden unir fichas", async () => {
     const [a, b] = await twoGuests(orgA);
     for (const u of [users.ownerB, users.housekeeping]) {
-      const { error } = await u.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+      const { error } = await u.client.rpc("merge_guests", {
+        p_primary: a,
+        p_secondary: b,
+      });
       expect(error).not.toBeNull();
     }
-    const { data } = await admin.from("guests").select("merged_into").eq("id", b).single();
+    const { data } = await admin
+      .from("guests")
+      .select("merged_into")
+      .eq("id", b)
+      .single();
     expect(data?.merged_into).toBeNull();
   });
 
   it("el dueño une, pasa el historial y queda registrado", async () => {
     const [a, b] = await twoGuests(orgA);
-    await admin.from("events").insert({ org_id: orgA, guest_id: b, name: "page_view", dedup_key: `merge-${id}` });
-    const { error } = await users.ownerA.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+    await admin.from("events").insert({
+      org_id: orgA,
+      guest_id: b,
+      name: "page_view",
+      dedup_key: `merge-${id}`,
+    });
+    const { error } = await users.ownerA.client.rpc("merge_guests", {
+      p_primary: a,
+      p_secondary: b,
+    });
     expect(error).toBeNull();
-    const { data: primary } = await admin.from("guests").select("phone_e164").eq("id", a).single();
+    const { data: primary } = await admin
+      .from("guests")
+      .select("phone_e164")
+      .eq("id", a)
+      .single();
     expect(primary?.phone_e164).toBe("+5493510000000");
-    const { data: ev } = await admin.from("events").select("guest_id").eq("dedup_key", `merge-${id}`).single();
+    const { data: ev } = await admin
+      .from("events")
+      .select("guest_id")
+      .eq("dedup_key", `merge-${id}`)
+      .single();
     expect(ev?.guest_id).toBe(a);
-    const { data: audit } = await admin.from("audit_log").select("action").eq("entity_id", a).eq("action", "guest.merge");
+    const { data: audit } = await admin
+      .from("audit_log")
+      .select("action")
+      .eq("entity_id", a)
+      .eq("action", "guest.merge");
     expect(audit).toHaveLength(1);
   });
 
   it("no se unen fichas de hoteles distintos", async () => {
     const [a] = await twoGuests(orgA);
     const [, b] = await twoGuests(orgB);
-    const { error } = await users.full.client.rpc("merge_guests", { p_primary: a, p_secondary: b });
+    const { error } = await users.full.client.rpc("merge_guests", {
+      p_primary: a,
+      p_secondary: b,
+    });
     expect(error).not.toBeNull();
   });
 });
