@@ -17,6 +17,9 @@ export const SUGGESTION_POLICY_TOPICS = [
   "deposit",
   "smoking",
   "parking",
+  "age",
+  "invoice",
+  "installments",
   "other",
 ] as const;
 

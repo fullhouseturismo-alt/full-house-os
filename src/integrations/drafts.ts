@@ -2,6 +2,8 @@
 // envía con los cambios y se guarda el texto original para aprender) o descartar. Editar y
 // descartar dejan una fila en ai_corrections (versión del bot contra la final de la persona).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { scheduleFollowups } from "@/domain/sales/followups";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { SELLER_PROMPT_VERSION } from "@/ai/prompts/seller";
 import { sendToConversation } from "./channels";
@@ -112,8 +114,21 @@ export async function decideDraft(
       finalText: body,
       userId: input.userId ?? null,
     });
+  // Las fotos que había elegido el vendedor salen con el último mensaje.
+  for (const p of DraftPhotos.catch([]).parse(meta.photos))
+    await sendToConversation(db, {
+      orgId: input.orgId,
+      conversationId: draft.conversation_id,
+      senderType: "ai",
+      content: { type: "image", ...p },
+    });
+  await scheduleFollowups(db, draft.conversation_id).catch((err: unknown) =>
+    console.error("No se programaron los seguimientos", err),
+  );
   return { ok: true, sent: 1 };
 }
+
+const DraftPhotos = z.array(z.object({ url: z.url(), caption: z.string() }));
 
 /** Guarda la corrección para la revisión semanal. Si falla, no frena el envío. */
 async function recordCorrection(

@@ -95,7 +95,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(!suiteEnabled("humo"))("vendedor IA (Claude real)", () => {
-  it("cotiza con el precio real, pide la seña y manda link", async () => {
+  it("cotiza con el precio real, pide la seña y pregunta si la reserva", async () => {
     const r = await turn([
       "Hola! precio del 8 al 12 de enero, dos adultos y un nene de 6",
     ]);
@@ -103,8 +103,8 @@ describe.skipIf(!suiteEnabled("humo"))("vendedor IA (Claude real)", () => {
     expect(r.quotes.length).toBeGreaterThan(0);
     const q = r.quotes[0]!;
     expect(q.availability_verified).toBe(true);
-    expect(r.text).toContain("/r/pago/");
-    expect(r.text.toLowerCase()).toMatch(/seña/);
+    expect(r.text).toContain("?");
+    expect(r.text).not.toContain("/r/pago/");
     expect(r.text).not.toMatch(/descuento/i);
     expect(r.text).not.toMatch(/\*\*|—/);
   });

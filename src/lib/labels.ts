@@ -189,6 +189,18 @@ export const POLICY_TOPICS = {
     label: "Estacionamiento",
     hint: "Si hay, si es techado, si tiene costo",
   },
+  age: {
+    label: "Edad mínima",
+    hint: "Desde qué edad se puede reservar o alojarse sin un adulto",
+  },
+  invoice: {
+    label: "Factura",
+    hint: "Si hacen factura A o B y qué datos hacen falta",
+  },
+  installments: {
+    label: "Cuotas",
+    hint: "Con qué tarjetas, cuántas y si tienen recargo",
+  },
   other: {
     label: "Otras",
     hint: "Ruidos, visitas, eventos, lo que haga falta",

@@ -1,40 +1,95 @@
-// Seguimientos de cotizaciones: cuándo vence cada paso, cuándo el huésped pide la baja y qué
-// dicen los textos (sin descuentos, escasez solo si está verificada).
+// Seguimientos: a qué hora sale cada uno según la fecha consultada, cuándo el huésped pide la baja y
+// qué dicen las plantillas de fuera de la ventana.
 import { describe, expect, it } from "vitest";
+import { botSettingsFrom } from "@/domain/sales/bot-settings";
 import {
   FOLLOWUP_TEMPLATES,
-  followupDueTimes,
-  followupText,
+  followupTier,
+  followupTimes,
+  intoHours,
   isOptOutText,
-  scarcityLine,
   templateParams,
-  type FollowupTextInput,
 } from "@/domain/sales/followups";
+import { localHour } from "@/lib/dates";
 
-const H = 3_600_000;
-
-describe("vencimiento de los pasos", () => {
-  const sent = new Date("2026-12-16T15:00:00Z");
-
-  it("sin ventana conocida: 24 h, 72 h y 7 días desde el envío", () => {
-    const d = followupDueTimes(sent, null);
-    expect(d["24h"].getTime() - sent.getTime()).toBe(24 * H);
-    expect(d["72h"].getTime() - sent.getTime()).toBe(72 * H);
-    expect(d["7d"].getTime() - sent.getTime()).toBe(7 * 24 * H);
+const TZ = "America/Argentina/Buenos_Aires";
+const settings = botSettingsFrom({}).followups;
+/** Hora de Argentina (UTC-3) del 16/12/2026. */
+const ar = (h: number, m = 0, day = 16) =>
+  new Date(Date.UTC(2026, 11, day, h + 3, m));
+const times = (now: Date, checkIn: string | null) =>
+  followupTimes({
+    now,
+    lastInboundAt: now,
+    checkIn,
+    timezone: TZ,
+    settings,
+    randomMinutes: 7,
   });
 
-  it("el de 24 h sale media hora antes de que cierre la ventana de WhatsApp", () => {
-    const windowEnd = new Date(sent.getTime() + 20 * H);
-    expect(followupDueTimes(sent, windowEnd)["24h"].getTime()).toBe(
-      windowEnd.getTime() - 30 * 60_000,
-    );
-  });
+describe("cercanía de la fecha", () => {
+  it.each([
+    ["2026-12-16", "today"],
+    ["2026-12-17", "days3"],
+    ["2026-12-19", "days3"],
+    ["2026-12-20", "days7"],
+    ["2026-12-23", "days7"],
+    ["2026-12-24", "later"],
+    ["2026-12-10", "none"],
+    [null, "none"],
+  ])("%s es %s", (checkIn, tier) =>
+    expect(followupTier(checkIn, "2026-12-16")).toBe(tier),
+  );
+});
 
-  it("pero nunca antes de 2 h de enviada la cotización", () => {
-    const windowEnd = new Date(sent.getTime() + H);
-    expect(followupDueTimes(sent, windowEnd)["24h"].getTime()).toBe(
-      sent.getTime() + 2 * H,
-    );
+describe("a qué hora sale cada uno", () => {
+  it("para hoy: 1 hora y 6 horas después", () => {
+    expect(times(ar(11), "2026-12-16")).toEqual({ first: ar(12), second: ar(17) });
+  });
+  it("en 3 días: a las 4 horas, y el segundo dentro de las 24 h", () => {
+    expect(times(ar(13), "2026-12-18")).toEqual({
+      first: ar(17),
+      second: ar(9, 0, 17),
+    });
+  });
+  it("a la semana: a las 6 horas", () => {
+    expect(times(ar(10), "2026-12-22").first).toEqual(ar(16));
+  });
+  it("lejos o sin fecha: 20 horas y 3 días", () => {
+    expect(times(ar(15), "2027-03-09")).toEqual({
+      first: ar(11, 0, 17),
+      second: ar(15, 0, 19),
+    });
+    expect(times(ar(15), null).first).toEqual(ar(11, 0, 17));
+  });
+  it("si el segundo no entra en la ventana de 24 h, se adelanta", () => {
+    const t = times(ar(9), "2026-12-18");
+    // 20 h después son las 5: iría a las 9.07, con la ventana cerrada desde las 8.30.
+    expect(t).toEqual({ first: ar(13), second: ar(20, 30) });
+  });
+  it("de cualquier hora del día, siempre entre las 9 y las 21 y con 2 horas entre uno y otro", () => {
+    for (let h = 0; h < 24; h++)
+      for (const d of ["2026-12-16", "2026-12-18", "2026-12-22", "2027-02-01", null]) {
+        const t = times(ar(h, 20), d);
+        for (const x of [t.first, t.second])
+          if (x) {
+            expect(localHour(x, TZ)).toBeGreaterThanOrEqual(9);
+            expect(localHour(x, TZ)).toBeLessThan(21);
+          }
+        if (t.second)
+          expect(t.second.getTime() - t.first.getTime()).toBeGreaterThanOrEqual(
+            7_200_000,
+          );
+      }
+  });
+  it("V-63: usa la hora del hotel, no la del servidor", () => {
+    // 23.30 UTC son las 20.30 en Argentina: todavía se puede.
+    const at = new Date("2026-12-16T23:30:00Z");
+    expect(intoHours(at, settings, TZ, 5)).toEqual(at);
+    // 00.30 UTC son las 21.30: pasa a las 9.05 del día siguiente.
+    expect(
+      intoHours(new Date("2026-12-17T00:30:00Z"), settings, TZ, 5),
+    ).toEqual(ar(9, 5, 17));
   });
 });
 
@@ -56,63 +111,13 @@ describe("pedido de baja", () => {
   ])("no confunde: %s", (t) => expect(isOptOutText(t)).toBe(false));
 });
 
-describe("textos de seguimiento", () => {
-  const base: FollowupTextInput = {
-    step: "24h",
-    firstName: "Lucía",
-    propertyName: "Complejo Sierras",
-    unitType: "Cabaña 4 personas",
-    checkIn: "2027-01-08",
-    checkOut: "2027-01-11",
-    link: "https://ejemplo.test/r/pago/abc",
-    unitsFreeVerified: null,
-    riskReducer: null,
-  };
-
-  it("el de 24 h recuerda el link de la seña y no promete escasez sin verificar", () => {
-    const t = followupText(base);
-    expect(t).toContain("Hola Lucía");
-    expect(t).toContain("del 08/01 al 11/01");
-    expect(t).toContain(base.link!);
-    expect(t).not.toMatch(/queda/);
-  });
-
-  it("escasez real solo con disponibilidad verificada y 2 o menos unidades", () => {
-    expect(scarcityLine(null)).toBeNull();
-    expect(scarcityLine(5)).toBeNull();
-    expect(scarcityLine(1)).toBe(
-      "Para esas fechas me queda una sola de ese tipo.",
-    );
-    expect(followupText({ ...base, unitsFreeVerified: 2 })).toContain(
-      "me quedan dos",
-    );
-  });
-
-  it("el de 72 h usa el reductor de riesgo cargado por el hotel", () => {
-    const t = followupText({
-      ...base,
-      step: "72h",
-      riskReducer: "Si cambian las fechas, la seña queda para otra estadía.",
-    });
-    expect(t).toContain("la seña queda para otra estadía");
-    expect(t).toContain("otra fecha");
-  });
-
-  it("ningún texto ni plantilla habla de descuentos o rebajas", () => {
-    const all = [
-      ...(["24h", "72h", "7d"] as const).map((step) =>
-        followupText({ ...base, step }),
-      ),
-      ...Object.values(FOLLOWUP_TEMPLATES).map((t) => t.body),
-    ];
-    for (const t of all)
-      expect(t).not.toMatch(/descuento|rebaj|oferta|promo|off\b|%/i);
-  });
-
-  it("los parámetros de la plantilla coinciden con sus variables", () => {
-    for (const step of ["24h", "72h", "7d"] as const)
-      expect(templateParams({ ...base, step })).toHaveLength(
-        FOLLOWUP_TEMPLATES[step].variables.length,
-      );
+describe("plantillas de fuera de la ventana", () => {
+  it("tantas variables como datos, sin precio, link ni descuento", () => {
+    for (const t of Object.values(FOLLOWUP_TEMPLATES)) {
+      const used = new Set(t.body.match(/\{\{\d+\}\}/g));
+      expect(used.size).toBe(t.variables.length);
+      expect(templateParams(null, "Cabañas")).toHaveLength(t.variables.length);
+      expect(t.body).not.toMatch(/https?:|\$|descuento|promo/i);
+    }
   });
 });

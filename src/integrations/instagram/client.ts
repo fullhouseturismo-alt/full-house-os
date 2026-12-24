@@ -27,11 +27,30 @@ export function isInstagramMock(i: InstagramIntegration) {
   return process.env.INSTAGRAM_MODE !== "live" || ids(i).mode === "mock";
 }
 
-export async function sendInstagramText(
+export const sendInstagramText = (
   db: Db,
   i: InstagramIntegration,
   recipientId: string,
   text: string,
+) => sendInstagram(db, i, recipientId, { text });
+
+export const sendInstagramImage = (
+  db: Db,
+  i: InstagramIntegration,
+  recipientId: string,
+  url: string,
+) =>
+  sendInstagram(db, i, recipientId, {
+    attachment: { type: "image", payload: { url } },
+  });
+
+async function sendInstagram(
+  db: Db,
+  i: InstagramIntegration,
+  recipientId: string,
+  message:
+    | { text: string }
+    | { attachment: { type: "image"; payload: { url: string } } },
 ): Promise<{ id: string }> {
   if (isInstagramMock(i)) return { id: `ig.simulado.${randomUUID()}` };
   const account = ids(i).ig_account_id;
@@ -48,7 +67,7 @@ export async function sendInstagramText(
       },
       body: JSON.stringify({
         recipient: { id: recipientId },
-        message: { text },
+        message,
       }),
       signal: AbortSignal.timeout(15_000),
     },

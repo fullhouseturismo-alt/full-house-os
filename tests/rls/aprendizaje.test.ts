@@ -394,6 +394,9 @@ describe("lo que el bot no supo", () => {
     opportunityId,
     settings: botSettingsFrom(null),
     effects: emptyEffects(),
+    now: new Date(),
+    timezone: "America/Argentina/Buenos_Aires",
+    known: [],
   });
 
   it("agrupa preguntas parecidas y registra bot_unanswered", async () => {

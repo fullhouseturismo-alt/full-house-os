@@ -93,17 +93,18 @@ export default async function PlataEnLaMesaPage({
     lastInboundAt: q.opportunities?.conversations?.last_inbound_at ?? null,
     isDemo: property.isDemo || Boolean(q.opportunities?.is_demo),
   }));
-  const followups: FollowupFact[] = (followupsRes.data ?? []).map((f) => ({
-    quoteId: f.quote_id,
-    status: f.status,
-    sentAt: f.sent_at,
-  }));
+  // Los seguimientos de charlas sin cotización no cuentan acá.
+  const followups: FollowupFact[] = (followupsRes.data ?? []).flatMap((f) =>
+    f.quote_id
+      ? [{ quoteId: f.quote_id, status: f.status, sentAt: f.sent_at }]
+      : [],
+  );
   const report = moneyOnTable(quotes, followups, { from, to: now }, now, {
     paymentsSimulated: isMercadoPagoMock(),
   });
   const inPlay = new Set(
     (followupsRes.data ?? [])
-      .filter((f) => f.status === "scheduled")
+      .filter((f) => f.quote_id && f.status === "scheduled")
       .map((f) => f.quote_id),
   ).size;
   const maxReason = Math.max(1, ...report.reasons.map((r) => r.count));

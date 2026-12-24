@@ -15,7 +15,24 @@ export type Transcript = {
   languageCode: string | null;
   model: string;
   simulated: boolean;
+  /** Audio con ruido o mal escuchado: conviene confirmar lo entendido. */
+  doubtful: boolean;
 };
+
+/** Confianza media por palabra por debajo de la que la transcripción es dudosa (HIPÓTESIS). */
+const MIN_CONFIDENCE = 0.75;
+
+/** Dudosa si casi no hay palabras reconocidas o si la confianza media es baja. */
+export function isDoubtful(
+  words: { type?: string; logprob?: number }[] | undefined,
+): boolean {
+  if (!words) return false;
+  const p = words
+    .filter((w) => w.type === "word" && typeof w.logprob === "number")
+    .map((w) => Math.exp(w.logprob!));
+  if (!p.length) return true;
+  return p.reduce((a, b) => a + b, 0) / p.length < MIN_CONFIDENCE;
+}
 
 export async function transcribeAudio(
   audio: Blob,
@@ -29,6 +46,7 @@ export async function transcribeAudio(
       languageCode: "es",
       model,
       simulated: true,
+      doubtful: false,
     };
   }
   const form = new FormData();
@@ -45,6 +63,7 @@ export async function transcribeAudio(
   const json = (await res.json().catch(() => ({}))) as {
     text?: string;
     language_code?: string;
+    words?: { type?: string; logprob?: number }[];
     detail?: unknown;
   };
   if (!res.ok || typeof json.text !== "string") {
@@ -58,5 +77,6 @@ export async function transcribeAudio(
     languageCode: json.language_code ?? null,
     model,
     simulated: false,
+    doubtful: isDoubtful(json.words),
   };
 }

@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { canSimulatePayment } from "@/integrations/mercadopago/checkout";
+import { depositLinkActive } from "@/domain/sales/deposit-link";
 import { formatMoney } from "@/lib/money";
 import { createServiceReader } from "@/lib/supabase/server";
 import { simulateDepositAction } from "./actions";
@@ -22,12 +23,23 @@ export default async function PagoPage({
 }: PageProps<"/r/pago/[quoteId]">) {
   const { quoteId } = await params;
   const estado = (await searchParams).estado;
+  // Link que da "Probar como huésped" en la pantalla Asistente.
+  if (quoteId === "prueba")
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
+        <h1 className="font-heading text-2xl font-semibold">Link de prueba</h1>
+        <p className="text-sm text-muted-foreground">
+          Salió de &quot;Probar como huésped&quot;. En una conversación real, acá
+          la persona ve el resumen de su reserva y paga la seña.
+        </p>
+      </main>
+    );
   if (!UUID.test(quoteId)) notFound();
   const db = await createServiceReader();
   const { data: q } = await db
     .from("quotes")
     .select(
-      "total_cents, deposit_cents, currency, items, valid_until, status, payment_link, created_by_type, properties(name, slug, is_demo)",
+      "total_cents, deposit_cents, currency, items, valid_until, status, payment_link, payment_link_expires_at, created_by_type, properties(name, slug, is_demo)",
     )
     .eq("id", quoteId)
     .maybeSingle();
@@ -38,6 +50,7 @@ export default async function PagoPage({
     redirect(
       `/r/${q.properties.slug}/reserva/${quoteId}${typeof estado === "string" ? `?estado=${encodeURIComponent(estado)}` : ""}`,
     );
+  const active = depositLinkActive(q);
   const items = (q.items ?? {}) as Record<string, unknown>;
   const currency = q.currency === "USD" ? "USD" : "ARS";
   return (
@@ -61,13 +74,28 @@ export default async function PagoPage({
         />
         <Row label="Total" value={formatMoney(q.total_cents, currency)} />
         <Row label="Seña" value={formatMoney(q.deposit_cents, currency)} />
-        {q.valid_until && (
+        {q.created_by_type === "ai" && active && q.payment_link_expires_at ? (
           <Row
-            label="Válida hasta"
-            value={new Date(q.valid_until).toLocaleString("es-AR", {
-              timeZone: "America/Argentina/Buenos_Aires",
-            })}
+            label="Te la guardamos hasta las"
+            value={new Date(q.payment_link_expires_at).toLocaleTimeString(
+              "es-AR",
+              {
+                timeZone: "America/Argentina/Buenos_Aires",
+                hour: "2-digit",
+                minute: "2-digit",
+                hourCycle: "h23",
+              },
+            )}
           />
+        ) : (
+          q.valid_until && (
+            <Row
+              label="Precio válido hasta"
+              value={new Date(q.valid_until).toLocaleString("es-AR", {
+                timeZone: "America/Argentina/Buenos_Aires",
+              })}
+            />
+          )
         )}
       </dl>
       {q.status === "paid" ? (
@@ -78,6 +106,17 @@ export default async function PagoPage({
           {simulated
             ? "Seña registrada (pago de prueba)."
             : "Recibimos tu seña. Te escribimos por el mismo chat con la confirmación."}
+        </p>
+      ) : q.status === "sent" &&
+        !active &&
+        estado !== "aprobado" &&
+        estado !== "pendiente" ? (
+        <p
+          className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
+          data-testid="link-expired"
+        >
+          Este link venció: la unidad se guarda 15 minutos mientras pagás.
+          Escribinos por el mismo chat y, si sigue libre, te mandamos uno nuevo.
         </p>
       ) : q.status === "sent" && simulated ? (
         <form action={simulateDepositAction}>

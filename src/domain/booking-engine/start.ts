@@ -317,7 +317,7 @@ export async function startWebBooking(
     .eq("step", "web_2h")
     .eq("status", "scheduled");
   for (const f of previous ?? [])
-    await cancelFollowups(db, { quoteId: f.quote_id, reason: "replaced" });
+    if (f.quote_id) await cancelFollowups(db, { quoteId: f.quote_id, reason: "replaced" });
   const { error: followupError } = await db.from("quote_followups").insert({
     ...base,
     quote_id: q.quoteId,

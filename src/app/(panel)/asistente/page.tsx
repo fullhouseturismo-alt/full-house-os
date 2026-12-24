@@ -1,6 +1,6 @@
 // Pantalla Asistente: cómo trabaja el vendedor IA de este alojamiento (modo, nombre, encargado,
 // transferencia, palancas de venta, tono), sus políticas y la información que puede contar.
-// Abajo, el aprendizaje controlado: lo que el bot no supo, el importador de información y las
+// Al lado, "Probar como huésped". Abajo, el aprendizaje controlado: lo que el bot no supo, el importador de información y las
 // sugerencias para aprobar punto por punto.
 import type { Metadata } from "next";
 import { MessageSquareText } from "lucide-react";
@@ -41,10 +41,12 @@ import {
   answerUnknownQuestionAction,
   dismissUnknownQuestionAction,
 } from "./learning-actions";
+import { BotOptions } from "./options";
 import { SaveForm } from "./save-form";
+import { TestChat } from "./test-chat";
 
 export const metadata: Metadata = { title: "Asistente" };
-// El importador lee una web o un PDF con Claude: puede tardar más de un minuto.
+// El importador y "Probar como huésped" usan Claude: pueden tardar más de un minuto.
 export const maxDuration = 120;
 
 const dateTime = new Intl.DateTimeFormat("es-AR", {
@@ -168,6 +170,7 @@ export default async function AsistentePage() {
         </Card>
       )}
 
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <Card>
         <CardHeader>
           <CardTitle>Cómo trabaja</CardTitle>
@@ -379,10 +382,13 @@ export default async function AsistentePage() {
                   </label>
                 </div>
               </div>
+              <BotOptions s={s} />
             </fieldset>
           </SaveForm>
         </CardContent>
       </Card>
+      {editKnowledge && <TestChat formId="bot-settings-form" />}
+      </div>
 
       <Card>
         <CardHeader>

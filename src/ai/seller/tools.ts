@@ -6,7 +6,15 @@ import * as Sentry from "@sentry/nextjs";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { createQuote, loadStayData } from "@/domain/booking/load";
+import { combineUnits } from "@/domain/booking/combine";
+import {
+  createQuote,
+  loadStayData,
+  previewQuote,
+  type QuoteInput,
+  type QuoteResult,
+} from "@/domain/booking/load";
+import { quoteStay } from "@/domain/booking/quote";
 import {
   addDays,
   evaluateStay,
@@ -18,10 +26,15 @@ import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
 import { readFailure, type ReadFailure } from "@/ai/seller/read-failure";
 import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
-import { scheduleQuoteFollowups } from "@/domain/sales/followups";
+import { HOLD_MINUTES, holdForQuote } from "@/domain/pms/hold";
 import { stageChange } from "@/domain/sales/stage";
 import type { BotSettings } from "@/domain/sales/bot-settings";
-import { createDepositLink } from "@/integrations/mercadopago/checkout";
+import {
+  appUrl,
+  createDepositLink,
+  depositPageUrl,
+} from "@/integrations/mercadopago/checkout";
+import { MercadoPagoError } from "@/integrations/mercadopago/types";
 import { notifyManager } from "@/integrations/notify-manager";
 import { LOST_REASONS } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
@@ -64,6 +77,29 @@ export type SellerContext = {
   opportunityId: string | null;
   settings: BotSettings;
   effects: SellerEffects;
+  now: Date;
+  timezone: string;
+  /** Cotizaciones que la persona ya recibió en esta conversación, de la más nueva a la más vieja. */
+  known: KnownQuote[];
+  /** "Probar como huésped" y pruebas: usa los datos reales pero no guarda ni reserva nada. */
+  sandbox?: boolean;
+};
+
+/** Una cotización ya mandada, con el estado de su link de seña. */
+export type KnownQuote = {
+  id: string;
+  unitTypeId: string | null;
+  unitType: string;
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  children: number;
+  childrenAges: number[];
+  totalCents: number;
+  depositCents: number;
+  validUntil: string | null;
+  linkExpiresAt: string | null;
+  paid: boolean;
 };
 
 export type SellerEffects = {
@@ -73,7 +109,14 @@ export type SellerEffects = {
     summary: string;
   } | null;
   quoteIds: string[];
+  /** Lo cotizado en este turno, para avisar y registrar cuando el mensaje sale. */
+  quotes: KnownQuote[];
+  /** En este turno una herramienta mostró que lo pedido no se puede. */
+  unavailable: boolean;
+  photos: { url: string; caption: string }[];
   paymentLinks: string[];
+  /** Cotizaciones a las que este turno les armó el link. */
+  linkedQuoteIds: string[];
   toolsUsed: string[];
   /** Hubo una herramienta que dijo que algo no se puede confirmar. */
   needsConfirmation: boolean;
@@ -85,7 +128,11 @@ export function emptyEffects(): SellerEffects {
   return {
     handoff: null,
     quoteIds: [],
+    quotes: [],
+    unavailable: false,
+    photos: [],
     paymentLinks: [],
+    linkedQuoteIds: [],
     toolsUsed: [],
     needsConfirmation: false,
     readFailed: null,
@@ -152,7 +199,7 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "check_availability",
     description:
-      "Disponibilidad real por tipo de unidad para una estadía. Devuelve qué se puede vender, si está verificado y por qué no cuando no se puede.",
+      "Disponibilidad real por tipo de unidad para una estadía. Devuelve qué se puede vender, si está verificado y por qué no cuando no se puede. Si el grupo no entra en una sola unidad, devuelve la combinación de unidades con su total.",
     input_schema: {
       type: "object",
       properties: stayProps,
@@ -163,7 +210,7 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "nearest_alternatives",
     description:
-      "Hasta 3 rangos de fechas con lugar más cercanos a los pedidos, con la misma cantidad de noches. Usala siempre que no haya lugar.",
+      "Fechas con lugar más cercanas a las pedidas, con la misma cantidad de noches (o con la estadía mínima, si el problema es ese). Usala siempre que no haya lugar.",
     input_schema: {
       type: "object",
       properties: {
@@ -177,7 +224,7 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "build_quote",
     description:
-      "Cotiza una estadía en un tipo de unidad: total, seña, qué incluye y validez. Guarda la cotización y devuelve su id.",
+      "Cotiza una estadía en un tipo de unidad: total, seña, qué incluye y hasta cuándo vale el precio. Si viajan chicos necesita sus edades. No reserva ni guarda la fecha.",
     input_schema: {
       type: "object",
       properties: {
@@ -192,11 +239,42 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "create_payment_link",
     description:
-      "Link de pago de la seña de una cotización. Mandalo en el mismo mensaje que la cotización.",
+      "Link para pagar la seña de una cotización que la persona YA recibió en un mensaje anterior y aceptó (dale, sí, cómo reservo, pasame el link). Guarda la unidad 15 minutos. También sirve para renovar un link vencido: vuelve a mirar si hay lugar. No se puede usar en el mismo turno en que cotizás.",
     input_schema: {
       type: "object",
       properties: { quote_id: { type: "string" } },
       required: ["quote_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "send_photos",
+    description:
+      "Manda fotos de un tipo de unidad junto con tu respuesta. Usala si la persona pide ver fotos.",
+    input_schema: {
+      type: "object",
+      properties: { unit_type_id: { type: "string" } },
+      required: ["unit_type_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "note_for_team",
+    description:
+      "Le deja un pedido anotado al equipo sin pausarte: ingreso temprano, salida tardía, avisar si se libera una fecha, u otro pedido para la estadía. No confirma nada.",
+    input_schema: {
+      type: "object",
+      properties: {
+        kind: {
+          type: "string",
+          enum: ["early_check_in", "late_check_out", "waitlist", "other"],
+        },
+        text: {
+          type: "string",
+          description: "Qué pidió, con fechas y cantidad de personas",
+        },
+      },
+      required: ["kind", "text"],
       additionalProperties: false,
     },
   },
@@ -256,7 +334,7 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "handoff_to_human",
     description:
-      "Pasa la conversación a una persona del equipo y te pausa en esta conversación. Después de usarla, avisale a la persona que en un rato le escribe alguien del equipo.",
+      "Pasa la conversación a una persona del equipo y te pausa en esta conversación. Urgencia alta: alguien alojado con un problema, un reclamo fuerte, salud o seguridad. Lo demás es normal.",
     input_schema: {
       type: "object",
       properties: {
@@ -361,10 +439,267 @@ type Handler = (ctx: SellerContext, input: unknown) => Promise<ToolResult>;
 const money = (ctx: SellerContext, cents: number) =>
   formatMoney(cents, ctx.currency);
 
+const PAST_DATE =
+  "Esa fecha de llegada ya pasó. Decilo con amabilidad y preguntá la correcta.";
+
+const NOTE_TITLE = {
+  early_check_in: "Pide ingreso temprano",
+  late_check_out: "Pide salida tardía",
+  waitlist: "Avisar si se libera un lugar",
+  other: "Pedido de un huésped",
+} as const;
+
+const localDay = (d: Date, tz: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+const localHour = (d: Date, tz: string) =>
+  new Intl.DateTimeFormat("es-AR", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(d);
+
+export function peopleLabel(p: {
+  adults: number;
+  children: number;
+  children_ages?: number[];
+  childrenAges?: number[];
+}): string {
+  const ages = p.children_ages ?? p.childrenAges ?? [];
+  const kids = p.children
+    ? ` y ${p.children} ${p.children === 1 ? "menor" : "menores"}${ages.length ? ` (${ages.join(", ")} años)` : ""}`
+    : "";
+  return `${p.adults} ${p.adults === 1 ? "adulto" : "adultos"}${kids}`;
+}
+
+const hasPauseText = (ctx: SellerContext) =>
+  Boolean(ctx.settings.pause.message || ctx.settings.pause.alt_message);
+
+/** Frena por una regla del hotel: no depende de que el modelo se acuerde. */
+function autoHandoff(ctx: SellerContext, reason: string, summary: string) {
+  ctx.effects.handoff ??= { reason, urgency: "normal", summary };
+}
+
+/** Grupos y estadías que el hotel prefiere cotizar a mano. */
+function overLimit(
+  ctx: SellerContext,
+  s: z.infer<typeof Stay>,
+): ToolResult | null {
+  const people = s.adults + s.children;
+  const nights = nightsBetween(s.check_in, s.check_out);
+  const max = ctx.settings.auto_pause.max_nights;
+  const why =
+    people > ctx.settings.max_group
+      ? `Grupo de ${people} personas`
+      : max && nights > max
+        ? `Estadía de ${nights} noches`
+        : null;
+  if (!why) return null;
+  autoHandoff(
+    ctx,
+    why,
+    `${why}: ${stayLabel(s.check_in, s.check_out)}, ${peopleLabel(s)}. Falta cotizarle.`,
+  );
+  return {
+    handed_off: true,
+    note: `${why}: esto lo cotiza una persona del equipo y ya está avisada. No des precio ni confirmes lugar.${hasPauseText(ctx) ? "" : " Decile en una línea que en un rato le escriben."}`,
+  };
+}
+
+/** Combinación de unidades para un grupo que no entra en una sola, con el total ya sumado. */
+function combination(
+  ctx: SellerContext,
+  data: Awaited<ReturnType<typeof loadStayData>>,
+  s: z.infer<typeof Stay>,
+): Record<string, Json> | null {
+  const biggest = Math.max(0, ...data.unitTypes.map((u) => u.maxOccupancy));
+  if (s.adults + s.children <= biggest) return null;
+  const units = combineUnits(data, stayRequest(s), { today: ctx.today });
+  if (!units) return null;
+  let total = 0;
+  let deposit = 0;
+  for (const u of units) {
+    const q = quoteStay(data, {
+      checkIn: s.check_in,
+      checkOut: s.check_out,
+      adults: u.adults,
+      children: u.childrenAges.length,
+      childrenAges: u.childrenAges,
+      unitTypeId: u.unitTypeId,
+      today: ctx.today,
+      now: ctx.now,
+    });
+    if (!q.ok) return null;
+    total += q.totalCents;
+    deposit += q.depositCents;
+  }
+  return {
+    units: units.map(
+      (u) =>
+        `${u.name} para ${peopleLabel({ adults: u.adults, children: u.childrenAges.length })}`,
+    ),
+    total: money(ctx, total),
+    deposit: money(ctx, deposit),
+    note: "Ofrecé la combinación con el total de todas juntas y preguntá si le sirve. Cuando diga que sí, usá handoff_to_human: varias unidades juntas las cierra una persona del equipo.",
+  };
+}
+
+/** Misma cotización que la real, sin guardarla. */
+async function simulateQuote(db: Db, input: QuoteInput): Promise<QuoteResult> {
+  const q = await previewQuote(db, input);
+  if (!q.ok)
+    return q.reason === "unknown_unit_type"
+      ? { ok: false, reason: "unknown_unit_type" }
+      : q.reason === "no_rate" || q.reason === "unknown_rate_plan"
+        ? { ok: false, reason: "no_rate" }
+        : { ok: false, reason: "unavailable", detail: q.reason };
+  return {
+    ...q,
+    ok: true,
+    quoteId: crypto.randomUUID(),
+    ratePlan: q.ratePlan.name,
+    includes: q.ratePlan.includes,
+  };
+}
+
+type LinkOutcome =
+  { url: string; expiresAt: string; simulated: boolean } | { error: string };
+
+function simulateLink(ctx: SellerContext, k: KnownQuote): LinkOutcome {
+  const active =
+    k.linkExpiresAt && Date.parse(k.linkExpiresAt) > ctx.now.getTime();
+  k.linkExpiresAt = active
+    ? k.linkExpiresAt
+    : new Date(ctx.now.getTime() + HOLD_MINUTES * 60_000).toISOString();
+  for (const other of ctx.known) if (other !== k) other.linkExpiresAt = null;
+  return {
+    url: `${appUrl()}/r/pago/prueba`,
+    expiresAt: k.linkExpiresAt!,
+    simulated: true,
+  };
+}
+
+/** Guarda la unidad 15 minutos y arma el link. Si había otro link en la charla, lo anula. */
+async function liveLink(
+  ctx: SellerContext,
+  k: KnownQuote,
+): Promise<LinkOutcome> {
+  const others = ctx.known.filter(
+    (o) => o.id !== k.id && o.linkExpiresAt && !o.paid,
+  );
+  const active = others.find(
+    (o) => Date.parse(o.linkExpiresAt!) > ctx.now.getTime(),
+  );
+  const held = await holdForQuote(ctx.db, k.id, active?.id);
+  if (!held.ok) {
+    if (held.error === "sin_lugar") {
+      ctx.effects.unavailable = true;
+      return {
+        error:
+          "Ese lugar se ocupó recién: no hay link. Decíselo en una frase y ofrecé la alternativa más cercana (nearest_alternatives).",
+      };
+    }
+    return {
+      error:
+        held.error === "demasiados_intentos"
+          ? "Ya se le mandaron varios links y ninguno se pagó: usá handoff_to_human para que alguien lo ayude con el pago."
+          : "Esa cotización ya no sirve: cotizá de nuevo con build_quote y preguntá si se la reservás.",
+    };
+  }
+  if (others.length) {
+    const { error } = await ctx.db
+      .from("quotes")
+      .update({ payment_link: null, payment_link_expires_at: null })
+      .in(
+        "id",
+        others.map((o) => o.id),
+      )
+      .eq("status", "sent");
+    if (error) throw new Error(`anular el link anterior: ${error.message}`);
+  }
+  try {
+    const link = await createDepositLink(ctx.db, k.id);
+    if (!link) return { error: "La cotización venció: cotizá de nuevo" };
+    return {
+      url: depositPageUrl(k.id),
+      expiresAt: link.expiresAt,
+      simulated: link.simulated,
+    };
+  } catch (err) {
+    if (!(err instanceof MercadoPagoError)) throw err;
+    Sentry.captureException(err, { tags: { area: "vendedor" } });
+    return {
+      error:
+        "No se pudo armar el link de pago. Decí que se lo pasan en unos minutos y usá handoff_to_human con urgencia alta.",
+    };
+  }
+}
+
+const MAX_PHOTOS = 3;
+
+async function addPhotos(ctx: SellerContext, typeId: string): Promise<number> {
+  const { data } = await strictReads(ctx.db)
+    .from("unit_types")
+    .select("name, photos")
+    .eq("id", typeId)
+    .eq("property_id", ctx.propertyId)
+    .maybeSingle();
+  const paths = z.array(z.string()).catch([]).parse(data?.photos);
+  const fresh = paths
+    .slice(0, MAX_PHOTOS)
+    .map((p) => ({
+      url: `${appUrl()}/r/foto/${p.split("/").map(encodeURIComponent).join("/")}`,
+      caption: data!.name,
+    }))
+    .filter((p) => !ctx.effects.photos.some((x) => x.url === p.url));
+  ctx.effects.photos.push(...fresh);
+  return paths.length;
+}
+
+/**
+ * Lo cotizado ya le llegó a la persona (o quedó en borrador): recién ahí cuenta como cotización
+ * enviada, para los números y para la pauta.
+ */
+export async function registerQuotesSent(ctx: SellerContext): Promise<void> {
+  if (ctx.sandbox) return;
+  for (const q of ctx.effects.quotes) {
+    await track(ctx.db, {
+      orgId: ctx.orgId,
+      propertyId: ctx.propertyId,
+      guestId: ctx.guestId,
+      name: "quote_sent",
+      dedupKey: `quote:${q.id}`,
+      source: "system",
+      channel: ctx.channel,
+      valueCents: q.totalCents,
+      currency: ctx.currency,
+      properties: { quote_id: q.id, by: "ai" },
+    });
+    await enqueueConversions(ctx.db, {
+      event: "quote_sent",
+      orgId: ctx.orgId,
+      propertyId: ctx.propertyId,
+      sourceId: q.id,
+      quoteId: q.id,
+      opportunityId: ctx.opportunityId,
+      guestId: ctx.guestId,
+      valueCents: q.totalCents,
+      currency: ctx.currency,
+    });
+  }
+}
+
 const handlers: Record<string, Handler> = {
   async check_availability(ctx, input) {
     const s = Stay.parse(input);
-    if (s.check_in < ctx.today) return { error: "La fecha de llegada ya pasó" };
+    if (s.check_in < ctx.today) return { error: PAST_DATE };
+    const limit = overLimit(ctx, s);
+    if (limit) return limit;
     const data = await loadStayData(
       ctx.db,
       ctx.propertyId,
@@ -375,12 +710,25 @@ const handlers: Record<string, Handler> = {
     if (options.some((o) => o.ok && !o.verified))
       ctx.effects.needsConfirmation = true;
     const free = options.filter((o) => o.ok).map((o) => o.name);
+    const combined = free.length ? null : combination(ctx, data, s);
+    if (!free.length && !combined) {
+      ctx.effects.unavailable = true;
+      if (ctx.settings.auto_pause.no_availability)
+        autoHandoff(
+          ctx,
+          "Sin disponibilidad para lo que pide",
+          `Pide ${stayLabel(s.check_in, s.check_out)}, ${peopleLabel(s)}, y no hay lugar.`,
+        );
+    }
     return {
+      ...(combined ? { combination: combined } : {}),
       stay: stayLabel(s.check_in, s.check_out),
       nights: nightsBetween(s.check_in, s.check_out),
       available_now: free.length
         ? `Con lugar en estas fechas: ${free.join(", ")}`
-        : "Ninguna unidad con lugar en estas fechas",
+        : combined
+          ? "No entran en una sola unidad, pero sí en la combinación"
+          : "Ninguna unidad con lugar en estas fechas",
       options: options.map((o) => ({
         unit_type_id: o.unitTypeId,
         name: o.name,
@@ -403,13 +751,42 @@ const handlers: Record<string, Handler> = {
         : addDays(s.check_in, -s.window_days);
     const to = addDays(s.check_out, s.window_days);
     const data = await loadStayData(ctx.db, ctx.propertyId, from, to);
-    const alts = nearestAlternatives(
-      data,
-      stayRequest(s),
-      ctx.today,
-      s.window_days,
-    );
+    ctx.effects.unavailable = true;
+    // Si el problema es la estadía mínima, correr la fecha no alcanza: se busca con esas noches.
+    const asked = evaluateStay(data, stayRequest(s), { today: ctx.today });
+    const minNights = asked.every((o) => !o.ok)
+      ? Math.min(
+          ...asked
+            .filter((o) => o.reason === "min_nights" && o.minNights)
+            .map((o) => o.minNights!),
+        )
+      : Infinity;
+    const nights = nightsBetween(s.check_in, s.check_out);
+    const longer = Number.isFinite(minNights) && minNights > nights;
+    const req = {
+      ...stayRequest(s),
+      checkOut: longer ? addDays(s.check_in, minNights) : s.check_out,
+    };
+    const sameStart = longer
+      ? evaluateStay(data, req, { today: ctx.today }).filter((o) => o.ok)
+      : [];
+    const alts = [
+      ...(sameStart.length
+        ? [{ checkIn: req.checkIn, checkOut: req.checkOut, options: sameStart }]
+        : []),
+      ...nearestAlternatives(data, req, ctx.today, s.window_days),
+    ].slice(0, 3);
     return {
+      ...(longer
+        ? {
+            note: `Para esas fechas la estadía mínima es de ${minNights} noches.`,
+          }
+        : {}),
+      ...(alts.length
+        ? {}
+        : {
+            note: "No hay nada cerca de esas fechas. Ofrecé avisarle si se libera un lugar y anotalo con note_for_team (waitlist).",
+          }),
       alternatives: alts.map((a) => ({
         check_in: a.checkIn,
         check_out: a.checkOut,
@@ -427,8 +804,15 @@ const handlers: Record<string, Handler> = {
     const s = Stay.and(
       z.object({ unit_type_id: z.uuid(), rate_plan_id: z.uuid().optional() }),
     ).parse(input);
-    if (s.check_in < ctx.today) return { error: "La fecha de llegada ya pasó" };
-    const q = await createQuote(ctx.db, {
+    if (s.check_in < ctx.today) return { error: PAST_DATE };
+    if (s.children > 0 && s.children_ages?.length !== s.children)
+      return {
+        error:
+          "Faltan las edades de los chicos: preguntalas antes de cotizar, el precio y la política dependen de eso.",
+      };
+    const limit = overLimit(ctx, s);
+    if (limit) return limit;
+    const quoteInput: QuoteInput = {
       ...stayRequest(s),
       orgId: ctx.orgId,
       propertyId: ctx.propertyId,
@@ -439,14 +823,20 @@ const handlers: Record<string, Handler> = {
       opportunityId: ctx.opportunityId,
       createdByType: "ai",
       today: ctx.today,
-    });
-    if (!q.ok)
+      now: ctx.now,
+    };
+    const q = ctx.sandbox
+      ? await simulateQuote(ctx.db, quoteInput)
+      : await createQuote(ctx.db, quoteInput);
+    if (!q.ok) {
+      if (q.reason === "unavailable") ctx.effects.unavailable = true;
       return {
         error:
           q.reason === "unavailable"
             ? `No disponible: ${REASON_TEXT[q.detail ?? ""] ?? q.detail}`
             : "No se pudo cotizar",
       };
+    }
     if (!q.verified) {
       ctx.effects.needsConfirmation = true;
       return {
@@ -455,7 +845,24 @@ const handlers: Record<string, Handler> = {
       };
     }
     ctx.effects.quoteIds.push(q.quoteId);
-    if (ctx.opportunityId) {
+    ctx.effects.quotes.push({
+      id: q.quoteId,
+      unitTypeId: s.unit_type_id,
+      unitType: q.unitType,
+      checkIn: s.check_in,
+      checkOut: s.check_out,
+      adults: s.adults,
+      children: s.children,
+      childrenAges: s.children_ages ?? [],
+      totalCents: q.totalCents,
+      depositCents: q.depositCents,
+      validUntil: q.validUntil,
+      linkExpiresAt: null,
+      paid: false,
+    });
+    if (ctx.settings.quoting.photos === "with_quote")
+      await addPhotos(ctx, s.unit_type_id);
+    if (ctx.opportunityId && !ctx.sandbox) {
       await ctx.db
         .from("opportunities")
         .update({
@@ -470,31 +877,6 @@ const handlers: Record<string, Handler> = {
         .eq("id", ctx.opportunityId);
       await moveStage(ctx, "quoted");
     }
-    await track(ctx.db, {
-      orgId: ctx.orgId,
-      propertyId: ctx.propertyId,
-      guestId: ctx.guestId,
-      name: "quote_sent",
-      dedupKey: `quote:${q.quoteId}`,
-      source: "system",
-      channel: ctx.channel,
-      valueCents: q.totalCents,
-      currency: ctx.currency,
-      properties: { quote_id: q.quoteId, by: "ai" },
-    });
-    await enqueueConversions(ctx.db, {
-      event: "quote_sent",
-      orgId: ctx.orgId,
-      propertyId: ctx.propertyId,
-      sourceId: q.quoteId,
-      quoteId: q.quoteId,
-      opportunityId: ctx.opportunityId,
-      guestId: ctx.guestId,
-      valueCents: q.totalCents,
-      currency: ctx.currency,
-    });
-    // Seguimientos a 24 h, 72 h y 7 días si queda sin seña (docs/AGENTE-VENDEDOR.md).
-    await scheduleQuoteFollowups(ctx.db, q.quoteId).catch(() => null);
     return {
       quote_id: q.quoteId,
       unit_type: q.unitType,
@@ -502,10 +884,19 @@ const handlers: Record<string, Handler> = {
       includes: q.includes,
       stay: stayLabel(s.check_in, s.check_out),
       nights: q.nights,
+      people: peopleLabel(s),
       total: money(ctx, q.totalCents),
+      ...(ctx.settings.quoting.price_format === "total_and_night" &&
+      q.nights > 1
+        ? { per_night: money(ctx, Math.round(q.totalCents / q.nights)) }
+        : {}),
       deposit: money(ctx, q.depositCents),
       deposit_pct: q.depositPct,
-      valid_until: q.validUntil,
+      price_valid_until: dayLabel(
+        localDay(new Date(q.validUntil), ctx.timezone),
+      ),
+      next_step:
+        "Todavía no hay link ni fecha guardada. Mandá la propuesta y cerrá preguntando si se la reservás. El link va recién cuando la persona diga que sí.",
       payment_options: q.paymentOptions.map((p) => ({
         method: p.method,
         total: money(ctx, p.totalCents),
@@ -515,29 +906,108 @@ const handlers: Record<string, Handler> = {
 
   async create_payment_link(ctx, input) {
     const { quote_id } = z.object({ quote_id: z.uuid() }).parse(input);
-    const { data: quote } = await strictReads(ctx.db)
-      .from("quotes")
-      .select("id, availability_verified")
-      .eq("id", quote_id)
-      .eq("property_id", ctx.propertyId)
-      .maybeSingle();
-    if (!quote) return { error: "Cotización desconocida" };
-    if (!quote.availability_verified)
-      return { error: "Disponibilidad no verificada: no mandes link" };
-    const link = await createDepositLink(ctx.db, quote.id);
-    if (!link) return { error: "La cotización venció: cotizá de nuevo" };
+    if (ctx.effects.quoteIds.includes(quote_id))
+      return {
+        error:
+          "Esa cotización es de este mismo turno: la persona todavía no la vio. Mandá la propuesta, preguntá si se la reservás y dejá el link para cuando conteste que sí.",
+      };
+    if (ctx.effects.unavailable)
+      return {
+        error:
+          "En este turno le estás diciendo que algo no se puede: no va ningún link. Ofrecé la alternativa y esperá su respuesta.",
+      };
+    const known = ctx.known.find((k) => k.id === quote_id);
+    if (!known) return { error: "Cotización desconocida: cotizá de nuevo" };
+    if (known.paid)
+      return { error: "Esa seña ya está paga: no mandes otro link" };
+    if (known.validUntil && Date.parse(known.validUntil) <= ctx.now.getTime())
+      return {
+        error:
+          "El precio de esa cotización ya venció: cotizá de nuevo con build_quote y preguntá si se la reservás.",
+      };
+    const link = ctx.sandbox
+      ? simulateLink(ctx, known)
+      : await liveLink(ctx, known);
+    if ("error" in link) return { error: link.error };
     ctx.effects.paymentLinks.push(link.url);
+    ctx.effects.linkedQuoteIds.push(known.id);
+    const reply = {
+      url: link.url,
+      summary: `${known.unitType}, ${stayLabel(known.checkIn, known.checkOut)}, ${peopleLabel(known)}. Total ${money(ctx, known.totalCents)}`,
+      deposit: money(ctx, known.depositCents),
+      held_minutes: HOLD_MINUTES,
+      held_until: localHour(new Date(link.expiresAt), ctx.timezone),
+      note: "Escribí en el mensaje el resumen en una línea, el monto de la seña y el link; que la unidad queda guardada 15 minutos mientras paga y que la reserva queda firme al pagar.",
+    };
+    if (ctx.sandbox) return reply;
     await track(ctx.db, {
       orgId: ctx.orgId,
       propertyId: ctx.propertyId,
       guestId: ctx.guestId,
       name: "payment_link_sent",
-      dedupKey: `paylink:${quote.id}`,
+      dedupKey: `paylink:${known.id}`,
       source: "system",
       channel: ctx.channel,
-      properties: { quote_id: quote.id, simulated: link.simulated },
+      properties: { quote_id: known.id, simulated: link.simulated },
     });
-    return { url: link.url, expires_at: link.expiresAt };
+    return reply;
+  },
+
+  async send_photos(ctx, input) {
+    const { unit_type_id } = z.object({ unit_type_id: z.uuid() }).parse(input);
+    if (ctx.settings.quoting.photos === "never")
+      return { error: "El alojamiento no manda fotos por acá." };
+    const n = await addPhotos(ctx, unit_type_id);
+    return n
+      ? { ok: true, note: "Las fotos salen junto con tu mensaje." }
+      : {
+          error:
+            "No hay fotos cargadas de esa unidad: decí que se las pasan y derivá.",
+        };
+  },
+
+  async note_for_team(ctx, input) {
+    const n = z
+      .object({
+        kind: z.enum(["early_check_in", "late_check_out", "waitlist", "other"]),
+        text: z.string().trim().min(3).max(400),
+      })
+      .parse(input);
+    if (!ctx.sandbox) {
+      // Si ya había un pedido igual abierto en esta charla, se actualiza en vez de repetirlo.
+      const ref = `conversation:${ctx.conversationId}:${n.kind}`;
+      const { data: open } = await strictReads(ctx.db)
+        .from("tasks")
+        .select("id")
+        .eq("property_id", ctx.propertyId)
+        .eq("source_ref", ref)
+        .eq("status", "open")
+        .limit(1)
+        .maybeSingle();
+      const { error } = open
+        ? await ctx.db
+            .from("tasks")
+            .update({ details: n.text })
+            .eq("id", open.id)
+        : await ctx.db.from("tasks").insert({
+            org_id: ctx.orgId,
+            property_id: ctx.propertyId,
+            type: n.kind === "waitlist" ? "sales_followup" : "request",
+            title: NOTE_TITLE[n.kind],
+            details: n.text,
+            priority: "normal",
+            origin: "message",
+            source_ref: ref,
+          });
+      if (error) throw new Error(`nota para el equipo: ${error.message}`);
+    }
+    return {
+      ok: true,
+      note:
+        n.kind === "waitlist"
+          ? "Quedó anotado. Decile que le avisan si se libera un lugar."
+          : "Quedó anotado para recepción. Decile que está sujeto a disponibilidad: no lo prometas.",
+    };
   },
 
   async get_sales_levers(ctx, input) {
@@ -578,6 +1048,7 @@ const handlers: Record<string, Handler> = {
         preferences: z.string().trim().max(300).optional(),
       })
       .parse(input);
+    if (ctx.sandbox) return { ok: true };
     if (!ctx.guestId) return { ok: false };
     const { data: guest } = await ctx.db
       .from("guests")
@@ -631,6 +1102,7 @@ const handlers: Record<string, Handler> = {
       return {
         error: `Falta el motivo. Usá uno de: ${LOST_REASONS.join(", ")}`,
       };
+    if (ctx.sandbox) return { ok: true };
     return (await moveStage(ctx, stage, lost_reason))
       ? { ok: true }
       : { ok: false };
@@ -647,7 +1119,9 @@ const handlers: Record<string, Handler> = {
     ctx.effects.handoff = h;
     return {
       ok: true,
-      note: "Avisale a la persona, en una línea, que en un rato le escribe alguien del equipo.",
+      note: hasPauseText(ctx)
+        ? "El aviso de que sigue una persona lo agrega el sistema: no lo escribas."
+        : "Avisale a la persona, en una línea, que en un rato le escribe alguien del equipo.",
     };
   },
 
@@ -665,6 +1139,7 @@ const handlers: Record<string, Handler> = {
         text: z.string().trim().min(1).max(300),
       })
       .parse(input);
+    if (ctx.sandbox) return { ok: true };
     await track(ctx.db, {
       orgId: ctx.orgId,
       propertyId: ctx.propertyId,
@@ -705,6 +1180,7 @@ const handlers: Record<string, Handler> = {
         text: z.string().trim().min(1).max(300),
       })
       .parse(input);
+    if (ctx.sandbox) return { ok: true };
     if (!ctx.guestId) return { ok: false };
     const kind =
       c.channel === "email" ? "marketing_email" : "marketing_whatsapp";
@@ -766,6 +1242,11 @@ const handlers: Record<string, Handler> = {
         topic: z.string().trim().min(1).max(40).optional(),
       })
       .parse(input);
+    const unknown = {
+      ok: true,
+      note: 'Decile a la persona "dejame confirmarlo y te escribo". No inventes el dato.',
+    };
+    if (ctx.sandbox) return unknown;
     const { data: lastIn } = await ctx.db
       .from("messages")
       .select("id")
@@ -784,10 +1265,7 @@ const handlers: Record<string, Handler> = {
       question: q.question,
       topic: q.topic ?? null,
     });
-    return {
-      ok: true,
-      note: 'Decile a la persona "dejame confirmarlo y te escribo". No inventes el dato.',
-    };
+    return unknown;
   },
 };
 

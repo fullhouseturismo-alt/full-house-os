@@ -47,7 +47,8 @@ async function load(db: Db, now: Date, opts: { propertyId?: string; followupId?:
   q = opts.followupId ? q.eq("id", opts.followupId) : q.lte("due_at", now.toISOString());
   const { data, error } = await q;
   if (error) throw new Error(`reservas web sin terminar: ${error.message}`);
-  return data;
+  // Los de la web siempre tienen cotización.
+  return data.flatMap((f) => (f.quote_id ? [{ ...f, quote_id: f.quote_id }] : []));
 }
 type Row = Awaited<ReturnType<typeof load>>[number];
 

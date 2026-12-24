@@ -1,4 +1,4 @@
-// Fecha guardada mientras se paga la seña en la web: 15 minutos a nombre de esa cotización. Pasa por
+// Fecha guardada mientras se paga la seña (en la web o con el link del vendedor): 15 minutos a nombre de esa cotización. Pasa por
 // el mismo candado que las reservas (hold_inventory en la base), cierra la fecha en los canales y deja
 // anotado desde ya el pedido para reabrirla al vencer. Vencida no ocupa lugar, aunque nadie la borre.
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -47,7 +47,7 @@ export async function holdForQuote(
   // puede no estar más al instante, si la reserva entró justo.
   const { data: q } = await strictReads(db)
     .from("quotes")
-    .select("org_id, property_id, items")
+    .select("org_id, property_id, items, created_by_type")
     .eq("id", quoteId)
     .maybeSingle();
   const stay = Stay.safeParse(q?.items);
@@ -78,7 +78,7 @@ export async function holdForQuote(
       starts_on: s.check_in,
       ends_on: s.check_out,
       expires_at: held.expires_at,
-      source: "web",
+      source: q.created_by_type,
     } as NonNullable<Json>,
   });
   const push = (typeId: string, from: string, to: string, notBefore?: Date) =>

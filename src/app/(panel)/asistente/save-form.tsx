@@ -1,6 +1,6 @@
 "use client";
 // Formulario con aviso de "Guardado" o de error, para las acciones de la pantalla Asistente.
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "./actions";
 
@@ -37,7 +37,16 @@ export function SaveForm({
   return (
     <form
       id={`${testId}-form`}
-      action={run}
+      onSubmit={(e) => {
+        // Con action, React vacía lo escrito también cuando hubo un error.
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => run(data));
+      }}
+      // Un campo mal cargado dentro de un grupo cerrado: se abre para que se vea el aviso.
+      onInvalidCapture={(e) =>
+        (e.target as HTMLElement).closest("details")?.setAttribute("open", "")
+      }
       className={className}
       data-testid={testId}
     >

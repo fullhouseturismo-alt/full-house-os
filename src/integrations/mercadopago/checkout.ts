@@ -1,6 +1,6 @@
 // Link de pago de la seña con Mercado Pago Checkout Pro (API de Orders). En modo real crea una
 // orden con la seña como único ítem, external_reference = id de la cotización y vencimiento igual
-// a la validez de la cotización (en una reserva web, a los 15 minutos que se guarda la fecha); guarda el link y el id de la orden en la cotización. En modo
+// a la validez de la cotización (en una reserva web o del vendedor IA, a los 15 minutos que se guarda la fecha); guarda el link y el id de la orden en la cotización. En modo
 // simulado el link es la página propia /r/pago/{quoteId}.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { activeHold } from "@/domain/pms/hold";
@@ -30,9 +30,13 @@ export type PaymentLink = {
   simulated: boolean;
 };
 
+/** Página propia de la seña: resume la reserva, lleva a Mercado Pago y avisa si el link venció. */
+export const depositPageUrl = (quoteId: string) =>
+  `${appUrl()}/r/pago/${quoteId}`;
+
 /**
- * Crea (o reutiliza) el link de seña de una cotización vigente. En una reserva web el link vale lo
- * mismo que la fecha guardada: sin fecha guardada no hay link.
+ * Crea (o reutiliza) el link de seña de una cotización vigente. En una reserva web o del vendedor
+ * IA el link vale lo mismo que la fecha guardada: sin fecha guardada no hay link.
  */
 export async function createDepositLink(
   raw: Db,
@@ -50,7 +54,8 @@ export async function createDepositLink(
   if (!quote || quote.status === "paid" || quote.status === "expired")
     return null;
   const web = quote.created_by_type === "web";
-  const expiresAt = web
+  const holds = web || quote.created_by_type === "ai";
+  const expiresAt = holds
     ? (await activeHold(db, quote.id))?.expiresAt
     : (quote.valid_until ??
       new Date(Date.now() + 48 * 3_600_000).toISOString());
@@ -62,7 +67,7 @@ export async function createDepositLink(
   const storedIsMock =
     !quote.mp_order_id || quote.mp_order_id.startsWith("MOCK-");
   const sameHold =
-    !web ||
+    !holds ||
     (!!quote.payment_link_expires_at &&
       Date.parse(quote.payment_link_expires_at) === Date.parse(expiresAt));
   if (quote.payment_link && storedIsMock === simulated && sameHold)
@@ -94,7 +99,7 @@ export async function createDepositLink(
     successUrl: `${back}?estado=aprobado`,
     failureUrl: `${back}?estado=rechazado`,
     pendingUrl: `${back}?estado=pendiente`,
-    idempotencySeed: `deposit:${quote.id}:${deposit}${web ? `:${Date.parse(expiresAt)}` : ""}`,
+    idempotencySeed: `deposit:${quote.id}:${deposit}${holds ? `:${Date.parse(expiresAt)}` : ""}`,
   });
   const url = order.checkout_url;
   if (!url)

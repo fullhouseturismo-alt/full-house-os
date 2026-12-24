@@ -5772,7 +5772,7 @@ export type Database = {
           opportunity_id: string | null
           org_id: string
           property_id: string
-          quote_id: string
+          quote_id: string | null
           sent_at: string | null
           skip_reason: string | null
           status: string
@@ -5795,7 +5795,7 @@ export type Database = {
           opportunity_id?: string | null
           org_id: string
           property_id: string
-          quote_id: string
+          quote_id?: string | null
           sent_at?: string | null
           skip_reason?: string | null
           status?: string
@@ -5817,7 +5817,7 @@ export type Database = {
           opportunity_id?: string | null
           org_id?: string
           property_id?: string
-          quote_id?: string
+          quote_id?: string | null
           sent_at?: string | null
           skip_reason?: string | null
           status?: string

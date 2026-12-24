@@ -245,7 +245,7 @@ quotes         id, org_id, property_id, opportunity_id, guest_id, items jsonb, s
                valid_until, payment_options jsonb, availability_verified bool, status (draft | sent | accepted | expired | paid),
                created_by_type (ai | human | web), mp_order_id, payment_link, payment_link_expires_at, mp_past_order_ids text[], hold_count, paid_at, expired_at,
                language (es | en | pt), extras jsonb (reserva web, fuera de total_cents; with_deposit = se suma entero a deposit_cents), attribution jsonb (origen de la visita)
-quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (24h | 72h | 7d | web_2h), due_at,
+quote_followups id, org_id, property_id, quote_id, opportunity_id, conversation_id, guest_id, step (first | second | web_2h; 24h, 72h y 7d quedan solo en datos viejos), due_at,
                status (scheduled | sent | cancelled | skipped | failed), channel contact_channel, cancel_reason
                (guest_replied | paid | opted_out | quote_expired | lost | human_took_over | manual | replaced), skip_reason, body,
                message_id, contact_log_id, sent_at, is_demo; unique (quote_id, step)

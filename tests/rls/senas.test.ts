@@ -661,6 +661,26 @@ describe("transferencia y pago de prueba", () => {
         await import("@/app/r/pago/[quoteId]/actions");
       const form = new FormData();
       form.set("quoteId", quote);
+      const link = (minutes: number) =>
+        db
+          .from("quotes")
+          .update({
+            payment_link: "https://x.test/r/pago/1",
+            payment_link_expires_at: new Date(
+              Date.now() + minutes * 60_000,
+            ).toISOString(),
+          })
+          .eq("id", quote)
+          .throwOnError();
+      // V-36: con el link vencido no se puede pagar.
+      await link(-1);
+      await simulateDepositAction(form);
+      const { count } = await db
+        .from("reservations")
+        .select("id", { count: "exact", head: true })
+        .eq("quote_id", quote);
+      expect(count).toBe(0);
+      await link(15);
       await simulateDepositAction(form);
       const { data: r } = await db
         .from("reservations")

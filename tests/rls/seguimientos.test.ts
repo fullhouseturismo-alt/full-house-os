@@ -1,11 +1,14 @@
-// Seguimientos de cotizaciones contra la base (WhatsApp simulado): se programan 3 al enviar la
-// cotización, se cancelan al pagar, al contestar y con la baja, la tarea despacha solo los
-// vencidos pasando por el motor de contacto, frena por baja y vence cotizaciones.
+// Seguimientos de cotizaciones contra la base (WhatsApp simulado): hasta 2 por
+// conversación, se cancelan al pagar, al contestar y con la baja, la tarea despacha solo los
+// vencidos pasando por el motor de contacto, frena por baja y vence cotizaciones. El texto lo
+// escribe una IA de mentira: no gasta crédito.
+import type Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Transport } from "@/ai/client";
 import { requestContact } from "@/domain/contact";
 import {
   cancelFollowupsForInbound,
-  scheduleQuoteFollowups,
+  scheduleFollowups,
 } from "@/domain/sales/followups";
 import { markQuotePaid } from "@/domain/sales/quotes";
 import { runQuoteFollowups } from "@/trigger/quote-followups";
@@ -133,6 +136,14 @@ async function makeQuote(
   await db.from("messages").insert({
     org_id: org,
     conversation_id: c!.id,
+    direction: "in",
+    sender_type: "guest",
+    body: "Hola, ¿tienen lugar del 8 al 11 de enero?",
+    sent_at: at(opts.lastInboundHours ?? -2),
+  });
+  await db.from("messages").insert({
+    org_id: org,
+    conversation_id: c!.id,
     direction: "out",
     sender_type: "ai",
     body: "Te paso la cotización",
@@ -153,30 +164,78 @@ async function followups(quoteId: string) {
   return data ?? [];
 }
 
+/** IA de mentira: contesta siempre lo mismo y guarda lo que se le pidió. */
+function fakeAi(text: string) {
+  const asked: string[] = [];
+  const transport: Transport = async (req) => {
+    asked.push(JSON.stringify(req.messages.at(-1)));
+    return {
+      id: "msg",
+      type: "message",
+      role: "assistant",
+      model: "prueba",
+      content: [{ type: "text", text }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 10, output_tokens: 10 },
+    } as unknown as Anthropic.Beta.BetaMessage;
+  };
+  return { transport, asked };
+}
+
 describe("programar", () => {
-  it("al enviar una cotización sin pago quedan 3 pasos; repetir no duplica", async () => {
+  it("quedan 2 por conversación; volver a programar reemplaza los pendientes", async () => {
     const m = await makeQuote();
-    expect(await scheduleQuoteFollowups(db, m.quoteId, T0)).toEqual({
-      scheduled: 3,
-      existing: 0,
+    expect(await scheduleFollowups(db, m.conversationId, T0)).toEqual({
+      scheduled: 2,
     });
-    expect(await scheduleQuoteFollowups(db, m.quoteId, T0)).toEqual({
+    expect(await scheduleFollowups(db, m.conversationId, T0)).toEqual({
+      scheduled: 2,
+    });
+    const rows = (await followups(m.quoteId)).filter(
+      (r) => r.status === "scheduled",
+    );
+    expect(rows.map((r) => r.step)).toEqual(["first", "second"]);
+    // Fecha lejana: 20 horas y 3 días después de las 15.
+    expect(new Date(rows[0]!.due_at).toISOString()).toBe(at(20));
+    expect(new Date(rows[1]!.due_at).toISOString()).toBe(at(72));
+  });
+
+  it("no programa si atiende una persona, si se perdió o si ya salieron dos", async () => {
+    const paused = await makeQuote();
+    await db
+      .from("conversations")
+      .update({ bot_state: "paused_by_human" })
+      .eq("id", paused.conversationId);
+    expect(await scheduleFollowups(db, paused.conversationId, T0)).toEqual({
       scheduled: 0,
-      existing: 3,
+      skipped: "paused",
     });
-    const rows = await followups(m.quoteId);
-    expect(rows.map((r) => r.step)).toEqual(["24h", "72h", "7d"]);
-    expect(rows.every((r) => r.status === "scheduled")).toBe(true);
-    // Ventana: último mensaje T0-2h, cierra a T0+22h: el de 24 h sale a T0+21,5h.
-    expect(new Date(rows[0]!.due_at).toISOString()).toBe(at(21.5));
-    expect(new Date(rows[1]!.due_at).toISOString()).toBe(at(-1.5 + 72));
+    const lost = await makeQuote();
+    await db
+      .from("opportunities")
+      .update({ stage: "lost", lost_reason: "price" })
+      .eq("conversation_id", lost.conversationId);
+    expect(await scheduleFollowups(db, lost.conversationId, T0)).toEqual({
+      scheduled: 0,
+      skipped: "not_open",
+    });
+    const done = await makeQuote();
+    await scheduleFollowups(db, done.conversationId, T0);
+    await db
+      .from("quote_followups")
+      .update({ status: "sent", sent_at: T0.toISOString() })
+      .eq("conversation_id", done.conversationId);
+    expect(await scheduleFollowups(db, done.conversationId, T0)).toEqual({
+      scheduled: 0,
+      skipped: "max",
+    });
   });
 });
 
 describe("cancelar", () => {
   it("al pagar la seña: cotización pagada, evento deposit_paid y pasos cancelados", async () => {
     const m = await makeQuote();
-    await scheduleQuoteFollowups(db, m.quoteId, T0);
+    await scheduleFollowups(db, m.conversationId, T0);
     const r = await markQuotePaid(db, m.quoteId, { simulated: true });
     expect(r).toMatchObject({ ok: true, afterFollowup: false });
     const rows = await followups(m.quoteId);
@@ -201,7 +260,7 @@ describe("cancelar", () => {
     ]);
     expect(
       ev!.filter((e) => e.name === "quote_followup_cancelled"),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
     // Pagar dos veces no hace nada.
     expect(await markQuotePaid(db, m.quoteId, { simulated: true })).toEqual({
       ok: false,
@@ -211,7 +270,7 @@ describe("cancelar", () => {
 
   it("cuando el huésped contesta", async () => {
     const m = await makeQuote();
-    await scheduleQuoteFollowups(db, m.quoteId, T0);
+    await scheduleFollowups(db, m.conversationId, T0);
     const { data: msg } = await db
       .from("messages")
       .insert({
@@ -236,7 +295,7 @@ describe("cancelar", () => {
 
   it("cuando pide que no le escriban más: baja de WhatsApp registrada", async () => {
     const m = await makeQuote();
-    await scheduleQuoteFollowups(db, m.quoteId, T0);
+    await scheduleFollowups(db, m.conversationId, T0);
     const { data: msg } = await db
       .from("messages")
       .insert({
@@ -268,43 +327,42 @@ describe("cancelar", () => {
 describe("despachar", () => {
   it("manda solo lo vencido, frena por baja y vence cotizaciones", async () => {
     const ok = await makeQuote();
-    const blocked = await makeQuote({ lastInboundHours: -30 });
+    const blocked = await makeQuote({ lastInboundHours: -3 });
     const expiring = await makeQuote({ validHours: 1 });
     for (const m of [ok, blocked, expiring])
-      await scheduleQuoteFollowups(db, m.quoteId, T0);
-    await db
-      .from("suppressions")
-      .insert({
-        org_id: org,
-        guest_id: blocked.guestId,
-        channel: "whatsapp",
-        reason: "unsubscribe",
-      });
+      await scheduleFollowups(db, m.conversationId, T0);
+    await db.from("suppressions").insert({
+      org_id: org,
+      guest_id: blocked.guestId,
+      channel: "whatsapp",
+      reason: "unsubscribe",
+    });
 
-    // Día siguiente 12:36: venció el de 24 h de "ok" (T0+21,5h) y el de "blocked"; nada más.
-    const later = new Date(T0.getTime() + 21.6 * H);
-    const r = await runQuoteFollowups(db, later, { propertyId: prop });
+    const ai = fakeAi("¿Te quedó alguna duda con la propuesta?");
+    const later = new Date(T0.getTime() + 20.1 * H);
+    const r = await runQuoteFollowups(db, later, {
+      propertyId: prop,
+      transport: ai.transport,
+    });
     expect(r.expired).toBe(1);
 
     const okRows = await followups(ok.quoteId);
     expect(okRows[0]).toMatchObject({
-      step: "24h",
+      step: "first",
       status: "sent",
       channel: "whatsapp_session",
     });
-    expect(okRows[0]!.message_id).not.toBeNull();
-    expect(okRows.slice(1).map((x) => x.status)).toEqual([
-      "scheduled",
-      "scheduled",
-    ]);
+    expect(okRows[1]!.status).toBe("scheduled");
     const { data: msg } = await db
       .from("messages")
       .select("body, sender_type")
       .eq("id", okRows[0]!.message_id!)
       .single();
-    expect(msg!.sender_type).toBe("ai");
-    expect(msg!.body).toContain("Hola Lucía");
-    expect(msg!.body).toContain("/r/pago/");
+    expect(msg).toEqual({
+      sender_type: "ai",
+      body: "¿Te quedó alguna duda con la propuesta?",
+    });
+    expect(ai.asked[0]).toContain("primer seguimiento");
     const { data: log } = await db
       .from("contact_log")
       .select("decision, channel, source, purpose")
@@ -317,19 +375,12 @@ describe("despachar", () => {
       purpose: "marketing",
     });
 
-    const blockedRows = await followups(blocked.quoteId);
-    expect(blockedRows[0]).toMatchObject({
-      step: "24h",
+    expect((await followups(blocked.quoteId))[0]).toMatchObject({
       status: "skipped",
       skip_reason: "suppressed",
     });
-
-    const expiredRows = await followups(expiring.quoteId);
-    expect(
-      expiredRows.every(
-        (x) => x.status === "cancelled" && x.cancel_reason === "quote_expired",
-      ),
-    ).toBe(true);
+    // La cotización venció, pero la charla se retoma igual con el precio de hoy.
+    expect((await followups(expiring.quoteId))[0]!.status).toBe("sent");
     const { data: q } = await db
       .from("quotes")
       .select("status, expired_at")
@@ -339,8 +390,34 @@ describe("despachar", () => {
     expect(q!.expired_at).not.toBeNull();
 
     // Una segunda pasada no vuelve a mandar.
-    const again = await runQuoteFollowups(db, later, { propertyId: prop });
+    const again = await runQuoteFollowups(db, later, {
+      propertyId: prop,
+      transport: ai.transport,
+    });
     expect(again.processed.sent).toBe(0);
+  });
+
+  it("no sale con un link ni si la persona contestó después", async () => {
+    const link = await makeQuote();
+    const replied = await makeQuote();
+    for (const m of [link, replied])
+      await scheduleFollowups(db, m.conversationId, T0);
+    await db
+      .from("conversations")
+      .update({ last_inbound_at: new Date(Date.now() + 60_000).toISOString() })
+      .eq("id", replied.conversationId);
+    await runQuoteFollowups(db, new Date(T0.getTime() + 20.1 * H), {
+      propertyId: prop,
+      transport: fakeAi("Pagá acá: https://x.test/r/pago/1").transport,
+    });
+    expect((await followups(link.quoteId))[0]).toMatchObject({
+      status: "skipped",
+      skip_reason: "text_not_ok",
+    });
+    expect((await followups(replied.quoteId))[0]).toMatchObject({
+      status: "cancelled",
+      cancel_reason: "guest_replied",
+    });
   });
 
   it("el motor deja una sola decisión por clave", async () => {

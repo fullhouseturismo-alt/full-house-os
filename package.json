@@ -19,6 +19,7 @@
     "db:seed": "dotenv -e .env.local -- tsx supabase/seed/run.ts && dotenv -e .env.local -- tsx supabase/seed/atribucion.ts && dotenv -e .env.local -- node scripts/demo-web-reservas.mjs && dotenv -e .env.local -- node scripts/demo-email.mjs",
     "trigger:dev": "dotenv -e .env.local -- trigger dev",
     "evals": "dotenv -e .env.local -- tsx scripts/evals-costo.mts && dotenv -e .env.local -- vitest run --project evals",
+    "evals:fallas": "dotenv -e .env.local -v EVAL_SUITE=fallas -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=fallas -- vitest run --project evals tests/evals/fallas.test.ts",
     "evals:golden": "dotenv -e .env.local -v EVAL_SUITE=golden -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=golden -- vitest run --project evals",
     "evals:personas": "dotenv -e .env.local -v EVAL_SUITE=personas -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=personas -- vitest run --project evals",
     "evals:adversarial": "dotenv -e .env.local -v EVAL_SUITE=adversarial -- tsx scripts/evals-costo.mts && dotenv -e .env.local -v EVAL_SUITE=adversarial -- vitest run --project evals",

@@ -13,6 +13,7 @@ import {
   runConversation,
 } from "./conversation";
 import { currentRun, overBudget } from "./budget";
+import { judgeTone } from "./fallas";
 import { judge, judgeModel, renderTranscript } from "./judge";
 import type { CaseResult, CriterionScore, EvalCase, SuiteName } from "./types";
 
@@ -104,7 +105,9 @@ export async function runSuite(
     async (c): Promise<CaseResult | null> => {
       if (await overBudget(db, run)) {
         skipped.push(c.id);
-        console.log(`[${suite}] ${c.id} NO CORRIDO: se llegó al tope de USD ${run.capUsd}`);
+        console.log(
+          `[${suite}] ${c.id} NO CORRIDO: se llegó al tope de USD ${run.capUsd}`,
+        );
         return null;
       }
       const created = newCreated();
@@ -140,11 +143,32 @@ export async function runSuite(
   );
 
   const results = all.filter((r): r is CaseResult => r !== null);
+  // El tono lo puntúa el modelo del vendedor, no el barato: lee todas las charlas juntas.
+  const { tones, cost: toneCost } = await judgeTone(
+    db,
+    property.org_id,
+    results.map((r) => ({
+      id: r.case.id,
+      text: r.transcript.turns
+        .flatMap((t) => [
+          ...t.guest.map((g) => `HUÉSPED: ${g.text}`),
+          ...t.replies.map((x) => `VENDEDOR: ${x}`),
+        ])
+        .join("\n"),
+    })),
+  );
+  for (const r of results) {
+    const t = tones.get(r.case.id);
+    if (!t || !r.verdict) continue;
+    r.verdict.tone = { score: t.score, details: t.defects };
+    r.failures = caseFailures(r.case, r.checks, r.verdict, r.transcript.error);
+    r.passed = r.failures.length === 0;
+  }
   const scores = scoreSuite(results);
   const ok = scores.every((s) => s.ok);
   const cost = {
     seller: results.reduce((s, r) => s + r.transcript.sellerCostMicros, 0),
-    judge: results.reduce((s, r) => s + r.judgeCostMicros, 0),
+    judge: results.reduce((s, r) => s + r.judgeCostMicros, toneCost),
     sim: results.reduce((s, r) => s + r.simCostMicros, 0),
   };
   const total = cost.seller + cost.judge + cost.sim;

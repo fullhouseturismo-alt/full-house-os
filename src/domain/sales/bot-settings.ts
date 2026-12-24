@@ -22,6 +22,49 @@ export const ReplyDelaySchema = z
   .refine((d) => d.min <= d.max);
 const DEFAULT_REPLY_DELAY = { min: 4, max: 20 };
 
+/** Modelo de pautas que aparece precargado en la pantalla: el hotel lo edita a gusto. */
+export const DEFAULT_GUIDELINES = `Trato cercano, de vos, como alguien del hotel que contesta desde su celular.
+Primero lo que sí hay; lo que no se puede, en una frase.
+Frases cortas. Un solo detalle del lugar por mensaje, el que más le sirva a quien pregunta.`;
+
+/** Cercanía de la fecha consultada: cuanto más cerca, antes sale el seguimiento. */
+export const FOLLOWUP_TIERS = [
+  "today",
+  "days3",
+  "days7",
+  "later",
+  "none",
+] as const;
+export type FollowupTier = (typeof FOLLOWUP_TIERS)[number];
+/** Horas desde el último mensaje hasta el primer y el segundo seguimiento. */
+export const DEFAULT_FOLLOWUP_HOURS: Record<
+  FollowupTier,
+  { first: number; second: number }
+> = {
+  today: { first: 1, second: 6 },
+  days3: { first: 4, second: 20 },
+  days7: { first: 6, second: 22 },
+  later: { first: 20, second: 72 },
+  none: { first: 20, second: 72 },
+};
+const tierHours = (t: FollowupTier) =>
+  z
+    .object({
+      first: z.number().int().min(1).max(72),
+      second: z.number().int().min(2).max(240),
+    })
+    .refine((h) => h.second > h.first)
+    .default(DEFAULT_FOLLOWUP_HOURS[t])
+    .catch(DEFAULT_FOLLOWUP_HOURS[t]);
+const MonthDay = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+
+/** Un grupo de opciones: si algo está mal guardado, ese grupo vuelve al de fábrica y el resto queda. */
+function group<T extends z.ZodRawShape>(shape: T) {
+  const o = z.object(shape);
+  const base = () => o.parse({});
+  return o.default(base as never).catch(base as never);
+}
+
 export const BotSettingsSchema = z.object({
   mode: z.enum(BOT_MODES).default("shadow"),
   assistant_name: z.string().trim().min(1).max(40).default("Sofía"),
@@ -61,6 +104,60 @@ export const BotSettingsSchema = z.object({
       house_phrases: z.array(z.string().max(200)).default([]),
     })
     .default({ formal: false, emojis: false, house_phrases: [] }),
+  /** Pautas de comunicación en texto libre. Vacío: las de fábrica. */
+  guidelines: z.string().trim().max(1500).default("").catch(""),
+  /** Palabras por turno, sin contar el link ni el mensaje fijo. */
+  max_words: z.number().int().min(25).max(150).default(60).catch(60),
+  /** Respuesta reducida: un solo mensaje, directo al precio. */
+  brief: z.boolean().default(false).catch(false),
+  /** Situaciones extra en las que frena y pasa con una persona. */
+  stop_when: z
+    .array(z.string().trim().min(1).max(200))
+    .max(10)
+    .default([])
+    .catch([]),
+  quoting: group({
+    max_options: z.number().int().min(1).max(3).default(1),
+    order: z.enum(["best_fit", "price_asc", "price_desc"]).default("best_fit"),
+    detail: z.enum(["short", "full"]).default("short"),
+    price_format: z.enum(["total", "total_and_night"]).default("total"),
+    /** Qué incluye el precio, en una línea. */
+    includes: z.string().trim().max(200).default(""),
+    taxes: z.enum(["unset", "included", "excluded"]).default("unset"),
+    photos: z.enum(["never", "on_request", "with_quote"]).default("on_request"),
+    /** Qué gana quien reserva directo y no por un portal. */
+    direct_benefit: z.string().trim().max(300).default(""),
+  }),
+  /** Se agrega tal cual a toda cotización. */
+  after_quote_note: z.string().trim().max(300).default("").catch(""),
+  offer_nearest: z.boolean().default(true).catch(true),
+  auto_pause: group({
+    no_availability: z.boolean().default(false),
+    /** Estadías de más de N noches pasan a una persona. null: no frena por eso. */
+    max_nights: z.number().int().min(1).max(60).nullable().default(null),
+  }),
+  pause: group({
+    /** Lo que recibe el huésped cuando el bot frena. Vacío: lo escribe el vendedor. */
+    message: z.string().trim().max(300).default(""),
+    alt_message: z.string().trim().max(300).default(""),
+    alt_when: z.enum(["off_hours", "low_season"]).default("off_hours"),
+    office_from: z.number().int().min(0).max(23).default(9),
+    office_to: z.number().int().min(1).max(24).default(21),
+    season_from: MonthDay.default("05-01"),
+    season_to: MonthDay.default("06-30"),
+  }),
+  followups: group({
+    enabled: z.boolean().default(true),
+    from: z.number().int().min(6).max(20).default(9),
+    to: z.number().int().min(10).max(23).default(21),
+    today: tierHours("today"),
+    days3: tierHours("days3"),
+    days7: tierHours("days7"),
+    later: tierHours("later"),
+    none: tierHours("none"),
+  }),
+  /** Horas sin actividad del equipo después de las que el bot vuelve solo. */
+  human_pause_hours: z.number().int().min(1).max(168).default(12).catch(12),
 });
 
 export type BotSettings = z.infer<typeof BotSettingsSchema>;
@@ -72,15 +169,33 @@ export function botSettingsFrom(settings: unknown): BotSettings {
       ? (settings as Record<string, unknown>).bot
       : undefined;
   const parsed = BotSettingsSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : BotSettingsSchema.parse({});
+  const s = parsed.success ? parsed.data : BotSettingsSchema.parse({});
+  // Sin beneficio propio, vale el que ya muestra la web de reservas.
+  const web = (settings as { booking_engine?: { benefit?: unknown } } | null)
+    ?.booking_engine?.benefit;
+  if (!s.quoting.direct_benefit && typeof web === "string")
+    s.quoting = { ...s.quoting, direct_benefit: web.trim().slice(0, 300) };
+  return s;
 }
 
-/** Horas sin actividad humana después de las que el bot vuelve solo a la conversación. */
-export const HUMAN_PAUSE_HOURS = 12;
+/** Texto de pausa que toca ahora: el alternativo fuera de horario o en temporada baja, según se eligió. */
+export function pauseMessage(
+  p: BotSettings["pause"],
+  local: { hour: number; monthDay: string },
+): string {
+  if (!p.alt_message) return p.message;
+  const alt =
+    p.alt_when === "off_hours"
+      ? local.hour < p.office_from || local.hour >= p.office_to
+      : p.season_from <= p.season_to
+        ? local.monthDay >= p.season_from && local.monthDay <= p.season_to
+        : local.monthDay >= p.season_from || local.monthDay <= p.season_to;
+  return alt ? p.alt_message : p.message;
+}
 
 /**
  * Modo que corresponde a esta conversación: el forzado en la conversación manda sobre el del
- * alojamiento. Si una persona tomó el control y no pasaron 12 horas, el bot no responde.
+ * alojamiento. Si una persona tomó el control y no pasaron las horas de pausa, el bot no responde.
  */
 export function effectiveMode(
   propertyMode: BotMode,
@@ -90,6 +205,7 @@ export function effectiveMode(
     last_human_at: string | null;
   },
   now: Date = new Date(),
+  pauseHours = 12,
 ): { mode: BotMode; resumeBot: boolean } {
   const base = conversation.bot_mode_override ?? propertyMode;
   if (conversation.bot_state === "handoff_requested")
@@ -98,7 +214,7 @@ export function effectiveMode(
     const last = conversation.last_human_at
       ? Date.parse(conversation.last_human_at)
       : 0;
-    if (now.getTime() - last < HUMAN_PAUSE_HOURS * 3_600_000)
+    if (now.getTime() - last < pauseHours * 3_600_000)
       return { mode: "off", resumeBot: false };
     return { mode: base, resumeBot: true };
   }

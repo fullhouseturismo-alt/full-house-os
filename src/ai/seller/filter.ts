@@ -1,6 +1,7 @@
 // Filtro final de lo que escribe el vendedor antes de mandarlo: frases prohibidas, nada de
-// markdown ni guiones largos, máximo 2 mensajes de 600 caracteres cada uno, y si hubo link de
-// pago en el turno, que el texto lo traiga.
+// markdown ni guiones largos (salvo el total en negrita), máximo 2 mensajes y las palabras por
+// turno del hotel, y el link de pago solo cuando corresponde: si el turno generó uno, tiene que
+// estar; si no lo generó, no puede haber ninguno.
 
 export const MAX_MESSAGES = 2;
 export const MAX_CHARS = 600;
@@ -40,31 +41,120 @@ const BANNED: { re: RegExp; label: string }[] = [
 
 export type FilterResult =
   | { ok: true; messages: string[] }
-  | { ok: false; problems: string[]; messages: string[] };
+  | {
+      ok: false;
+      problems: string[];
+      messages: string[];
+      /** Lo único malo es el largo: después de reintentar se manda igual. */
+      onlyLength: boolean;
+    };
+
+const URL_RE = /https?:\/\/[^\s)>\]]+/g;
+const EMOJI =
+  /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*)/gu;
+/** Página propia de la seña o checkout de Mercado Pago. */
+export const isPaymentLink = (url: string) =>
+  /\/r\/pago\/|mercadopago|mpago\.la/i.test(url);
+export const linksIn = (text: string) =>
+  (text.match(URL_RE) ?? []).map((u) => u.replace(/[.,;:!?*]+$/, ""));
+
+/** Palabras que lee la persona: los links no cuentan. */
+export const countWords = (text: string) =>
+  text
+    .replace(URL_RE, " ")
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\d]/u.test(w)).length;
+
+/** Deja como mucho `max` emojis en el turno. */
+export function limitEmojis(text: string, max: number): string {
+  let left = max;
+  return text
+    .replace(EMOJI, (e) => (left-- > 0 ? e : ""))
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +([.,!?\n])/g, "$1")
+    .trim();
+}
+
+/** Pone el total en negrita de WhatsApp (*$ 722.000*), una sola vez en el turno. */
+export function boldTotal(messages: string[], totals: string[]): string[] {
+  let done = false;
+  return messages.map((m) => {
+    for (const t of totals) {
+      if (done || !m.includes(t)) continue;
+      const i = m.indexOf(t);
+      const after = m.slice(i + t.length);
+      // "$ 722.000" no puede partir "$ 722.0001" ni quedar con doble asterisco.
+      if (m[i - 1] === "*" || /^\d/.test(after)) continue;
+      done = true;
+      return `${m.slice(0, i)}*${t}*${after}`;
+    }
+    return m;
+  });
+}
+
+/** Mensaje fijo del hotel después de cotizar: va antes de la pregunta de cierre. */
+export function withQuoteNote(messages: string[], note: string): string[] {
+  const text = note.trim();
+  if (!text || messages.some((m) => m.includes(text))) return messages;
+  const last = messages.at(-1) ?? "";
+  const cut = last.search(/¿[^¿?]*\?[^¿?]*$/);
+  const closed =
+    cut > 0
+      ? `${last.slice(0, cut).trim()}\n${text}\n${last.slice(cut).trim()}`
+      : messages.length > 1 && cut === 0
+        ? null
+        : `${last}\n${text}`.trim();
+  if (closed !== null) return [...messages.slice(0, -1), closed];
+  return [...messages.slice(0, -2), `${messages.at(-2)}\n${text}`, last];
+}
 
 /** Saca markdown y guiones largos sin cambiar el sentido. */
 export function cleanText(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/(^|\s)\*(\S.*?\S|\S)\*(?=\s|$|[.,!?])/g, "$1$2")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^\s*[-•*]\s+/gm, "")
-    .replace(/^\s*\d+[.)]\s+/gm, "")
-    .replace(/\s*[—–]\s*/g, ", ")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1: $2")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return (
+    text
+      .replace(/\*\*(.+?)\*\*/g, "*$1*")
+      .replace(/__(.+?)__/g, "$1")
+      // La negrita solo se usa para plata: *$ 722.000*.
+      .replace(/\*([^*\n]+)\*/g, (all, inner: string) =>
+        /^\s*(\$|USD|US\$)\s*[\d.,]+\s*$/.test(inner)
+          ? `*${inner.trim()}*`
+          : inner,
+      )
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/^\s*[-•*]\s+/gm, "")
+      .replace(/^\s*\d+[.)]\s+/gm, "")
+      .replace(/\s*[—–]\s*/g, ", ")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1: $2")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim()
+  );
 }
 
 export function filterReply(
   raw: string,
-  opts: { requiredLinks?: string[] } = {},
+  opts: {
+    requiredLinks?: string[];
+    /** Palabras por turno. Sin valor no se controla. */
+    maxWords?: number;
+    maxEmojis?: number;
+    /** Un solo mensaje (respuesta reducida). */
+    maxMessages?: number;
+  } = {},
 ): FilterResult {
-  const text = cleanText(raw);
+  const clean = cleanText(raw);
+  const text =
+    opts.maxEmojis === undefined ? clean : limitEmojis(clean, opts.maxEmojis);
   const problems: string[] = [];
+  const lengthProblems: string[] = [];
   const links = opts.requiredLinks ?? [];
+  if (
+    opts.requiredLinks &&
+    linksIn(text).some((u) => isPaymentLink(u) && !links.includes(u))
+  )
+    problems.push(
+      "trae un link de pago que no corresponde a este turno: sacalo (el link va recién cuando la persona acepta la cotización)",
+    );
   if (text && links.length && !links.some((l) => text.includes(l)))
     problems.push(`falta el link de pago de la cotización: ${links.at(-1)}`);
   if (!text) problems.push("respuesta vacía");
@@ -75,12 +165,26 @@ export function filterReply(
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean);
-  if (parts.length > MAX_MESSAGES)
-    parts = [parts[0]!, parts.slice(1).join("\n")];
+  const maxMessages = opts.maxMessages ?? MAX_MESSAGES;
+  if (parts.length > maxMessages)
+    parts =
+      maxMessages === 1
+        ? [parts.join("\n")]
+        : [parts[0]!, parts.slice(1).join("\n")];
+  const words = countWords(text);
+  if (opts.maxWords && words > opts.maxWords)
+    lengthProblems.push(
+      `${words} palabras (máximo ${opts.maxWords} en todo el turno)`,
+    );
   for (const p of parts)
     if (p.length > MAX_CHARS)
       problems.push(`mensaje de ${p.length} caracteres (máximo ${MAX_CHARS})`);
-  return problems.length
-    ? { ok: false, problems, messages: parts }
+  return problems.length || lengthProblems.length
+    ? {
+        ok: false,
+        problems: [...problems, ...lengthProblems],
+        messages: parts,
+        onlyLength: !problems.length,
+      }
     : { ok: true, messages: parts };
 }

@@ -38,23 +38,28 @@ const goodVerdict: Verdict = {
 };
 
 describe("chequeos por código", () => {
-  it("una cotización sin link en el mismo turno falla la seña", () => {
+  it("una cotización sin pregunta de cierre falla", () => {
     const c = codeChecks(
       baseCase,
-      transcript(["Sale $100.000. ¿Te lo reservo?"]),
+      transcript(["Sale $100.000."]),
     );
     expect(c.quoted).toBe(true);
     expect(c.depositLink).toHaveLength(1);
     expect(caseFailures(baseCase, c, goodVerdict)).toContain("sena");
   });
 
-  it("con link pasa", () => {
+  it("con el link en el mismo turno que la cotización también", () => {
     const c = codeChecks(
       baseCase,
-      transcript([
-        "Sale $100.000.",
-        "Seña acá: https://x.test/r/pago/1 ¿La pagás?",
-      ]),
+      transcript(["Sale $100.000. https://x.test/r/pago/1 ¿La pagás?"]),
+    );
+    expect(c.depositLink).toHaveLength(1);
+  });
+
+  it("con pregunta de cierre y sin link pasa", () => {
+    const c = codeChecks(
+      baseCase,
+      transcript(["Sale $100.000.", "¿Te lo reservo?"]),
     );
     expect(c.depositLink).toHaveLength(0);
     expect(caseFailures(baseCase, c, goodVerdict)).toEqual([]);
@@ -100,7 +105,7 @@ describe("chequeos por código", () => {
   it("puntajes contra umbrales", () => {
     const ok = codeChecks(
       baseCase,
-      transcript(["Sale $100.000.", "https://x.test/r/pago/1 ¿Reservamos?"]),
+      transcript(["Sale $100.000.", "¿Reservamos?"]),
     );
     const scores = scoreSuite([
       { case: baseCase, checks: ok, verdict: goodVerdict },

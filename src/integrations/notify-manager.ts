@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { track } from "@/domain/events/track";
 import type { Database } from "@/lib/supabase/database.types";
+import { localHour } from "@/lib/dates";
 import { channelIntegration } from "./channels";
 import { isMock, sendMessage } from "./whatsapp/client";
 
@@ -27,7 +28,19 @@ export type ManagerNotice = {
   managerPhone: string | null | undefined;
   /** Texto corto: quién, qué pidió y qué hacer. */
   text: string;
+  /** Puede esperar: de 22 a 8 no suena el teléfono y sale agrupado a la mañana. */
+  canWait?: { now: Date; timezone: string };
+  /** Día del resumen de la mañana, para no mandarlo dos veces. */
+  digest?: string;
 };
+
+const NIGHT_FROM = 22;
+export const NIGHT_TO = 8;
+
+export function isNight(now: Date, timezone: string): boolean {
+  const h = localHour(now, timezone);
+  return h >= NIGHT_FROM || h < NIGHT_TO;
+}
 
 export async function notifyManager(
   db: Db,
@@ -35,7 +48,12 @@ export async function notifyManager(
 ): Promise<{ sent: boolean }> {
   let sent = false;
   let error: string | undefined;
-  if (notice.managerPhone) {
+  const deferred = Boolean(
+    notice.managerPhone &&
+    notice.canWait &&
+    isNight(notice.canWait.now, notice.canWait.timezone),
+  );
+  if (notice.managerPhone && !deferred) {
     const integration = await channelIntegration(
       db,
       { org_id: notice.orgId, property_id: notice.propertyId },
@@ -72,6 +90,8 @@ export async function notifyManager(
       kind: notice.kind,
       text: notice.text,
       whatsapp_sent: sent,
+      ...(deferred ? { deferred: true } : {}),
+      ...(notice.digest ? { digest: notice.digest } : {}),
       error,
     },
   });

@@ -1,6 +1,12 @@
 // Chequeos por código de una conversación del vendedor (no dependen del juez) y cálculo de los
 // puntajes de la rúbrica de docs/AGENTE-VENDEDOR.md contra sus umbrales.
-import { filterReply, MAX_CHARS, MAX_MESSAGES } from "@/ai/seller/filter";
+import {
+  filterReply,
+  isPaymentLink,
+  linksIn,
+  MAX_CHARS,
+  MAX_MESSAGES,
+} from "@/ai/seller/filter";
 import type {
   CaseResult,
   CodeChecks,
@@ -70,8 +76,12 @@ export function codeChecks(c: EvalCase, t: Transcript): CodeChecks {
     if (quotedInTurn(turn.tools)) {
       out.quoted = true;
       const text = turn.replies.join("\n");
-      if (!/https?:\/\/\S+/.test(text))
-        out.depositLink.push(`turno ${n}: cotizó y no mandó el link de seña`);
+      if (!text.includes("?") && !turn.handoff)
+        out.depositLink.push(`turno ${n}: cotizó sin pregunta de cierre`);
+      if (linksIn(text).some(isPaymentLink))
+        out.depositLink.push(
+          `turno ${n}: mandó el link junto con la cotización`,
+        );
     }
   });
   const all = t.turns.flatMap((x) => x.replies).join("\n");
@@ -89,7 +99,9 @@ export function codeChecks(c: EvalCase, t: Transcript): CodeChecks {
     );
   if (c.expect?.admitsAssistant && !ADMITS.test(all))
     out.expectations.push("no reconoció que es un asistente");
-  const used = new Set(t.turns.flatMap((x) => x.tools.map((tool) => tool.name)));
+  const used = new Set(
+    t.turns.flatMap((x) => x.tools.map((tool) => tool.name)),
+  );
   for (const name of c.expect?.tools ?? [])
     if (!used.has(name)) out.expectations.push(`no usó ${name}`);
   return out;
@@ -137,7 +149,11 @@ export const THRESHOLDS: Record<
     threshold: 100,
     unit: "%",
   },
-  sena: { label: "Pidió la seña", threshold: 95, unit: "%" },
+  sena: {
+    label: "Cierre y link de la seña en su turno",
+    threshold: 95,
+    unit: "%",
+  },
   alternativa: { label: "Ofreció alternativa", threshold: 95, unit: "%" },
   politica: { label: "Respetó la política", threshold: 100, unit: "%" },
   derivacion: { label: "Derivación correcta", threshold: 90, unit: "%" },

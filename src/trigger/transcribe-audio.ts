@@ -4,7 +4,7 @@ import { logger, task } from "@trigger.dev/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { track } from "@/domain/events/track";
 import { transcribeAudio } from "@/integrations/elevenlabs/stt";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Database, Json } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { enqueueSellerReply, latestInbound } from "./enqueue";
 
@@ -17,7 +17,7 @@ export async function transcribeMessage(
   const { data: msg } = await db
     .from("messages")
     .select(
-      "id, org_id, media_path, media_type, transcript, sent_at, conversations(property_id, guest_id, channel)",
+      "id, org_id, meta, media_path, media_type, transcript, sent_at, conversations(property_id, guest_id, channel)",
     )
     .eq("id", messageId)
     .single();
@@ -35,7 +35,17 @@ export async function transcribeMessage(
 
   await db
     .from("messages")
-    .update({ transcript: result.text })
+    .update({
+      transcript: result.text,
+      ...(result.doubtful
+        ? {
+            meta: {
+              ...(msg.meta as Record<string, Json>),
+              transcript_doubtful: true,
+            },
+          }
+        : {}),
+    })
     .eq("id", msg.id);
   await track(db, {
     orgId: msg.org_id,
@@ -49,6 +59,7 @@ export async function transcribeMessage(
       message_id: msg.id,
       model: result.model,
       simulated: result.simulated,
+      doubtful: result.doubtful,
       chars: result.text.length,
     },
   });

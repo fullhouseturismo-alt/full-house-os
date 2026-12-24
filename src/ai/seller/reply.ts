@@ -1,8 +1,10 @@
 // Un turno del vendedor IA en una conversación: decide si le toca responder (modo, pausa por
-// persona, tope de gasto, audio sin transcribir), arma el contexto, corre el bucle de
-// herramientas (máximo 6 vueltas), filtra la salida y, según el modo, deja borrador o envía.
+// persona, tope de gasto, audio sin transcribir, bucle), arma el contexto, le pide la respuesta a
+// compose.ts y, según el modo, deja borrador o envía.
+import * as Sentry from "@sentry/nextjs";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import {
   botSettingsFrom,
   effectiveMode,
@@ -11,21 +13,13 @@ import {
   type BotSettings,
 } from "@/domain/sales/bot-settings";
 import { addDays } from "@/domain/booking/stay";
-import {
-  callClaude,
-  modelFor,
-  withinAiBudget,
-  type Transport,
-} from "@/ai/client";
-import {
-  SELLER_PROMPT_VERSION,
-  sellerStatePrompt,
-  sellerStaticPrompt,
-  type PropertyFacts,
-} from "@/ai/prompts/seller";
+import { withinAiBudget, type Transport } from "@/ai/client";
+import { SELLER_PROMPT_VERSION, type PropertyFacts } from "@/ai/prompts/seller";
+import { scheduleFollowups } from "@/domain/sales/followups";
 import {
   channelIntegration,
   sendToConversation,
+  type SendContent,
 } from "@/integrations/channels";
 import { notifyManager } from "@/integrations/notify-manager";
 import { markReadWithTyping } from "@/integrations/whatsapp/client";
@@ -33,20 +27,29 @@ import { CONVERSATION_CHANNEL, OPPORTUNITY_STAGE } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import type { Database } from "@/lib/supabase/database.types";
-import { filterReply } from "./filter";
-import { failureText, readFailure } from "./read-failure";
+import { calendarText } from "./calendar";
 import {
+  composeReply,
+  localDate,
+  localNow,
+  quoteLine,
+  SLOW_TEXT,
+  type Composed,
+  type MessageParam,
+} from "./compose";
+import { usableFirstName } from "./names";
+import { guestLang, readFailure } from "./read-failure";
+import {
+  dayLabel,
   emptyEffects,
-  runSellerTool,
-  SELLER_TOOLS,
+  registerQuotesSent,
+  type KnownQuote,
   type SellerContext,
 } from "./tools";
 import { strictReads } from "@/lib/supabase/strict-reads";
 
 type Db = SupabaseClient<Database>;
-type MessageParam = Anthropic.Beta.BetaMessageParam;
 
-export const MAX_TOOL_ROUNDS = 6;
 const HISTORY_LIMIT = 40;
 const MAX_IMAGES = 2;
 
@@ -56,11 +59,40 @@ const COPILOT_SAFE = new Set([
   "nearest_alternatives",
   "build_quote",
   "create_payment_link",
+  "send_photos",
+  "note_for_team",
   "get_sales_levers",
   "update_guest_profile",
   "set_opportunity_stage",
   "log_objection",
 ]);
+
+/** Gasto de IA por conversación en 7 días: aviso y corte, en millonésimas de dólar. */
+export const COST_ALERT_MICROS = 500_000;
+export const COST_CAP_MICROS = 1_000_000;
+
+/** Bucle: el mismo mensaje 3 veces seguidas, o un ritmo que una persona no puede seguir. */
+export function looksLikeLoop(
+  rows: {
+    direction: string;
+    sender_type: string;
+    body: string | null;
+    sent_at: string;
+  }[],
+  now: Date,
+): boolean {
+  const texts = rows
+    .filter((m) => m.direction === "in")
+    .slice(-3)
+    .map((m) => (m.body ?? "").trim().toLowerCase());
+  if (texts.length === 3 && texts[0]!.length > 3 && new Set(texts).size === 1)
+    return true;
+  const since = now.getTime() - 10 * 60_000;
+  return (
+    rows.filter((m) => m.sender_type === "ai" && Date.parse(m.sent_at) > since)
+      .length >= 20
+  );
+}
 
 export type TurnOutcome =
   | {
@@ -71,7 +103,9 @@ export type TurnOutcome =
         | "budget"
         | "waiting_transcript"
         | "not_found"
-        | "superseded";
+        | "superseded"
+        | "loop"
+        | "cost_cap";
     }
   | {
       status: "drafted" | "sent";
@@ -89,27 +123,6 @@ export type TurnOptions = {
   /** Si llega, el turno solo corre si este sigue siendo el último mensaje entrante (agrupar mensajes). */
   triggerMessageId?: string;
 };
-
-function localDate(now: Date, tz: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-
-function localNow(now: Date, tz: string): string {
-  return new Intl.DateTimeFormat("es-AR", {
-    timeZone: tz,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(now);
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -229,7 +242,7 @@ export async function loadFacts(
   };
 }
 
-type HistoryRow = {
+export type HistoryRow = {
   id: string;
   direction: string;
   sender_type: string;
@@ -238,10 +251,21 @@ type HistoryRow = {
   media_path: string | null;
   transcript: string | null;
   draft_status: string | null;
+  meta: unknown;
+};
+
+const metaOf = (m: { meta: unknown }) =>
+  z.record(z.string(), z.unknown()).catch({}).parse(m.meta);
+
+const MEDIA_LABEL: Record<string, string> = {
+  image: "Imagen",
+  sticker: "Sticker",
+  video: "Video",
+  document: "Documento",
 };
 
 /** Historial para Claude: mensajes del huésped como user y del hotel como assistant. */
-async function buildHistory(
+export async function buildHistory(
   db: Db,
   rows: HistoryRow[],
 ): Promise<MessageParam[]> {
@@ -268,7 +292,7 @@ async function buildHistory(
     if (m.media_type === "audio")
       blocks.push({
         type: "text",
-        text: `[Audio] ${m.transcript ?? "(sin transcribir)"}`,
+        text: `[Audio${metaOf(m).transcript_doubtful ? ", transcripción dudosa" : ""}] ${m.transcript ?? "(sin transcribir)"}`,
       });
     if (
       m.media_type === "image" &&
@@ -297,7 +321,7 @@ async function buildHistory(
     } else if (m.media_type && m.media_type !== "audio")
       blocks.push({
         type: "text",
-        text: `[${m.media_type === "image" ? "Imagen" : "Archivo"}]`,
+        text: `[${MEDIA_LABEL[m.media_type] ?? "Archivo"}]`,
       });
     if (m.body) blocks.push({ type: "text", text: m.body });
     if (!blocks.length) continue;
@@ -310,12 +334,176 @@ async function buildHistory(
   return out;
 }
 
-function textOf(message: Anthropic.Beta.BetaMessage): string {
-  return message.content
-    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("\n\n")
-    .trim();
+/** Lo que el vendedor sabe de la persona. El nombre de WhatsApp solo si parece un nombre. */
+export function guestLine(
+  g: {
+    first_name: string | null;
+    display_name: string | null;
+    city: string | null;
+    children_ages: number[] | null;
+    has_pets: boolean | null;
+    stays_count: number;
+  } | null,
+): string {
+  if (!g) return "desconocido, sin nombre";
+  const name = usableFirstName(g.first_name) ?? usableFirstName(g.display_name);
+  return [
+    name ? `se llama ${name}` : "sin nombre: no uses ninguno",
+    g.city ? `de ${g.city}` : null,
+    g.stays_count ? `ya se hospedó ${g.stays_count} veces` : "primera vez",
+    g.has_pets ? "viaja con mascota" : null,
+    g.children_ages?.length
+      ? `chicos de ${g.children_ages.join(", ")} años`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+const QuoteItems = z.object({
+  unit_type_id: z.string().nullish(),
+  unit_type: z.string(),
+  check_in: z.string(),
+  check_out: z.string(),
+  adults: z.number(),
+  children: z.number().default(0),
+  children_ages: z.array(z.number()).nullish(),
+});
+
+/** Últimas cotizaciones del vendedor que la persona recibió en los últimos 30 días. */
+export async function knownQuotes(
+  db: Db,
+  guestId: string | null,
+  propertyId: string,
+  history: HistoryRow[],
+  now: Date,
+): Promise<KnownQuote[]> {
+  if (!guestId) return [];
+  const { data } = await strictReads(db)
+    .from("quotes")
+    .select(
+      "id, items, total_cents, deposit_cents, valid_until, payment_link_expires_at, status",
+    )
+    .eq("guest_id", guestId)
+    .eq("property_id", propertyId)
+    .eq("created_by_type", "ai")
+    .gte("created_at", new Date(now.getTime() - 30 * 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(5);
+  // Las de un borrador descartado nunca le llegaron.
+  const discarded = new Set(
+    history
+      .filter((m) => m.draft_status === "rejected")
+      .flatMap((m) => z.array(z.string()).catch([]).parse(metaOf(m).quote_ids)),
+  );
+  return (data ?? []).flatMap((q) => {
+    const i = QuoteItems.safeParse(q.items);
+    if (!i.success || discarded.has(q.id)) return [];
+    return [
+      {
+        id: q.id,
+        unitTypeId: i.data.unit_type_id ?? null,
+        unitType: i.data.unit_type,
+        checkIn: i.data.check_in,
+        checkOut: i.data.check_out,
+        adults: i.data.adults,
+        children: i.data.children,
+        childrenAges: i.data.children_ages ?? [],
+        totalCents: Number(q.total_cents),
+        depositCents: Number(q.deposit_cents),
+        validUntil: q.valid_until,
+        linkExpiresAt: q.payment_link_expires_at,
+        paid: q.status === "paid",
+      },
+    ];
+  });
+}
+
+/** Reserva vigente o próxima: con ella el vendedor pasa a modo estadía. */
+async function currentReservation(
+  db: Db,
+  guestId: string | null,
+  propertyId: string,
+  today: string,
+): Promise<string | null> {
+  if (!guestId) return null;
+  const { data } = await strictReads(db)
+    .from("reservations")
+    .select("status, check_in, check_out, unit_types(name)")
+    .eq("guest_id", guestId)
+    .eq("property_id", propertyId)
+    .in("status", ["confirmed", "checked_in"])
+    .gte("check_out", today)
+    .order("check_in")
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  return `sí, ${data.unit_types?.name ?? "una unidad"}, del ${dayLabel(data.check_in)} al ${dayLabel(data.check_out)}, ${data.status === "checked_in" ? "está alojada ahora" : "confirmada, todavía no llegó"}`;
+}
+
+/** Gasto de IA de esta conversación en los últimos 7 días. */
+async function conversationCost(
+  db: Db,
+  conversationId: string,
+  now: Date,
+): Promise<number> {
+  const { data } = await db
+    .from("ai_runs")
+    .select("cost_micros")
+    .eq("conversation_id", conversationId)
+    .gte("created_at", new Date(now.getTime() - 7 * 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1000);
+  return (data ?? []).reduce((s, r) => s + Number(r.cost_micros), 0);
+}
+
+/** ¿Escribió de nuevo el huésped (solo si `checkGuest`) o tomó la charla una persona? */
+async function overtaken(
+  db: Db,
+  conversationId: string,
+  lastInAt: string | null,
+  started: Date,
+  checkGuest: boolean,
+): Promise<boolean> {
+  const guest =
+    checkGuest && lastInAt
+      ? db
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .eq("conversation_id", conversationId)
+          .eq("direction", "in")
+          .gt("sent_at", lastInAt)
+      : null;
+  const [g, h, c] = await Promise.all([
+    guest,
+    db
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId)
+      .eq("direction", "out")
+      .eq("sender_type", "human")
+      .gt("created_at", started.toISOString()),
+    db
+      .from("conversations")
+      .select("bot_state")
+      .eq("id", conversationId)
+      .maybeSingle(),
+  ]);
+  return Boolean(
+    g?.count || h.count || c.data?.bot_state === "paused_by_human",
+  );
+}
+
+/** El turno no salió: lo cotizado no le llegó a nadie y el link que se armó no cuenta como mandado. */
+async function dropQuotes(db: Db, ctx: SellerContext): Promise<void> {
+  if (ctx.effects.quoteIds.length)
+    await db.from("quotes").delete().in("id", ctx.effects.quoteIds);
+  if (ctx.effects.linkedQuoteIds.length)
+    await db
+      .from("quotes")
+      .update({ payment_link: null, payment_link_expires_at: null })
+      .in("id", ctx.effects.linkedQuoteIds)
+      .eq("status", "sent");
 }
 
 export async function runSellerTurn(
@@ -327,7 +515,7 @@ export async function runSellerTurn(
   const { data: conv } = await db
     .from("conversations")
     .select(
-      "id, org_id, property_id, guest_id, channel, bot_state, bot_mode_override, awaiting_reply, referral, properties(id, name, city, timezone, currency, settings, is_demo), guests(display_name, city, children_ages, has_pets, stays_count)",
+      "id, org_id, property_id, guest_id, channel, bot_state, bot_mode_override, awaiting_reply, referral, properties(id, name, city, timezone, currency, settings, is_demo), guests(first_name, display_name, city, children_ages, has_pets, stays_count)",
     )
     .eq("id", conversationId)
     .maybeSingle();
@@ -339,7 +527,7 @@ export async function runSellerTurn(
   const { data: rows } = await db
     .from("messages")
     .select(
-      "id, direction, sender_type, body, media_type, media_path, transcript, draft_status, sent_at, external_id, sender_user_id",
+      "id, direction, sender_type, body, media_type, media_path, transcript, draft_status, sent_at, external_id, sender_user_id, meta",
     )
     .eq("conversation_id", conversationId)
     .order("sent_at", { ascending: false })
@@ -363,6 +551,7 @@ export async function runSellerTurn(
       last_human_at: lastHuman?.sent_at ?? null,
     },
     now,
+    settings.human_pause_hours,
   );
   if (mode === "off") return { status: "skipped", reason: "mode_off" };
   if (!conv.awaiting_reply)
@@ -385,6 +574,46 @@ export async function runSellerTurn(
     return { status: "skipped", reason: "waiting_transcript" };
   if (!(await withinAiBudget(db, conv.org_id, conv.property_id)))
     return { status: "skipped", reason: "budget" };
+  const tz = property.timezone || "America/Argentina/Buenos_Aires";
+  const guestName = conv.guests?.display_name ?? "un huésped";
+  const notify = (
+    kind: "draft" | "handoff" | "alert",
+    text: string,
+    urgent = false,
+  ) =>
+    notifyManager(db, {
+      orgId: conv.org_id,
+      propertyId: conv.property_id,
+      conversationId,
+      guestId: conv.guest_id,
+      kind,
+      managerPhone: settings.manager_phone,
+      text,
+      canWait: urgent ? undefined : { now, timezone: tz },
+    });
+  const pauseBot = () =>
+    db
+      .from("conversations")
+      .update({ bot_state: "handoff_requested" })
+      .eq("id", conversationId);
+
+  if (looksLikeLoop(history, now)) {
+    await pauseBot();
+    await notify(
+      "handoff",
+      `Frené al asistente con ${guestName}: se repiten los mensajes, puede ser otro bot. Miralo en la bandeja.`,
+    );
+    return { status: "skipped", reason: "loop" };
+  }
+  const spent = await conversationCost(db, conversationId, now);
+  if (spent >= COST_CAP_MICROS) {
+    await pauseBot();
+    await notify(
+      "handoff",
+      `La charla con ${guestName} es mucho más larga de lo normal y el asistente frenó por costo. Seguila vos desde la bandeja.`,
+    );
+    return { status: "skipped", reason: "cost_cap" };
+  }
   if (resumeBot)
     await db
       .from("conversations")
@@ -402,7 +631,6 @@ export async function runSellerTurn(
     .limit(1)
     .maybeSingle();
 
-  const tz = property.timezone || "America/Argentina/Buenos_Aires";
   const today = localDate(now, tz);
   const effects = emptyEffects();
   // Sin las tarifas o las políticas no se contesta: el vendedor creería que no hay.
@@ -419,49 +647,10 @@ export async function runSellerTurn(
   });
   const referral = (conv.referral ?? null) as { headline?: string } | null;
   const g = conv.guests;
-  const system = (
-    facts: PropertyFacts,
-  ): Anthropic.Beta.BetaTextBlockParam[] => [
-    {
-      type: "text",
-      text: sellerStaticPrompt(facts, settings),
-      cache_control: { type: "ephemeral" },
-    },
-    {
-      type: "text",
-      text: sellerStatePrompt({
-        now: `${localNow(now, tz)} (hoy es ${today})`,
-        timezone: tz,
-        guest: g
-          ? [
-              g.display_name ? `nombre ${g.display_name}` : "sin nombre",
-              g.city ? `de ${g.city}` : null,
-              g.stays_count
-                ? `ya se hospedó ${g.stays_count} veces`
-                : "primera vez",
-              g.has_pets ? "viaja con mascota" : null,
-              g.children_ages?.length
-                ? `chicos de ${g.children_ages.join(", ")} años`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(", ")
-          : "desconocido",
-        opportunity: opp
-          ? [
-              OPPORTUNITY_STAGE[opp.stage],
-              opp.check_in ? `del ${opp.check_in} al ${opp.check_out}` : null,
-              opp.adults ? `${opp.adults} adultos` : null,
-              opp.children ? `${opp.children} chicos` : null,
-              opp.occasion,
-            ]
-              .filter(Boolean)
-              .join(", ")
-          : "sin oportunidad abierta",
-        referralHeadline: referral?.headline ?? null,
-      }),
-    },
-  ];
+  const [known, reservation] = await Promise.all([
+    knownQuotes(db, conv.guest_id, conv.property_id, history, now),
+    currentReservation(db, conv.guest_id, conv.property_id, today),
+  ]);
 
   const ctx: SellerContext = {
     db,
@@ -477,6 +666,9 @@ export async function runSellerTurn(
     opportunityId: opp?.id ?? null,
     settings,
     effects,
+    now,
+    timezone: tz,
+    known,
   };
 
   // WhatsApp: marca de leído con "escribiendo..." mientras se arma la respuesta.
@@ -490,137 +682,72 @@ export async function runSellerTurn(
 
   const messages = await buildHistory(db, history);
   if (!messages.length) return { status: "skipped", reason: "not_awaiting" };
-  const call = (facts: PropertyFacts, msgs: MessageParam[]) =>
-    callClaude(
-      {
-        db,
-        orgId: conv.org_id,
-        propertyId: conv.property_id,
-        conversationId,
-        purpose: "seller_reply",
-        transport: opts.transport,
-      },
-      {
-        model: modelFor("seller"),
-        max_tokens: 4000,
-        system: system(facts),
-        messages: msgs,
-        tools: SELLER_TOOLS,
-        effort: "low",
-      },
-    );
-
-  let lastRunId: string | null = null;
-  let final: Anthropic.Beta.BetaMessage | null = null;
+  const inbound = history.filter((m) => m.direction === "in");
+  const started = new Date();
+  let composed: Composed;
   try {
-    for (let round = 0; facts && round < MAX_TOOL_ROUNDS; round++) {
-      // En la última vuelta se le pide que conteste ya, para no perder una cotización hecha.
-      const { message, runId } = await call(
-        facts,
-        round === MAX_TOOL_ROUNDS - 1
+    composed = await composeReply({
+      ctx,
+      facts,
+      messages,
+      state: {
+        now: `${localNow(now, tz)} (hoy es ${today})`,
+        timezone: tz,
+        calendar: calendarText(today),
+        guest: guestLine(g),
+        opportunity: opp
           ? [
-              ...messages,
-              {
-                role: "system",
-                content:
-                  "Es tu última vuelta: respondé ahora a la persona con lo que ya tenés (cotización y link incluidos), sin usar más herramientas.",
-              },
+              OPPORTUNITY_STAGE[opp.stage],
+              opp.check_in ? `del ${opp.check_in} al ${opp.check_out}` : null,
+              opp.adults ? `${opp.adults} adultos` : null,
+              opp.children ? `${opp.children} chicos` : null,
+              opp.occasion,
             ]
-          : messages,
-      );
-      lastRunId = runId;
-      if (message.stop_reason === "refusal") {
-        ctx.effects.handoff = {
-          reason: "El modelo no pudo responder",
-          urgency: "normal",
-          summary: "La respuesta automática se cortó; revisar la conversación.",
-        };
-        final = null;
-        break;
-      }
-      const toolUses = message.content.filter(
-        (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use",
-      );
-      if (message.stop_reason !== "tool_use" || !toolUses.length) {
-        final = message;
-        break;
-      }
-      messages.push({
-        role: "assistant",
-        content: message.content as Anthropic.Beta.BetaContentBlockParam[],
-      });
-      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-      for (const t of toolUses) {
-        if (effects.readFailed) break;
-        const { result, isError } = await runSellerTool(ctx, t.name, t.input);
-        results.push({
-          type: "tool_result",
-          tool_use_id: t.id,
-          content: JSON.stringify(result),
-          is_error: isError || undefined,
-        });
-      }
-      if (effects.readFailed) break;
-      messages.push({ role: "user", content: results });
-    }
+              .filter(Boolean)
+              .join(", ")
+          : "sin oportunidad abierta",
+        quotes: known.map((q) => quoteLine(q, ctx.currency, now, tz)),
+        reservation,
+        referralHeadline: referral?.headline ?? null,
+      },
+      guestText: inbound.map((m) => m.body ?? m.transcript ?? "").join(" "),
+      lastText: lastIn?.body ?? lastIn?.transcript ?? "",
+      purpose: "seller_reply",
+      conversationId,
+      transport: opts.transport,
+      onSlow:
+        mode === "autopilot"
+          ? async () => {
+              await sendToConversation(db, {
+                orgId: conv.org_id,
+                conversationId,
+                senderType: "ai",
+                content: {
+                  type: "text",
+                  body: SLOW_TEXT[
+                    guestLang(inbound.map((m) => m.body ?? "").join(" "))
+                  ],
+                },
+              });
+            }
+          : undefined,
+    });
   } catch (err) {
+    await dropQuotes(db, ctx);
     return {
       status: "failed",
       reason: err instanceof Error ? err.message : "Error desconocido",
     };
   }
-
-  // No se pudo leer un precio o un dato: texto fijo y sigue una persona.
-  const failed = effects.readFailed;
-  if (failed)
-    effects.handoff = {
-      reason: "Falló la lectura de un dato",
-      urgency: "alta",
-      summary:
-        failed === "price"
-          ? `No se pudo leer el precio o la disponibilidad. Le dijimos que se lo confirmamos en unos minutos. Preguntó: "${(lastIn?.body ?? lastIn?.transcript ?? "").slice(0, 200)}"`
-          : `No se pudo leer un dato del alojamiento o de su reserva. Le dijimos que se lo confirmamos en unos minutos. Preguntó: "${(lastIn?.body ?? lastIn?.transcript ?? "").slice(0, 200)}"`,
-    };
-
-  // Texto final, con una sola regeneración si no pasa el filtro.
-  let text = failed
-    ? failureText(
-        failed,
-        history
-          .filter((m) => m.direction === "in")
-          .map((m) => m.body ?? m.transcript ?? "")
-          .join(" "),
-      )
-    : final
-      ? textOf(final)
-      : "";
-  // Si en el turno se generó un link de seña, la respuesta tiene que traerlo.
-  const requiredLinks = failed ? [] : ctx.effects.paymentLinks;
-  let filtered = filterReply(
-    text || "Dejame confirmarlo con el equipo y te escribo en un rato.",
-    { requiredLinks: text ? requiredLinks : [] },
-  );
-  if (!filtered.ok && final && facts) {
-    const retry = await call(facts, [
-      ...messages,
-      {
-        role: "assistant",
-        content: final.content as Anthropic.Beta.BetaContentBlockParam[],
-      },
-      {
-        role: "system",
-        content: `Tu respuesta no se puede mandar así (${filtered.problems.join("; ")}). Reescribila cumpliendo CÓMO ESCRIBÍS: máximo 2 mensajes de 600 caracteres, sin markdown ni frases prohibidas, y si cotizaste, con la cotización y su link de pago.`,
-      },
-    ]).catch(() => null);
-    if (retry) {
-      lastRunId = retry.runId;
-      text = textOf(retry.message);
-      filtered = filterReply(text, { requiredLinks });
-    }
-  }
-  const replies = filtered.messages.length
-    ? filtered.messages
-    : ["Dejame confirmarlo con el equipo y te escribo en un rato."];
+  const { replies, runId: lastRunId } = composed;
+  if (
+    spent < COST_ALERT_MICROS &&
+    spent + composed.costMicros >= COST_ALERT_MICROS
+  )
+    await notify(
+      "alert",
+      `La charla con ${guestName} ya gastó más de lo normal en IA. Si pasa del doble, el asistente frena y te avisa.`,
+    );
 
   // Modo de entrega.
   const copilotCanSend =
@@ -628,33 +755,37 @@ export async function runSellerTurn(
     !ctx.effects.needsConfirmation &&
     ctx.effects.toolsUsed.every((t) => COPILOT_SAFE.has(t));
   const send =
-    filtered.ok &&
+    composed.ok &&
     (mode === "autopilot" ||
       // El texto fijo no promete ningún precio: en copiloto también sale solo.
-      (mode === "copilot" && (copilotCanSend || !!failed)));
-  const guestName = g?.display_name ?? "un huésped";
+      (mode === "copilot" && (copilotCanSend || !!effects.readFailed)));
+
+  // Antes de contestar: si mientras tanto escribió de nuevo o contestó una persona, este turno no
+  // sale. Si fue el huésped, responde a todo junto el turno de su último mensaje.
+  if (send && !opts.skipDelay)
+    await sleep(replyDelaySeconds(replies[0]!, settings.reply_delay) * 1000);
+  if (
+    await overtaken(db, conversationId, lastIn?.sent_at ?? null, started, true)
+  ) {
+    await dropQuotes(db, ctx);
+    return { status: "skipped", reason: "superseded" };
+  }
 
   if (ctx.effects.handoff) {
-    await db
-      .from("conversations")
-      .update({ bot_state: "handoff_requested" })
-      .eq("id", conversationId);
-    await notifyManager(db, {
-      orgId: conv.org_id,
-      propertyId: conv.property_id,
-      conversationId,
-      guestId: conv.guest_id,
-      kind: "handoff",
-      managerPhone: settings.manager_phone,
-      text: `${guestName} necesita una persona (${ctx.effects.handoff.urgency === "alta" ? "urgente" : "normal"}). ${ctx.effects.handoff.summary}`,
-    });
+    const urgent = ctx.effects.handoff.urgency === "alta";
+    await pauseBot();
+    await notify(
+      "handoff",
+      `${guestName} necesita una persona (${urgent ? "urgente" : "normal"}). ${ctx.effects.handoff.summary}`,
+      urgent,
+    );
   }
 
   if (!send) {
     const meta = {
       ai_run_id: lastRunId,
       quote_ids: ctx.effects.quoteIds,
-      filter_problems: filtered.ok ? [] : filtered.problems,
+      filter_problems: composed.problems,
       mode,
       prompt_version: SELLER_PROMPT_VERSION,
     };
@@ -669,19 +800,21 @@ export async function runSellerTurn(
         status: "queued",
         ai_run_id: lastRunId,
         sent_at: new Date(now.getTime() + i).toISOString(),
-        meta: { ...meta, part: i + 1 },
+        meta: {
+          ...meta,
+          part: i + 1,
+          ...(i === replies.length - 1 && effects.photos.length
+            ? { photos: effects.photos }
+            : {}),
+        },
       })),
     );
+    await registerQuotesSent(ctx);
     if (!ctx.effects.handoff) {
-      await notifyManager(db, {
-        orgId: conv.org_id,
-        propertyId: conv.property_id,
-        conversationId,
-        guestId: conv.guest_id,
-        kind: "draft",
-        managerPhone: settings.manager_phone,
-        text: `Borrador para ${guestName}: "${replies.join(" ").slice(0, 300)}". Respondé 1 para mandarlo o revisalo en la bandeja.`,
-      });
+      await notify(
+        "draft",
+        `Borrador para ${guestName}: "${replies.join(" ").slice(0, 300)}". Respondé 1 para mandarlo o revisalo en la bandeja.`,
+      );
     }
     return {
       status: "drafted",
@@ -691,17 +824,30 @@ export async function runSellerTurn(
     };
   }
 
-  for (const body of replies) {
-    if (!opts.skipDelay)
-      await sleep(replyDelaySeconds(body, settings.reply_delay) * 1000);
-    const r = await sendToConversation(db, {
+  const deliver = (content: SendContent) =>
+    sendToConversation(db, {
       orgId: conv.org_id,
       conversationId,
       senderType: "ai",
-      content: { type: "text", body },
+      content,
     });
-    if (!r.ok) return { status: "failed", reason: r.reason };
+  for (const [i, body] of replies.entries()) {
+    if (i > 0) {
+      if (!opts.skipDelay)
+        await sleep(replyDelaySeconds(body, settings.reply_delay) * 1000);
+      if (await overtaken(db, conversationId, null, started, false)) break;
+    }
+    const r = await deliver({ type: "text", body });
+    if (!r.ok) {
+      if (i === 0) await dropQuotes(db, ctx);
+      return { status: "failed", reason: r.reason };
+    }
   }
+  for (const p of effects.photos) await deliver({ type: "image", ...p });
+  await registerQuotesSent(ctx);
+  await scheduleFollowups(db, conversationId, now).catch((err: unknown) =>
+    Sentry.captureException(err, { tags: { area: "seguimientos" } }),
+  );
   return {
     status: "sent",
     messages: replies,

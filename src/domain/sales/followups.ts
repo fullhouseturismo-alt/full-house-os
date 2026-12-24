@@ -1,18 +1,26 @@
-// Seguimientos de cotizaciones sin seña: a las 24 h, 72 h y 7 días de enviada la cotización.
-// Acá se programan, se cancelan y se arman los textos. El envío lo hace la tarea
-// src/trigger/quote-followups.ts pasando por el motor de contacto.
-// Se cancelan si el huésped contesta, paga, pide la baja, la oportunidad se pierde, una persona
-// del equipo toma la conversación o la cotización vence.
-// Textos: cortos, sin descuentos (el precio no se toca). Escasez solo si la disponibilidad
-// verificada la confirma; reductor de riesgo solo si el hotel lo cargó en sus palancas.
+// Seguimientos cuando la persona deja de contestar: hasta 2 por conversación, con o sin cotización.
+// El primero retoma con una pregunta; el segundo pregunta si algo no la convenció. Cuanto más cerca
+// está la fecha consultada, antes salen. Acá se calcula cuándo, se programan y se cancelan. El
+// texto lo escribe la IA (src/ai/seller/followup.ts) y el envío lo hace la tarea
+// src/trigger/quote-followups.ts, siempre por el motor de contacto.
+// Se cancelan si el huésped contesta, paga, pide la baja, la oportunidad se pierde o una persona
+// del equipo toma la conversación.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { nightsBetween } from "@/domain/booking/stay";
 import { track } from "@/domain/events/track";
+import { localHour, localToUtc, toLocalDateString } from "@/lib/dates";
 import type { Database } from "@/lib/supabase/database.types";
+import {
+  botSettingsFrom,
+  type BotSettings,
+  type FollowupTier,
+} from "./bot-settings";
 
 type Db = SupabaseClient<Database>;
 
-export const FOLLOWUP_STEPS = ["24h", "72h", "7d"] as const;
+export const FOLLOWUP_STEPS = ["first", "second"] as const;
 export type FollowupStep = (typeof FOLLOWUP_STEPS)[number];
+export const MAX_FOLLOWUPS = 2;
 
 export const CANCEL_REASONS = [
   "guest_replied",
@@ -28,25 +36,76 @@ export type CancelReason = (typeof CANCEL_REASONS)[number];
 
 const HOUR = 3_600_000;
 
+/** Cercanía de la fecha consultada. Sin fecha (o con una que ya pasó), la más tranquila. */
+export function followupTier(
+  checkIn: string | null,
+  today: string,
+): FollowupTier {
+  if (!checkIn || checkIn < today) return "none";
+  const days = nightsBetween(today, checkIn);
+  if (days === 0) return "today";
+  if (days <= 3) return "days3";
+  if (days <= 7) return "days7";
+  return "later";
+}
+
+/** Lleva una hora al horario permitido del hotel: si cae fuera, a la apertura más unos minutos. */
+export function intoHours(
+  at: Date,
+  hours: { from: number; to: number },
+  tz: string,
+  randomMinutes: number,
+): Date {
+  const h = localHour(at, tz);
+  if (h >= hours.from && h < hours.to) return at;
+  const day = toLocalDateString(
+    h < hours.from ? at : new Date(at.getTime() + 24 * HOUR),
+    tz,
+  );
+  const open = localToUtc(day, `${String(hours.from).padStart(2, "0")}:00`, tz);
+  return new Date(open.getTime() + randomMinutes * 60_000);
+}
+
 /**
- * Cuándo vence cada paso. El de 24 h tiene que salir con la ventana de WhatsApp abierta (así no
- * hace falta plantilla): si la ventana cierra antes, sale media hora antes del cierre, pero nunca
- * antes de 2 h de enviada la cotización.
+ * Cuándo sale cada seguimiento. Con la fecha cerca (hasta 7 días) los dos van dentro de las 24 h
+ * de WhatsApp: si el segundo no entra, se adelanta al último horario posible, y si queda pegado al
+ * primero no sale. Con la fecha lejos o sin fecha, el segundo lo decide el motor de contacto.
  */
-export function followupDueTimes(
-  sentAt: Date,
-  serviceWindowExpiresAt: Date | null,
-): Record<FollowupStep, Date> {
-  const t = sentAt.getTime();
-  let first = t + 24 * HOUR;
-  if (serviceWindowExpiresAt) {
-    const beforeClose = serviceWindowExpiresAt.getTime() - 30 * 60_000;
-    first = Math.max(t + 2 * HOUR, Math.min(first, beforeClose));
+export function followupTimes(i: {
+  now: Date;
+  lastInboundAt: Date | null;
+  checkIn: string | null;
+  timezone: string;
+  settings: BotSettings["followups"];
+  randomMinutes: number;
+}): { first: Date; second: Date | null } {
+  const { settings: s, timezone: tz, now } = i;
+  const tier = followupTier(i.checkIn, toLocalDateString(now, tz));
+  const at = (h: number) =>
+    intoHours(new Date(now.getTime() + h * HOUR), s, tz, i.randomMinutes);
+  const first = at(s[tier].first);
+  let second = at(s[tier].second);
+  if (tier === "later" || tier === "none") return { first, second };
+  const close = new Date(
+    (i.lastInboundAt ?? now).getTime() + 24 * HOUR - 30 * 60_000,
+  );
+  if (second > close) {
+    // Último momento con la ventana abierta y dentro del horario.
+    second = close;
+    const h = localHour(close, tz);
+    if (h < s.from || h >= s.to) {
+      const day = toLocalDateString(
+        h < s.from ? new Date(close.getTime() - 24 * HOUR) : close,
+        tz,
+      );
+      second = new Date(
+        localToUtc(day, `${String(s.to - 1).padStart(2, "0")}:30`, tz),
+      );
+    }
   }
   return {
-    "24h": new Date(first),
-    "72h": new Date(t + 72 * HOUR),
-    "7d": new Date(t + 7 * 24 * HOUR),
+    first,
+    second: second.getTime() - first.getTime() >= 2 * HOUR ? second : null,
   };
 }
 
@@ -76,104 +135,30 @@ export function isOptOutText(text: string | null | undefined): boolean {
   return OPT_OUT.some((re) => re.test(t));
 }
 
-// ---------- Textos ----------
-
-export type FollowupTextInput = {
-  step: FollowupStep;
-  firstName: string | null;
-  propertyName: string;
-  unitType: string | null;
-  checkIn: string | null; // YYYY-MM-DD
-  checkOut: string | null;
-  link: string | null;
-  /** Unidades libres de ese tipo para esas fechas, solo si la disponibilidad está verificada. */
-  unitsFreeVerified: number | null;
-  /** Reductor de riesgo cargado por el hotel (palanca risk_reducer), si hay. */
-  riskReducer: string | null;
-};
-
-const ddmm = (d: string | null) =>
-  d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "";
-
-/** Escasez real: solo con disponibilidad verificada y 2 o menos unidades libres. */
-export function scarcityLine(unitsFreeVerified: number | null): string | null {
-  if (unitsFreeVerified === null || unitsFreeVerified < 1) return null;
-  if (unitsFreeVerified === 1)
-    return "Para esas fechas me queda una sola de ese tipo.";
-  if (unitsFreeVerified === 2)
-    return "Para esas fechas me quedan dos de ese tipo.";
-  return null;
-}
-
-/** Texto libre para mandar dentro de la conversación abierta (o por email). */
-export function followupText(i: FollowupTextInput): string {
-  const hola = i.firstName ? `Hola ${i.firstName}` : "Hola";
-  const fechas =
-    i.checkIn && i.checkOut
-      ? ` del ${ddmm(i.checkIn)} al ${ddmm(i.checkOut)}`
-      : "";
-  const unidad = i.unitType ? ` de ${i.unitType}` : "";
-  const escasez = scarcityLine(i.unitsFreeVerified);
-  const parts: string[] = [];
-  if (i.step === "24h") {
-    parts.push(`${hola}, ¿pudiste ver la cotización${unidad}${fechas}?`);
-    if (escasez) parts.push(escasez);
-    if (i.link)
-      parts.push(
-        `Te dejo el link de la seña por si querés asegurarla: ${i.link}`,
-      );
-    parts.push("Cualquier duda, escribime y lo vemos.");
-  } else if (i.step === "72h") {
-    parts.push(
-      `${hola}, te escribo por la estadía${fechas} en ${i.propertyName}.`,
-    );
-    if (i.riskReducer) parts.push(i.riskReducer);
-    else if (escasez) parts.push(escasez);
-    if (i.link) parts.push(`Si te sirve, la seña se paga acá: ${i.link}`);
-    parts.push("Y si preferís otra fecha, decime y te busco la más cercana.");
-  } else {
-    parts.push(
-      `${hola}, último mensaje sobre tu consulta${fechas} en ${i.propertyName}, así no te lleno el teléfono.`,
-    );
-    if (i.link) parts.push(`El link de la seña sigue acá: ${i.link}`);
-    parts.push(
-      "Si más adelante querés retomarlo, escribime y lo armamos de nuevo.",
-    );
-  }
-  return parts.join(" ");
-}
-
-/** Plantillas para Meta (categoría marketing, a aprobar). Variables {{n}} en orden. */
+/**
+ * Plantillas para cuando la ventana de WhatsApp ya cerró (categoría marketing, a aprobar por Meta):
+ * fuera de las 24 h WhatsApp no deja mandar texto libre. Sin precio ni link.
+ */
 export const FOLLOWUP_TEMPLATES: Record<
   FollowupStep,
   { name: string; body: string; variables: string[] }
 > = {
-  "24h": {
-    name: "seguimiento_cotizacion_24h",
-    body: "Hola {{1}}, ¿pudiste ver la cotización de {{2}} del {{3}} al {{4}}? Te dejo el link de la seña por si querés asegurarla: {{5}}. Cualquier duda, respondé este mensaje.",
-    variables: ["nombre", "unidad", "llegada", "salida", "link_sena"],
+  first: {
+    name: "seguimiento_consulta_1",
+    body: "Hola {{1}}, te escribo de {{2}} por tu consulta. ¿Querés que te vuelva a pasar disponibilidad y precio? Respondé este mensaje y lo vemos.",
+    variables: ["nombre", "alojamiento"],
   },
-  "72h": {
-    name: "seguimiento_cotizacion_72h",
-    body: "Hola {{1}}, te escribo por la estadía del {{2}} al {{3}} en {{4}}. Si te sirve, la seña se paga acá: {{5}}. Y si preferís otra fecha, respondé y te busco la más cercana.",
-    variables: ["nombre", "llegada", "salida", "alojamiento", "link_sena"],
-  },
-  "7d": {
-    name: "seguimiento_cotizacion_7d",
-    body: "Hola {{1}}, último mensaje sobre tu consulta del {{2}} al {{3}} en {{4}}. Si más adelante querés retomarlo, respondé este mensaje y lo armamos de nuevo.",
-    variables: ["nombre", "llegada", "salida", "alojamiento"],
+  second: {
+    name: "seguimiento_consulta_2",
+    body: "Hola {{1}}, ¿hubo algo de la propuesta de {{2}} que no te convenció? Contame y busco otra opción.",
+    variables: ["nombre", "alojamiento"],
   },
 };
 
-export function templateParams(i: FollowupTextInput): string[] {
-  const name = i.firstName ?? "";
-  const ci = ddmm(i.checkIn);
-  const co = ddmm(i.checkOut);
-  if (i.step === "24h")
-    return [name, i.unitType ?? "tu estadía", ci, co, i.link ?? ""];
-  if (i.step === "72h") return [name, ci, co, i.propertyName, i.link ?? ""];
-  return [name, ci, co, i.propertyName];
-}
+export const templateParams = (
+  firstName: string | null,
+  propertyName: string,
+): string[] => [firstName ?? "buen día", propertyName];
 
 /** Deja las plantillas de seguimiento como borrador del hotel (idempotente). */
 export async function ensureFollowupTemplates(
@@ -217,60 +202,110 @@ export async function ensureFollowupTemplates(
 // ---------- Programar y cancelar ----------
 
 export type ScheduleResult =
-  | { scheduled: number; existing: number }
-  | { scheduled: 0; skipped: "not_found" | "not_open" | "no_guest" };
+  | { scheduled: number }
+  | {
+      scheduled: 0;
+      skipped: "not_found" | "off" | "no_guest" | "not_open" | "paused" | "max";
+    };
 
 /**
- * Programa los 3 pasos de una cotización enviada y sin pagar. Idempotente: si ya estaban, no
- * duplica (único por cotización y paso).
+ * Programa los seguimientos que le quedan a una conversación, contando desde ahora (el último
+ * mensaje del hotel). Reemplaza los que estuvieran pendientes.
  */
-export async function scheduleQuoteFollowups(
+export async function scheduleFollowups(
   db: Db,
-  quoteId: string,
+  conversationId: string,
   now: Date = new Date(),
 ): Promise<ScheduleResult> {
-  const { data: q } = await db
-    .from("quotes")
+  const { data: c } = await db
+    .from("conversations")
     .select(
-      "id, org_id, property_id, guest_id, opportunity_id, status, paid_at, created_at, opportunities(conversation_id, is_demo, conversations(last_inbound_at, channel)), properties(is_demo)",
+      "id, org_id, property_id, guest_id, bot_state, status, last_inbound_at, is_demo, properties(settings, timezone, is_demo), opportunities(id, stage, check_in, created_at)",
     )
-    .eq("id", quoteId)
+    .eq("id", conversationId)
     .maybeSingle();
-  if (!q) return { scheduled: 0, skipped: "not_found" };
-  if (q.status !== "sent" || q.paid_at)
+  if (!c?.properties) return { scheduled: 0, skipped: "not_found" };
+  const settings = botSettingsFrom(c.properties.settings).followups;
+  await cancelFollowups(db, { conversationId, reason: "replaced" });
+  if (!settings.enabled) return { scheduled: 0, skipped: "off" };
+  if (!c.guest_id) return { scheduled: 0, skipped: "no_guest" };
+  if (c.bot_state !== "active") return { scheduled: 0, skipped: "paused" };
+  const opp = [...c.opportunities].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  )[0];
+  if (
+    c.status === "closed" ||
+    !opp ||
+    ["lost", "confirmed"].includes(opp.stage)
+  )
     return { scheduled: 0, skipped: "not_open" };
-  if (!q.guest_id) return { scheduled: 0, skipped: "no_guest" };
 
-  const conv = q.opportunities?.conversations ?? null;
-  const windowExpires =
-    conv?.channel === "whatsapp" && conv.last_inbound_at
-      ? new Date(new Date(conv.last_inbound_at).getTime() + 24 * HOUR)
-      : null;
-  const sentAt = new Date(q.created_at);
-  const due = followupDueTimes(sentAt, windowExpires);
-  const isDemo = Boolean(q.properties?.is_demo || q.opportunities?.is_demo);
-  const rows = FOLLOWUP_STEPS.map((step) => ({
-    org_id: q.org_id,
-    property_id: q.property_id,
-    quote_id: q.id,
-    opportunity_id: q.opportunity_id,
-    conversation_id: q.opportunities?.conversation_id ?? null,
-    guest_id: q.guest_id,
-    step,
-    // Un paso que ya quedó atrás (cotización vieja) sale en el próximo turno de la tarea.
-    due_at: new Date(
-      Math.max(due[step].getTime(), now.getTime()),
-    ).toISOString(),
-    status: "scheduled",
-    is_demo: isDemo,
-  }));
-  const { data: inserted, error } = await db
-    .from("quote_followups")
-    .upsert(rows, { onConflict: "quote_id,step", ignoreDuplicates: true })
-    .select("id");
-  if (error) throw new Error(`quote_followups: ${error.message}`);
-  const n = inserted?.length ?? 0;
-  return { scheduled: n, existing: rows.length - n };
+  const [sent, quote, stay] = await Promise.all([
+    db
+      .from("quote_followups")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId)
+      .in("step", [...FOLLOWUP_STEPS])
+      .eq("status", "sent")
+      .gte("sent_at", new Date(now.getTime() - 30 * 24 * HOUR).toISOString()),
+    db
+      .from("quotes")
+      .select("id, items")
+      .eq("opportunity_id", opp.id)
+      .eq("status", "sent")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("reservations")
+      .select("id", { count: "exact", head: true })
+      .eq("guest_id", c.guest_id)
+      .eq("property_id", c.property_id)
+      .in("status", ["confirmed", "checked_in"])
+      .gte("check_out", toLocalDateString(now, c.properties.timezone)),
+  ]);
+  if (stay.count) return { scheduled: 0, skipped: "not_open" };
+  const done = sent.count ?? 0;
+  if (done >= MAX_FOLLOWUPS) return { scheduled: 0, skipped: "max" };
+  const items = quote.data?.items as { check_in?: string } | null | undefined;
+  const times = followupTimes({
+    now,
+    lastInboundAt: c.last_inbound_at ? new Date(c.last_inbound_at) : null,
+    checkIn: items?.check_in ?? opp.check_in,
+    timezone: c.properties.timezone,
+    settings,
+    randomMinutes: 2 + Math.floor(Math.random() * 24),
+  });
+  // Si ya salió uno, queda solo el segundo, con el tiempo del primero desde este mensaje.
+  const due: [FollowupStep, Date | null][] = done
+    ? [["second", times.first]]
+    : [
+        ["first", times.first],
+        ["second", times.second],
+      ];
+  const rows = due.flatMap(([step, at]) =>
+    at
+      ? [
+          {
+            org_id: c.org_id,
+            property_id: c.property_id,
+            quote_id: quote.data?.id ?? null,
+            opportunity_id: opp.id,
+            conversation_id: conversationId,
+            guest_id: c.guest_id,
+            step,
+            due_at: at.toISOString(),
+            status: "scheduled",
+            is_demo: Boolean(c.is_demo || c.properties?.is_demo),
+          },
+        ]
+      : [],
+  );
+  const { error } = await db.from("quote_followups").insert(rows);
+  // 23505: otro turno los programó al mismo tiempo.
+  if (error && error.code !== "23505")
+    throw new Error(`quote_followups: ${error.message}`);
+  return { scheduled: error ? 0 : rows.length };
 }
 
 export type CancelTarget =
@@ -290,6 +325,9 @@ export async function cancelFollowups(
   else if (target.conversationId !== undefined)
     q = q.eq("conversation_id", target.conversationId);
   else return 0;
+  // Un precio vencido no corta los seguimientos de la charla: antes de mandar se vuelve a cotizar.
+  if (target.reason === "quote_expired")
+    q = q.not("step", "in", "(first,second)");
   const { data, error } = await q.select(
     "id, org_id, property_id, guest_id, quote_id, step",
   );

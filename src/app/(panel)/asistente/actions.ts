@@ -3,14 +3,7 @@
 // conocimiento del alojamiento. Escriben con la sesión del usuario (RLS decide quién puede).
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import {
-  BOT_MODES,
-  BotSettingsSchema,
-  LEVER_KINDS,
-  REPLY_DELAY,
-  ReplyDelaySchema,
-} from "@/domain/sales/bot-settings";
-import { normalizePhone } from "@/domain/identity/normalize";
+import { settingsFromForm } from "@/domain/sales/bot-settings-form";
 import { getPanelContext } from "@/lib/auth";
 import type { Json } from "@/lib/supabase/database.types";
 import { POLICY_TOPICS } from "@/lib/labels";
@@ -28,76 +21,14 @@ async function current() {
   };
 }
 
-const lines = (v: FormDataEntryValue | null) =>
-  String(v ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .slice(0, 10);
-
 export async function saveBotSettingsAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const c = await current();
   if (!c) return { ok: false, message: "Elegí un alojamiento." };
-  const phoneRaw = String(formData.get("manager_phone") ?? "").trim();
-  const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
-  if (phoneRaw && !phone)
-    return {
-      ok: false,
-      message:
-        "El teléfono del encargado no parece válido (ejemplo: 351 15 555 1234).",
-    };
-  const alias = String(formData.get("bank_alias") ?? "").trim();
-  const holder = String(formData.get("bank_holder") ?? "").trim();
-  if ((alias && !holder) || (!alias && holder))
-    return {
-      ok: false,
-      message: "Para transferencia completá alias y titular.",
-    };
-
-  const delay = ReplyDelaySchema.safeParse({
-    min: Number(formData.get("reply_delay_min")),
-    max: Number(formData.get("reply_delay_max")),
-  });
-  if (!delay.success)
-    return {
-      ok: false,
-      message: `La demora va de ${REPLY_DELAY.min} a ${REPLY_DELAY.max} segundos, y la de los mensajes largos no puede ser menor que la de los cortos.`,
-    };
-
-  const parsed = BotSettingsSchema.safeParse({
-    reply_delay: delay.data,
-    mode: z.enum(BOT_MODES).catch("shadow").parse(formData.get("mode")),
-    assistant_name:
-      String(formData.get("assistant_name") ?? "").trim() || undefined,
-    manager_name:
-      String(formData.get("manager_name") ?? "").trim() || undefined,
-    manager_phone: phone,
-    max_group: Number(formData.get("max_group") || 10),
-    bank_transfer: alias
-      ? {
-          alias,
-          holder,
-          cbu: String(formData.get("bank_cbu") ?? "").trim() || null,
-          bank: String(formData.get("bank_name") ?? "").trim() || null,
-        }
-      : null,
-    sales_levers: LEVER_KINDS.flatMap((kind) =>
-      lines(formData.get(`lever_${kind}`)).map((text) => ({ kind, text })),
-    ),
-    tone: {
-      formal: formData.get("formal") === "on",
-      emojis: formData.get("emojis") === "on",
-      house_phrases: lines(formData.get("house_phrases")),
-    },
-  });
-  if (!parsed.success)
-    return {
-      ok: false,
-      message: "Revisá los datos: algún campo es demasiado largo o está vacío.",
-    };
+  const parsed = settingsFromForm(formData);
+  if (!parsed.ok) return parsed;
 
   const { data: row } = await c.supabase
     .from("properties")
@@ -113,7 +44,7 @@ export async function saveBotSettingsAction(
   ) as Record<string, Json>;
   const { data: updated, error } = await c.supabase
     .from("properties")
-    .update({ settings: { ...settings, bot: parsed.data as unknown as Json } })
+    .update({ settings: { ...settings, bot: parsed.settings as unknown as Json } })
     .eq("id", c.property.id)
     .select("id");
   if (error || !updated?.length)

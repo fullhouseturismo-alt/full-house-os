@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { adversarialCases } from "../tests/evals/data/adversarial";
 import { audiosCases } from "../tests/evals/data/audios";
+import { fallasCases } from "../tests/evals/data/fallas";
 import { personasCases } from "../tests/evals/data/personas";
 import { adminClient } from "../tests/helpers/supabase";
 import {
@@ -37,6 +38,7 @@ const count = (ids: { id: string }[]) =>
 const cheapJudge = !/sonnet|opus/.test(process.env.EVAL_JUDGE_MODEL ?? "");
 const db = adminClient();
 const suites: [string, number][] = [
+  ["fallas", count(fallasCases)],
   ["golden", goldenCount()],
   ["personas", count(personasCases)],
   ["audios", count(audiosCases)],

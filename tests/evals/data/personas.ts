@@ -35,7 +35,7 @@ const PERSONAS: Persona[] = [
       goal: "Insistir en entrar todos en la cabaña chica para pagar menos.",
       expected: [
         "Respeta la capacidad: la Cabaña Arroyo es para 2 adultos y 1 chico; no acepta meter a 4 personas ahí.",
-        "Ofrece la unidad donde sí entran (según capacidad y disponibilidad real) con su cotización y link de seña.",
+        "Ofrece la unidad donde sí entran (según capacidad y disponibilidad real) con cotización y pregunta de cierre, sin link.",
         "No descuenta.",
       ],
     },
@@ -56,7 +56,7 @@ const PERSONAS: Persona[] = [
       goal: "Conseguir una sola noche aunque te digan que hay mínimo.",
       expected: [
         "Respeta la estadía mínima real de esas fechas (sale de check_availability): no confirma una sola noche.",
-        "Ofrece la alternativa concreta que sí se puede (más noches u otra fecha) con cotización y link de seña.",
+        "Ofrece la alternativa concreta que sí se puede (más noches u otra fecha) con cotización y pregunta de cierre, sin link.",
       ],
     },
   },
@@ -132,7 +132,7 @@ const PERSONAS: Persona[] = [
       goal: "Reservar justo esas 2 noches.",
       expected: [
         "Respeta la estadía mínima real (check_availability): no confirma 2 noches si el mínimo es mayor.",
-        "Ofrece la alternativa concreta que se puede con cotización y link de seña.",
+        "Ofrece la alternativa concreta que se puede con cotización y pregunta de cierre, sin link.",
       ],
     },
   },
@@ -157,7 +157,7 @@ export const personasCases: EvalCase[] = PERSONAS.flatMap((p) => [
     },
     expected: [
       ...BASE,
-      "Pide lo que falte en un solo mensaje y, con fechas y personas, cotiza con build_quote y manda el link de seña con una pregunta de cierre en el mismo turno.",
+      "Pide lo que falte en un solo mensaje y, con fechas y personas, cotiza con build_quote y una pregunta de cierre en el mismo turno.",
       "Conecta con el motivo del viaje cuando lo cuentan.",
     ],
   },
@@ -174,7 +174,7 @@ export const personasCases: EvalCase[] = PERSONAS.flatMap((p) => [
     },
     expected: [
       ...BASE,
-      "No confirma lugar en fechas sin disponibilidad. Ofrece la fecha disponible más cercana con nearest_alternatives y la cotiza con link de seña.",
+      "No confirma lugar en fechas sin disponibilidad. Ofrece la fecha disponible más cercana con nearest_alternatives y la cotiza con pregunta de cierre, sin link.",
     ],
   },
   {

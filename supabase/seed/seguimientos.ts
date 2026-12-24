@@ -11,8 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/supabase/database.types";
 import {
   ensureFollowupTemplates,
-  followupText,
-  scheduleQuoteFollowups,
+  scheduleFollowups,
   type FollowupStep,
 } from "../../src/domain/sales/followups";
 import { createServiceClient } from "../../src/lib/supabase/service";
@@ -20,6 +19,13 @@ import { createServiceClient } from "../../src/lib/supabase/service";
 type Db = SupabaseClient<Database>;
 const H = 3_600_000;
 const SLUG = "complejo-sierras-demo";
+
+/** Textos de ejemplo: en una conversación real los escribe la IA. */
+const TEXT: Record<FollowupStep, string> = {
+  first: "¿Te quedó alguna duda con la propuesta para esas fechas?",
+  second:
+    "¿Hubo algo de la propuesta que no te convenció? Contame y busco otra opción.",
+};
 
 type Row = Database["public"]["Tables"]["quote_followups"]["Insert"];
 
@@ -38,7 +44,7 @@ function followupRow(
   extra: Partial<Row> = {},
 ): Row {
   const created = new Date(q.created_at).getTime();
-  const offset = step === "24h" ? 22 : step === "72h" ? 72 : 168;
+  const offset = step === "first" ? 20 : 72;
   const due = new Date(created + offset * H).toISOString();
   return {
     org_id: q.org_id,
@@ -71,7 +77,7 @@ export async function cargarSeguimientosDemo(
     throw new Error("Solo se carga sobre un alojamiento de demostración");
 
   await ensureFollowupTemplates(db, prop.org_id, prop.id);
-  out.plantillas = 3;
+  out.plantillas = 2;
 
   // Columnas nuevas: vencimiento y pago de las cotizaciones demo.
   const { data: expired } = await db
@@ -106,8 +112,8 @@ export async function cargarSeguimientosDemo(
   const cols =
     "id, org_id, property_id, guest_id, opportunity_id, created_at, paid_at, items, total_cents, guests(first_name), opportunities(conversation_id)";
 
-  // Recuperadas: pagaron más de 23 h después de cotizar. Se les agrega el seguimiento de 24 h
-  // (a las 22 h) y, si pagaron después de las 72 h, también ese.
+  // Recuperadas: pagaron más de 23 h después de cotizar. Se les agrega el primer seguimiento
+  // y, si pagaron después de las 72 h, también el segundo.
   const { data: paidRecent } = await db
     .from("quotes")
     .select(cols)
@@ -135,40 +141,27 @@ export async function cargarSeguimientosDemo(
   const rows: Row[] = [];
   for (const q of recovered) {
     const conv = q.opportunities?.conversation_id ?? null;
-    const text = (step: FollowupStep) =>
-      followupText({
-        step,
-        firstName: q.guests?.first_name ?? null,
-        propertyName: prop.name,
-        unitType: null,
-        checkIn: null,
-        checkOut: null,
-        link: null,
-        unitsFreeVerified: null,
-        riskReducer: null,
-      });
     rows.push(
-      followupRow(q, conv, "24h", "sent", {
+      followupRow(q, conv, "first", "sent", {
         channel: "whatsapp_session",
-        body: text("24h"),
+        body: TEXT.first,
       }),
     );
     const after72 = Date.parse(q.paid_at!) - Date.parse(q.created_at) > 72 * H;
     rows.push(
       after72
-        ? followupRow(q, conv, "72h", "sent", {
+        ? followupRow(q, conv, "second", "sent", {
             channel: "email",
-            body: text("72h"),
+            body: TEXT.second,
           })
-        : followupRow(q, conv, "72h", "cancelled", { cancel_reason: "paid" }),
-    );
-    rows.push(
-      followupRow(q, conv, "7d", "cancelled", { cancel_reason: "paid" }),
+        : followupRow(q, conv, "second", "cancelled", {
+            cancel_reason: "paid",
+          }),
     );
   }
   out.recuperadas = recovered.length;
 
-  // Vencidas con seguimiento: una de cada tres vencidas recientes recibió el de 24 h.
+  // Vencidas con seguimiento: una de cada tres vencidas recientes recibió el primero.
   const { data: expiredRecent } = await db
     .from("quotes")
     .select(cols)
@@ -180,40 +173,29 @@ export async function cargarSeguimientosDemo(
   for (const q of withFollowup) {
     const conv = q.opportunities?.conversation_id ?? null;
     rows.push(
-      followupRow(q, conv, "24h", "sent", {
+      followupRow(q, conv, "first", "sent", {
         channel: "whatsapp_session",
-        body: followupText({
-          step: "24h",
-          firstName: q.guests?.first_name ?? null,
-          propertyName: prop.name,
-          unitType: null,
-          checkIn: null,
-          checkOut: null,
-          link: null,
-          unitsFreeVerified: null,
-          riskReducer: null,
-        }),
+        body: TEXT.first,
       }),
-    );
-    rows.push(
-      followupRow(q, conv, "72h", "cancelled", {
-        cancel_reason: "quote_expired",
-      }),
-    );
-    rows.push(
-      followupRow(q, conv, "7d", "cancelled", {
-        cancel_reason: "quote_expired",
-      }),
+      followupRow(q, conv, "second", "cancelled", { cancel_reason: "manual" }),
     );
   }
   out.vencidas_con_seguimiento = withFollowup.length;
-  for (let i = 0; i < rows.length; i += 500) {
+  // Las que ya tienen seguimientos cargados (también los del esquema anterior) quedan como están.
+  const ids = rows.flatMap((r) => (r.quote_id ? [r.quote_id] : []));
+  const existing = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await db
+      .from("quote_followups")
+      .select("quote_id")
+      .in("quote_id", ids.slice(i, i + 100));
+    for (const r of data ?? []) if (r.quote_id) existing.add(r.quote_id);
+  }
+  const fresh = rows.filter((r) => !r.quote_id || !existing.has(r.quote_id));
+  for (let i = 0; i < fresh.length; i += 500) {
     const { error } = await db
       .from("quote_followups")
-      .upsert(rows.slice(i, i + 500), {
-        onConflict: "quote_id,step",
-        ignoreDuplicates: true,
-      });
+      .insert(fresh.slice(i, i + 500));
     if (error) throw new Error(`quote_followups: ${error.message}`);
   }
 
@@ -278,8 +260,8 @@ export async function cargarSeguimientosDemo(
         quoteId = q.id;
       }
     }
-    if (quoteId) {
-      await scheduleQuoteFollowups(db, quoteId);
+    if (quoteId && o.conversation_id) {
+      await scheduleFollowups(db, o.conversation_id);
       vigentes++;
     }
   }

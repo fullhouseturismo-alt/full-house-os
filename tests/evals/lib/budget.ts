@@ -121,7 +121,13 @@ export async function spentSince(db: Db, started: string): Promise<number> {
     .from("ai_runs")
     .select("cost_micros")
     .gte("created_at", started)
-    .in("purpose", ["seller_reply", "eval_judge", "eval_guest_sim"]);
+    .in("purpose", [
+      "seller_reply",
+      "eval_seller",
+      "seller_followup",
+      "eval_judge",
+      "eval_guest_sim",
+    ]);
   return (data ?? []).reduce((s, r) => s + Number(r.cost_micros), 0);
 }
 

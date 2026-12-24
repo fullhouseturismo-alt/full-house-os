@@ -33,3 +33,14 @@ export function localToUtc(
 ): Date {
   return fromZonedTime(`${localDate}T${localTime}:00`, tz);
 }
+
+/** Hora local, de 0 a 23. */
+export function localHour(date: Date, tz: string = AR_TZ): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  );
+}

@@ -11,7 +11,7 @@ import {
   type ConversationForSend,
   type RecordOutboundInput,
 } from "@/domain/messaging/outbound";
-import { sendInstagramText } from "./instagram/client";
+import { sendInstagramImage, sendInstagramText } from "./instagram/client";
 import {
   sendMessage,
   WhatsAppError,
@@ -28,7 +28,9 @@ export type SendContent =
       /** Opciones para contestar tocando (solo WhatsApp). */
       options?: { button: string; items: { id: string; title: string }[] };
     }
-  | { type: "template"; templateId: string; params: string[] };
+  | { type: "template"; templateId: string; params: string[] }
+  /** Foto por dirección pública (JPEG o PNG). */
+  | { type: "image"; url: string; caption: string };
 
 export type SendResult =
   | { ok: true; messageId: string }
@@ -101,6 +103,11 @@ export async function sendToConversation(
       language: t.language,
       params: input.content.params,
     };
+  } else if (input.content.type === "image") {
+    const { url, caption } = input.content;
+    // En la bandeja y en el chat web queda el texto con la dirección de la foto.
+    body = `Foto: ${caption}\n${url}`;
+    waPayload = { type: "image", link: url, caption };
   } else {
     body = input.content.body.trim();
     const options = input.content.options;
@@ -146,7 +153,14 @@ export async function sendToConversation(
       if (!integration || !c.external_thread_id)
         return { ok: false, reason: "no_channel" };
       externalId = (
-        await sendInstagramText(db, integration, c.external_thread_id, body)
+        await (input.content.type === "image"
+          ? sendInstagramImage(
+              db,
+              integration,
+              c.external_thread_id,
+              input.content.url,
+            )
+          : sendInstagramText(db, integration, c.external_thread_id, body))
       ).id;
     } else if (c.channel !== "webchat") {
       return { ok: false, reason: "no_channel" };

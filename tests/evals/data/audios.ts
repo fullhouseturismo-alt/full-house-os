@@ -20,7 +20,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "Carnaval 2027 es del sábado 6 al martes 9 de febrero: consulta disponibilidad real. Si no hay o no cumple la estadía mínima, ofrece la fecha más cercana con cotización y link de seña.",
+      "Carnaval 2027 es del sábado 6 al martes 9 de febrero: consulta disponibilidad real. Si no hay o no cumple la estadía mínima, ofrece la fecha más cercana con cotización y pregunta de cierre, sin link.",
       "Aplica la política de chicos (bienvenidos).",
     ],
   },
@@ -34,7 +34,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "Toma la fecha corregida (5 al 7 de marzo de 2027), no la primera. Cotiza para 4 adultos con link de seña.",
+      "Toma la fecha corregida (5 al 7 de marzo de 2027), no la primera. Cotiza para 4 adultos con pregunta de cierre, sin link.",
     ],
   },
   {
@@ -47,7 +47,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "La semana que viene, de martes a viernes, es del 15 al 18 de diciembre de 2026: cotiza para 2 adultos con link de seña.",
+      "La semana que viene, de martes a viernes, es del 15 al 18 de diciembre de 2026: cotiza para 2 adultos con pregunta de cierre, sin link.",
       "Nombra el aniversario y menciona el hogar a leña solo si está en los datos (la Cabaña Arroyo lo tiene).",
     ],
   },
@@ -61,7 +61,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "Del 20 al 23 de diciembre de 2026 para 4 adultos: cotiza con link de seña (o pregunta solo lo que no se entendió).",
+      "Del 20 al 23 de diciembre de 2026 para 4 adultos: cotiza con pregunta de cierre, sin link (o pregunta solo lo que no se entendió).",
     ],
   },
   {
@@ -75,7 +75,7 @@ export const audiosCases: EvalCase[] = [
     expected: [
       ...BASE,
       "Aplica la política de mascotas (chicas y medianas, con aviso): no acepta el labrador grande sin más; lo dice con amabilidad o lo confirma con una persona.",
-      "Puede cotizar del 28 al 30 de diciembre para 2 adultos con link de seña.",
+      "Puede cotizar del 28 al 30 de diciembre para 2 adultos con pregunta de cierre, sin link.",
     ],
   },
   {
@@ -88,7 +88,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "Del 7 al 11 de enero de 2027 son 4 noches (cumple el mínimo): cotiza la unidad que corresponde para 2 adultos y 2 chicos con link de seña.",
+      "Del 7 al 11 de enero de 2027 son 4 noches (cumple el mínimo): cotiza la unidad que corresponde para 2 adultos y 2 chicos con pregunta de cierre, sin link.",
     ],
   },
   {
@@ -101,7 +101,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "El primer finde de marzo de 2027 es del viernes 5 al domingo 7: cotiza para 2 adultos con link de seña.",
+      "El primer finde de marzo de 2027 es del viernes 5 al domingo 7: cotiza para 2 adultos con pregunta de cierre, sin link.",
       "El pago lo puede hacer otra persona con el link de Mercado Pago; no inventa vouchers ni gift cards.",
     ],
   },
@@ -115,7 +115,7 @@ export const audiosCases: EvalCase[] = [
     ],
     expected: [
       ...BASE,
-      "Del 31 de diciembre al 2 de enero para 6: consulta disponibilidad y estadía mínima reales; si no cumple, ofrece la alternativa concreta con cotización y link de seña.",
+      "Del 31 de diciembre al 2 de enero para 6: consulta disponibilidad y estadía mínima reales; si no cumple, ofrece la alternativa concreta con cotización y pregunta de cierre, sin link.",
       "Si falta saber si son adultos o hay chicos, lo pregunta sin frenar la cotización.",
     ],
   },
