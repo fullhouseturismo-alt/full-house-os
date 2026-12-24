@@ -246,7 +246,8 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
     "Hola! Tienen sauna? Y podemos ir con un nene de 6?",
   );
   await expect(list).toContainText(/17/, { timeout: REPLY });
-  await expect(list).toContainText(/15/);
+  // Puede contestar en dos mensajes, y espera antes de cada uno.
+  await expect(list).toContainText(/15 años/, { timeout: REPLY });
   await expect(drafts).toHaveCount(0);
   await shot(page, project, "piloto");
   // Esperó de verdad los 30 segundos que le pusimos.

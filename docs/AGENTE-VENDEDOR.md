@@ -113,7 +113,7 @@ Vino de un anuncio: {referral_headline}
 
 ## Humanización
 
-- Indicador de escritura y demora variable antes de enviar: entre 4 y 20 segundos según largo (configurable). Nunca respuesta instantánea.
+- Indicador de escritura y demora variable antes de enviar cada mensaje, según el largo: de fábrica entre 4 y 20 segundos. Se cambia por alojamiento en Asistente, "Cómo trabaja", con límite de 2 a 30 segundos (`REPLY_DELAY` en `src/domain/sales/bot-settings.ts`). Nunca respuesta instantánea. Con dos mensajes de 30 segundos el turno pasa el minuto: las rutas que lo corren necesitan `maxDuration = 300`.
 - Juntar mensajes seguidos del huésped antes de responder (espera de 8 a 20 segundos tras el último).
 - **Costo:** desde el 1/10/2026 Meta cobra cada mensaje de servicio después de 1.000 gratis por número por mes. Regla: una respuesta por turno (dos si hay link). Dentro de la ventana de entrada gratuita (conversación iniciada desde un anuncio de clic a WhatsApp) se puede partir en dos mensajes cortos para sonar más natural.
 - Filtro final de salida: regex de frases prohibidas, sin markdown, largo máximo 600 caracteres por mensaje. Si falla, una sola regeneración; si vuelve a fallar, borrador para humano.
