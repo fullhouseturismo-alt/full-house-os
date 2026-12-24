@@ -5,8 +5,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Transport } from "@/ai/client";
-import { COST_CAP_MICROS, runSellerTurn } from "@/ai/seller/reply";
-import { runSandboxTurn } from "@/ai/seller/sandbox";
+import { localDate } from "@/ai/seller/compose";
+import { composeFollowup } from "@/ai/seller/followup";
+import { COST_CAP_MICROS, loadFacts, runSellerTurn } from "@/ai/seller/reply";
+import { runSandboxTurn, sandboxHistory } from "@/ai/seller/sandbox";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import { createReservation } from "@/domain/pms/inventory";
 import { activeHold } from "@/domain/pms/hold";
@@ -53,6 +55,14 @@ const uses =
   () =>
     reply([{ type: "tool_use", id: `t${n++}`, name, input }], "tool_use");
 
+/** La API rechaza un mensaje de sistema que no viene detrás de uno del huésped. */
+function assertOrder(req: Parameters<Transport>[0]) {
+  req.messages.forEach((m, i) => {
+    if (m.role === "system" && req.messages[i - 1]?.role !== "user")
+      throw new Error("mensaje de sistema detrás de una respuesta");
+  });
+}
+
 /** Resultado de la última herramienta que vio el modelo. */
 function lastResult(req: Parameters<Transport>[0]): Record<string, unknown> {
   for (const m of [...req.messages].reverse())
@@ -95,6 +105,7 @@ async function chat(hotel = h) {
   const turn = async (steps: Step[], opts: { trigger?: string } = {}) => {
     let i = 0;
     const transport: Transport = async (req) => {
+      assertOrder(req);
       seen.push(lastResult(req));
       states.push(req.system.map((b) => b.text).join("\n"));
       const s = steps[i++];
@@ -455,8 +466,10 @@ describe("Probar como huésped", () => {
     const before = await count();
     const script = (steps: Step[]): Transport => {
       let i = 0;
-      return async (req) =>
-        (await steps[i++]!(req)) as Anthropic.Beta.BetaMessage;
+      return async (req) => {
+        assertOrder(req);
+        return (await steps[i++]!(req)) as Anthropic.Beta.BetaMessage;
+      };
     };
     const base = {
       property: property!,
@@ -494,5 +507,70 @@ describe("Probar como huésped", () => {
     });
     expect(second.messages[0]).toContain("/r/pago/prueba");
     expect(await count()).toEqual(before);
+  });
+
+  it("una respuesta que no pasa el filtro se reescribe, y el seguimiento sale", async () => {
+    const { data: property } = await db
+      .from("properties")
+      .select("id, org_id, name, city, timezone, currency, is_demo")
+      .eq("id", h.propertyId)
+      .single();
+    const settings = botSettingsFrom(null);
+    const steps: Step[] = [
+      says("¡Excelente pregunta! No dudes en consultar."),
+      says("¿Para qué fechas y cuántas personas?"),
+      says("¿Pudiste ver las fechas?"),
+    ];
+    const transport: Transport = async (req) => {
+      assertOrder(req);
+      return (await steps.shift()!(req)) as Anthropic.Beta.BetaMessage;
+    };
+    const r = await runSandboxTurn(db, {
+      property: property!,
+      settings,
+      turns: [{ from: "guest", text: "Hola" }],
+      known: [],
+      transport,
+    });
+    expect(r.messages).toEqual(["¿Para qué fechas y cuántas personas?"]);
+    const now = new Date();
+    const text = await composeFollowup(
+      {
+        db,
+        orgId: h.orgId,
+        propertyId: h.propertyId,
+        conversationId: null,
+        guestId: null,
+        opportunityId: null,
+        currency: "ARS",
+        timezone: property!.timezone,
+        settings,
+        now,
+        sandbox: true,
+      },
+      {
+        step: "first",
+        facts: await loadFacts(
+          db,
+          property!,
+          "whatsapp",
+          settings,
+          localDate(now, property!.timezone),
+        ),
+        messages: sandboxHistory([
+          { from: "guest", text: "Hola" },
+          { from: "hotel", text: r.messages[0]! },
+        ]),
+        guest: "sin nombre",
+        offer: {
+          text: "Todavía no se le cotizó nada.",
+          total: null,
+          quoteId: null,
+        },
+        hoursSinceGuest: 4,
+        transport,
+      },
+    );
+    expect(text).toBe("¿Pudiste ver las fechas?");
   });
 });

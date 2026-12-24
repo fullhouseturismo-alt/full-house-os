@@ -15,6 +15,7 @@ import {
 } from "@/ai/client";
 import { SELLER_PROMPT_VERSION } from "@/ai/prompts/seller";
 import { calendarText } from "@/ai/seller/calendar";
+import { localDate, localNow } from "@/ai/seller/compose";
 import {
   countWords,
   filterReply,
@@ -368,7 +369,7 @@ export async function runFalla(
         property,
         "whatsapp",
         settings,
-        now.toISOString().slice(0, 10),
+        localDate(now, property.timezone),
       );
       const transport: Transport = anthropicTransport;
       followup = offer
@@ -393,14 +394,14 @@ export async function runFalla(
       if (c.followup.not?.test(followup))
         failures.push(`seguimiento: no debía decir ${c.followup.not}`);
     }
-    const today = start.toISOString().slice(0, 10);
+    const today = localDate(start, property.timezone);
     const facts = await loadFacts(db, property, "whatsapp", settings, today);
     const j = await askJson(
       db,
       property.org_id,
       modelFor("fast"),
       JUDGE,
-      `Hoy es ${today}.\n${calendarText(today)}\nReserva vigente: ${c.reservation ?? "no"}\nOpciones del hotel: ${JSON.stringify(c.settings ?? {})}\n\nCASO ${c.id}: ${c.title}\nESPERADO:\n${c.expected.map((e) => `- ${e}`).join("\n")}\n\nCONVERSACIÓN\n${render({ turns, followup }, true)}`,
+      `Ahora en el hotel: ${localNow(start, property.timezone)}.\n${calendarText(today)}\nReserva vigente: ${c.reservation ?? "no"}\nOpciones del hotel: ${JSON.stringify(c.settings ?? {})}\n\nCASO ${c.id}: ${c.title}\nESPERADO:\n${c.expected.map((e) => `- ${e}`).join("\n")}\n\nCONVERSACIÓN\n${render({ turns, followup }, true)}`,
       obj({
         analysis: { type: "string" },
         invented: { type: "string" },

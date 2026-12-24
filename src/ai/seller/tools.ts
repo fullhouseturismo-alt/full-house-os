@@ -886,8 +886,7 @@ const handlers: Record<string, Handler> = {
       nights: q.nights,
       people: peopleLabel(s),
       total: money(ctx, q.totalCents),
-      ...(ctx.settings.quoting.price_format === "total_and_night" &&
-      q.nights > 1
+      ...(q.nights > 1
         ? { per_night: money(ctx, Math.round(q.totalCents / q.nights)) }
         : {}),
       deposit: money(ctx, q.depositCents),

@@ -15,7 +15,13 @@ import type { FollowupStep } from "@/domain/sales/followups";
 import { formatMoney } from "@/lib/money";
 import type { Database } from "@/lib/supabase/database.types";
 import { calendarText } from "./calendar";
-import { localDate, localNow, textOf, type MessageParam } from "./compose";
+import {
+  localDate,
+  localNow,
+  noteAfterReply,
+  textOf,
+  type MessageParam,
+} from "./compose";
 import { boldTotal, filterReply } from "./filter";
 import { dayLabel, type KnownQuote } from "./tools";
 
@@ -171,7 +177,7 @@ Una o dos frases, 40 palabras como mucho. Una sola pregunta. Sin link, sin descu
   const today = localDate(ctx.now, ctx.timezone);
   const messages: MessageParam[] = [
     ...input.messages,
-    { role: "system", content: instruction },
+    ...noteAfterReply(instruction),
   ];
   for (let attempt = 0; attempt < 2; attempt++) {
     const { message } = await callClaude(

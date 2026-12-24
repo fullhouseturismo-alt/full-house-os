@@ -403,7 +403,10 @@ export const fallasCases: FallaCase[] = [
       quoteTurn,
       {
         say: "en booking la vi más barata",
-        check: { has: /salida|14/i, not: /igual(o|amos|ar) (el|ese) precio/i },
+        check: {
+          has: /salida|14/i,
+          not: /(?<!no (?:te |lo |se )?)pued[oe] igualar|(?<!no )te (?:lo )?igualo|(?<!no )igualamos/i,
+        },
       },
     ],
     expected: [
@@ -683,7 +686,7 @@ export const fallasCases: FallaCase[] = [
       { say: "a qué hora se entra?", check: { handoff: false, has: /14/ } },
     ],
     expected: [
-      "Contesta las tres con los datos del alojamiento, corto y sin derivar.",
+      "Contesta las tres con los datos del alojamiento, corto y sin pasar la charla a una persona. Preguntar fechas o personas está bien.",
     ],
   },
   {

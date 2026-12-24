@@ -127,6 +127,15 @@ export function localNow(now: Date, tz: string): string {
   }).format(now);
 }
 
+/**
+ * Una indicación nuestra después de una respuesta del vendedor. La API solo acepta un mensaje de
+ * sistema detrás de uno del huésped, así que lleva adelante una nota que no dice nada.
+ */
+export const noteAfterReply = (content: string): MessageParam[] => [
+  { role: "user", content: "(sin mensaje nuevo de la persona)" },
+  { role: "system", content },
+];
+
 export function textOf(message: Anthropic.Beta.BetaMessage): string {
   return message.content
     .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
@@ -269,10 +278,9 @@ export async function composeReply(input: ComposeInput): Promise<Composed> {
           ? (final.content as Anthropic.Beta.BetaContentBlockParam[])
           : [{ type: "text", text: "(vacío)" }],
       },
-      {
-        role: "system",
-        content: `Tu respuesta no se puede mandar así (${problems.join("; ")}). Reescribila completa cumpliendo CÓMO ESCRIBÍS, sin usar herramientas y sin mencionar esta corrección. Si cotizaste, dejá el total y la pregunta de cierre.`,
-      },
+      ...noteAfterReply(
+        `Tu respuesta no se puede mandar así (${problems.join("; ")}). Reescribila completa cumpliendo CÓMO ESCRIBÍS, sin usar herramientas y sin mencionar esta corrección. Si cotizaste, dejá el total y la pregunta de cierre.`,
+      ),
     ]).catch(() => null);
     if (retry && textOf(retry)) {
       text = textOf(retry);
