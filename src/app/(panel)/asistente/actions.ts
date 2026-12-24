@@ -7,6 +7,8 @@ import {
   BOT_MODES,
   BotSettingsSchema,
   LEVER_KINDS,
+  REPLY_DELAY,
+  ReplyDelaySchema,
 } from "@/domain/sales/bot-settings";
 import { normalizePhone } from "@/domain/identity/normalize";
 import { getPanelContext } from "@/lib/auth";
@@ -55,7 +57,18 @@ export async function saveBotSettingsAction(
       message: "Para transferencia completá alias y titular.",
     };
 
+  const delay = ReplyDelaySchema.safeParse({
+    min: Number(formData.get("reply_delay_min")),
+    max: Number(formData.get("reply_delay_max")),
+  });
+  if (!delay.success)
+    return {
+      ok: false,
+      message: `La demora va de ${REPLY_DELAY.min} a ${REPLY_DELAY.max} segundos, y la de los mensajes largos no puede ser menor que la de los cortos.`,
+    };
+
   const parsed = BotSettingsSchema.safeParse({
+    reply_delay: delay.data,
     mode: z.enum(BOT_MODES).catch("shadow").parse(formData.get("mode")),
     assistant_name:
       String(formData.get("assistant_name") ?? "").trim() || undefined,

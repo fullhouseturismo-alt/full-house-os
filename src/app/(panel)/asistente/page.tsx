@@ -20,7 +20,11 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { botSettingsFrom, LEVER_KINDS } from "@/domain/sales/bot-settings";
+import {
+  botSettingsFrom,
+  LEVER_KINDS,
+  REPLY_DELAY,
+} from "@/domain/sales/bot-settings";
 import { getPanelContext } from "@/lib/auth";
 import { BOT_MODE, LEVER_LABELS, POLICY_TOPICS } from "@/lib/labels";
 import { canManage, canSell } from "@/lib/permissions";
@@ -225,6 +229,42 @@ export default async function AsistentePage() {
                   defaultValue={s.max_group}
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="reply_delay_min">
+                  Demora en mensajes cortos (segundos)
+                </Label>
+                <Input
+                  id="reply_delay_min"
+                  name="reply_delay_min"
+                  type="number"
+                  min={REPLY_DELAY.min}
+                  max={REPLY_DELAY.max}
+                  step={1}
+                  required
+                  defaultValue={s.reply_delay.min}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="reply_delay_max">
+                  Demora en mensajes largos (segundos)
+                </Label>
+                <Input
+                  id="reply_delay_max"
+                  name="reply_delay_max"
+                  type="number"
+                  min={REPLY_DELAY.min}
+                  max={REPLY_DELAY.max}
+                  step={1}
+                  required
+                  defaultValue={s.reply_delay.max}
+                />
+              </div>
+              <p className="-mt-2 text-xs text-muted-foreground md:col-span-2">
+                Cuánto espera antes de mandar cada mensaje, para que no parezca
+                automático. De {REPLY_DELAY.min} a {REPLY_DELAY.max} segundos:
+                en los del medio, según el largo. En sombra no se nota, porque
+                todo queda en borrador.
+              </p>
               <div className="space-y-2">
                 <Label htmlFor="manager_name">
                   Encargado (cómo lo nombra el bot)

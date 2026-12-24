@@ -43,7 +43,8 @@ export type InboundJob = { conversationId: string; messageId: string };
 /**
  * Pide respuesta del vendedor para un mensaje entrante. Con Trigger.dev, la tarea espera y agrupa;
  * sin Trigger.dev (por ejemplo en Vercel con la clave de desarrollo) espera acá mismo, dentro de
- * after(), con esperas más cortas para no pasar el límite de la función.
+ * after(). Agrupar tarda menos, pero la demora del alojamiento se respeta: con dos mensajes de 30
+ * segundos más Claude se pasa el minuto, así que quien llama necesita maxDuration de 300.
  */
 export async function enqueueSellerReply(
   db: SupabaseClient<Database>,
@@ -69,7 +70,6 @@ export async function enqueueSellerReply(
   await new Promise((r) => setTimeout(r, Math.max(0, wait) * 1000));
   const outcome = await runSellerTurn(db, job.conversationId, {
     triggerMessageId: job.messageId,
-    maxDelaySeconds: 5,
   });
   console.log(
     "seller-reply en el momento",

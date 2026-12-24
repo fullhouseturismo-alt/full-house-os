@@ -14,6 +14,14 @@ export const LEVER_KINDS = [
   "risk_reducer",
 ] as const;
 
+/** Límites de la demora antes de contestar, en segundos (pedido de Matías, 24/12/2026). */
+export const REPLY_DELAY = { min: 2, max: 30 } as const;
+const delaySeconds = z.number().int().min(REPLY_DELAY.min).max(REPLY_DELAY.max);
+export const ReplyDelaySchema = z
+  .object({ min: delaySeconds, max: delaySeconds })
+  .refine((d) => d.min <= d.max);
+const DEFAULT_REPLY_DELAY = { min: 4, max: 20 };
+
 export const BotSettingsSchema = z.object({
   mode: z.enum(BOT_MODES).default("shadow"),
   assistant_name: z.string().trim().min(1).max(40).default("Sofía"),
@@ -21,10 +29,12 @@ export const BotSettingsSchema = z.object({
   /** Teléfono del encargado en E.164 (+549...), para avisos por WhatsApp. */
   manager_phone: z.string().trim().max(20).nullish(),
   max_group: z.number().int().min(2).max(100).default(10),
-  /** Segundos de espera antes de responder: mínimo y máximo (se elige según el largo). */
-  reply_delay: z
-    .object({ min: z.number().min(0).max(60), max: z.number().min(0).max(120) })
-    .default({ min: 4, max: 20 }),
+  /**
+   * Segundos de espera antes de responder: mínimo y máximo (se elige según el largo). Un valor
+   * fuera de los límites vuelve al de fábrica sin perder el resto de la configuración.
+   */
+  reply_delay:
+    ReplyDelaySchema.default(DEFAULT_REPLY_DELAY).catch(DEFAULT_REPLY_DELAY),
   bank_transfer: z
     .object({
       alias: z.string().trim().max(60),

@@ -6,17 +6,25 @@ import {
   botSettingsFrom,
   effectiveMode,
   replyDelaySeconds,
+  ReplyDelaySchema,
 } from "@/domain/sales/bot-settings";
 
 describe("filtro de salida", () => {
   it("si hubo link de pago en el turno, la respuesta lo tiene que traer", () => {
     const link = "https://x.test/r/pago/1";
-    expect(filterReply("En un rato te escribe alguien.", { requiredLinks: [link] }).ok).toBe(false);
-    expect(filterReply(`Sale $100.000. Seña: ${link}`, { requiredLinks: [link] }).ok).toBe(true);
+    expect(
+      filterReply("En un rato te escribe alguien.", { requiredLinks: [link] })
+        .ok,
+    ).toBe(false);
+    expect(
+      filterReply(`Sale $100.000. Seña: ${link}`, { requiredLinks: [link] }).ok,
+    ).toBe(true);
   });
 
   it("no deja pasar escasez inventada", () => {
-    expect(filterReply("La única opción con lugar es la Grande.").ok).toBe(false);
+    expect(filterReply("La única opción con lugar es la Grande.").ok).toBe(
+      false,
+    );
   });
 
   it("saca markdown, viñetas y guiones largos", () => {
@@ -119,6 +127,26 @@ describe("modo efectivo", () => {
     expect(replyDelaySeconds("hola", { min: 4, max: 20 })).toBe(4);
     expect(replyDelaySeconds("a".repeat(600), { min: 4, max: 20 })).toBe(20);
   });
+
+  it("la demora va de 2 a 30 segundos y de fábrica es de 4 a 20", () => {
+    const read = (reply_delay?: unknown) =>
+      botSettingsFrom({ bot: { mode: "copilot", reply_delay } });
+    expect(read().reply_delay).toEqual({ min: 4, max: 20 });
+    expect(read({ min: 2, max: 30 }).reply_delay).toEqual({ min: 2, max: 30 });
+    for (const bad of [
+      { min: 1, max: 20 },
+      { min: 4, max: 31 },
+      { min: 20, max: 4 },
+      { min: 2.5, max: 10 },
+    ]) {
+      expect(ReplyDelaySchema.safeParse(bad).success).toBe(false);
+      // Un dato mal guardado no arrastra el resto: el modo queda como estaba.
+      expect(read(bad)).toMatchObject({
+        mode: "copilot",
+        reply_delay: { min: 4, max: 20 },
+      });
+    }
+  });
 });
 
 describe("costo de Claude", () => {
@@ -143,9 +171,13 @@ describe("ajustes del día 6", () => {
   });
 
   it("frena fórmulas de atención al cliente", () => {
-    expect(filterReply("Quedo a tu disposición para lo que necesites.").ok).toBe(false);
+    expect(
+      filterReply("Quedo a tu disposición para lo que necesites.").ok,
+    ).toBe(false);
     expect(filterReply("Entiendo que el precio es alto.").ok).toBe(false);
     expect(filterReply("Te entiendo, pasa seguido.").ok).toBe(false);
-    expect(filterReply("No se entiende que la cabaña es para 4.").ok).toBe(true);
+    expect(filterReply("No se entiende que la cabaña es para 4.").ok).toBe(
+      true,
+    );
   });
 });

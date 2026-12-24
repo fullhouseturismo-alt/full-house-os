@@ -9,7 +9,8 @@ import type { Json } from "@/lib/supabase/database.types";
 import { createServiceClient } from "@/lib/supabase/service";
 import { createHash } from "node:crypto";
 
-export const maxDuration = 60;
+// El vendedor puede esperar hasta 30 segundos por mensaje antes de contestar.
+export const maxDuration = 300;
 
 export function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams;

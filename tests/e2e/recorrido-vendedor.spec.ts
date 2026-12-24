@@ -4,6 +4,7 @@
 // Usa Claude de verdad: unos 6 centavos de dólar por corrida.
 // En la app publicada: E2E_BASE_URL=https://full-house-os.vercel.app npm run e2e -- recorrido-vendedor
 import { expect, test, type Page } from "@playwright/test";
+import { runSellerTurn } from "@/ai/seller/reply";
 import { deleteTestUsers, type TestUser } from "../helpers/supabase";
 import {
   createWebHotel,
@@ -21,7 +22,7 @@ test.use({ actionTimeout: 15_000 });
 test.describe.configure({ mode: "serial" });
 
 const admin = adminClient();
-const REPLY = 90_000;
+const REPLY = 120_000;
 let h: WebHotel;
 let matias: TestUser;
 let phones = 0;
@@ -80,6 +81,20 @@ async function simulate(page: Page, name: string, text: string) {
   await expect(sheet).toBeHidden();
   await page.getByRole("link", { name: new RegExp(name) }).click();
   await expect(page.getByTestId("conversation-title")).toHaveText(name);
+  // En la compu, el vendedor queda en la cola de Trigger.dev: acá se llama directo.
+  if (process.env.E2E_BASE_URL) return;
+  const { data } = await admin
+    .from("messages")
+    .select("id, conversation_id, conversations!inner(property_id)")
+    .eq("conversations.property_id", h.propertyId)
+    .eq("direction", "in")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .single()
+    .throwOnError();
+  await runSellerTurn(admin, data!.conversation_id, {
+    triggerMessageId: data!.id,
+  });
 }
 
 test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
@@ -105,6 +120,45 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
   await settings.getByLabel("Puede usar emojis").check();
   await settings.getByRole("button", { name: "Guardar" }).click();
   await expect(settings.getByRole("status")).toHaveText("Guardado.");
+
+  // La demora: de fábrica 4 a 20, con tope de 2 a 30.
+  const short = settings.getByLabel("Demora en mensajes cortos (segundos)");
+  const long = settings.getByLabel("Demora en mensajes largos (segundos)");
+  await expect(short).toHaveValue("4");
+  await expect(long).toHaveValue("20");
+  const delay = async () =>
+    (
+      await admin
+        .from("properties")
+        .select("settings->bot->reply_delay")
+        .eq("id", h.propertyId)
+        .single()
+        .throwOnError()
+    ).data!.reply_delay;
+  const save = settings.getByRole("button", { name: "Guardar" });
+  for (const [field, bad, good] of [
+    [short, "1", "4"],
+    [long, "31", "20"],
+  ] as const) {
+    await field.fill(bad);
+    await save.click();
+    // El navegador no deja mandar el formulario.
+    expect(
+      await field.evaluate((el) => (el as HTMLInputElement).validity.valid),
+    ).toBe(false);
+    await field.fill(good);
+  }
+  await short.fill("25");
+  await save.click();
+  await expect(settings.getByRole("status")).toContainText(
+    "La demora va de 2 a 30 segundos",
+  );
+  expect(await delay()).toEqual({ min: 4, max: 20 });
+  await short.fill("30");
+  await long.fill("30");
+  await save.click();
+  await expect(settings.getByRole("status")).toHaveText("Guardado.");
+  expect(await delay()).toEqual({ min: 30, max: 30 });
 
   // 2. Políticas.
   const policies = page.getByTestId("policies");
@@ -195,6 +249,26 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
   await expect(list).toContainText(/15/);
   await expect(drafts).toHaveCount(0);
   await shot(page, project, "piloto");
+  // Esperó de verdad los 30 segundos que le pusimos.
+  const { data: runs } = await admin
+    .from("ai_runs")
+    .select("created_at, conversation_id")
+    .eq("property_id", h.propertyId)
+    .eq("purpose", "seller_reply")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .throwOnError();
+  const { data: sent } = await admin
+    .from("messages")
+    .select("created_at")
+    .eq("conversation_id", runs![0]!.conversation_id!)
+    .eq("sender_type", "ai")
+    .order("created_at")
+    .limit(1)
+    .throwOnError();
+  const waited =
+    Date.parse(sent![0]!.created_at) - Date.parse(runs![0]!.created_at);
+  expect(waited).toBeGreaterThan(28_000);
 
   // 7. Y se frena.
   await menu(page, "Asistente");

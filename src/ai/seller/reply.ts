@@ -86,8 +86,6 @@ export type TurnOptions = {
   now?: Date;
   /** Saltea la demora humana (pruebas). */
   skipDelay?: boolean;
-  /** Tope de la demora humana, en segundos (sin Trigger.dev, para no pasar el límite de Vercel). */
-  maxDelaySeconds?: number;
   /** Si llega, el turno solo corre si este sigue siendo el último mensaje entrante (agrupar mensajes). */
   triggerMessageId?: string;
 };
