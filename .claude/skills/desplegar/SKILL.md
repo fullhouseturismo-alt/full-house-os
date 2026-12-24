@@ -41,7 +41,7 @@ Antes del primer despliegue, guiá a Matías para:
 - crear en Supabase una organización nueva en plan Pro (USD 25 por mes, tope de gasto activado) y adentro el proyecto `fhos-prod`; `fhos-dev` queda gratis en la organización actual (decisión de Matías, 23/12/2026),
 - pasar Vercel a Pro, conectar el repositorio y cargar las variables de producción,
 - cargar variables de producción en Trigger.dev,
-- configurar el dominio (por ejemplo `app.fullhousemkt.com`),
+- agregar el dominio `app.fullhousemkt.com` al proyecto en Vercel (el DNS ya está en Vercel; registrado en GoDaddy). No tocar los registros existentes: `www` es la web de Full House y los MX de ImprovMX son su correo,
 - apuntar los webhooks de WhatsApp, Mercado Pago, Channex y Resend a las URLs de producción,
 - Channex de producción: solo con la certificación aprobada; cambiar `CHANNEX_BASE_URL` a producción, recrear el mapeo del hotel piloto y correr una sincronización completa antes de desconectar su channel manager anterior,
 - ARCA de producción: solo con el visto bueno del contador del hotel y su certificado cargado; emitir una factura real de prueba por un monto chico y anularla con nota de crédito,
