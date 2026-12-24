@@ -100,6 +100,18 @@ Vacías (el sistema usa modo simulado mientras tanto):
 
 (Claude Code deja acá los pasos de prueba de cada día.)
 
+### Vendedor IA: conocerlo y probarlo (24/12)
+
+Recorrido el 24/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-vendedor.spec.ts`), con un alojamiento descartable. En la demo no se mandó ningún mensaje: solo se comprobó qué fechas tienen lugar. Hay crédito de Claude; el recorrido entero gasta unos 6 centavos de dólar. En el celular, el menú se abre con el botón ☰.
+
+1. **Elegir la demo:** arriba, en "Alojamiento", **Complejo Sierras Demo**.
+2. **Cómo trabaja:** menú **Asistente** → tarjeta "Cómo trabaja". "Modo", "Nombre con el que se presenta", "Frases de la casa", "Tratar de usted" y "Puede usar emojis" → **Guardar**. La demo arranca en Sombra. La demora no está en pantalla.
+3. **Políticas:** misma pantalla, tarjeta "Políticas" → **Guardar**. La edad mínima va en "Chicos"; los horarios, en "Ingreso" y "Salida".
+4. **Información:** tarjeta "Información del alojamiento" → "Agregar información" → **Agregar**. O tarjeta "Importar información" → **Pegar texto** → **Armar borrador**, y en "Para revisar" → **Aprobar**, **Editar** o **Descartar**.
+5. **Simular:** menú **Bandeja** → **Simular mensaje** → cambiá "Mensaje" por "Hola! Tienen lugar para 2 adultos del 9 al 12 de marzo?" → **Mandar a la bandeja** → cerrá el panel → abrí **Martina Ríos**. En menos de un minuto aparece el borrador → **Aprobar**. (El mensaje que viene escrito, 9 al 12 de enero, no cotiza: enero pide 4 noches mínimo.)
+6. **Lo que el bot no supo:** simulá con otro nombre y otro teléfono "Hola, tienen sauna en el complejo?". Menú **Asistente** → "Lo que el bot no supo" → "Respuesta" → **Guardar respuesta**. Preguntá lo mismo desde un tercer teléfono: ya lo sabe.
+7. **Piloto automático:** **Asistente** → "Modo" → **Piloto automático** → **Guardar**, y simulá otro mensaje: contesta solo. Al terminar, **Pasar a sombra ahora**.
+
 ### Día 19 (bloque A)
 
 Recorrido el 23/12 en la app publicada, en celular y en compu (`tests/e2e/recorrido-dia-19.spec.ts`), con un alojamiento de práctica. En el celular, el menú se abre con el botón ☰ de arriba a la izquierda. Tomate el tiempo del paso 1 al 5: la meta es menos de 30 minutos.
@@ -425,6 +437,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 - **Día 19, bloque B, lo que hace falta de Matías:** (1) contratar Supabase Pro y Vercel Pro el día de la salida (esquema de USD 45 aprobado, abajo); (2) dominio decidido el 24/12/2026: `app.fullhousemkt.com`. Está registrado en GoDaddy y sus direcciones se manejan en Vercel (visto en registros públicos); `app` está libre. Falta confirmar si está en la misma cuenta de Vercel que esta app; (3) datos de La Guarida y OK de la dueña; (4) credenciales reales de Mercado Pago; (5) su WhatsApp. Recomendación: arrancar sin WhatsApp y sumar un número nuevo cuando exista la app de Meta.
 - **Día 19, precios de los planes (VERIFICADO el 23/12/2026 en las páginas oficiales, en dólares y sin impuestos):** Vercel Pro USD 20 por mes con una persona que publica y USD 20 de consumo incluido; sus términos limitan el plan gratis a uso personal o no comercial. Supabase Pro USD 25 por mes por organización, con un proyecto Micro y copias diarias de 7 días. Una organización no puede mezclar plan gratis y pago. **Decidido por Matías el 23/12/2026:** `fhos-prod` solo en una organización nueva paga y `fhos-dev` donde está, gratis (USD 45 por mes en total). Con las dos bases en la paga serían USD 55. Se contrata el día de la salida, no antes.
+- **Vendedor IA, demora:** no se puede cambiar desde la pantalla (sale de fábrica entre 4 y 20 segundos según el largo). Falta decidir si se agrega a Asistente.
 - **Día 19, aviso a Nico:** pasarle `docs/REVISION-NICO.md` antes de salir a producción.
 - **Día 19, dependencias:** quedan avisos altos en `html-to-text` y `domutils`, que usa `react-email`. Solo procesan emails que armamos nosotros y no hay arreglo compatible todavía.
 - **Día 19, velocidad:** en reposo la base responde bien, pero con horas de pruebas seguidas el plan gratis todavía corta alguna lectura. Supabase Pro lo mejora.
