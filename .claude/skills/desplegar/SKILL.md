@@ -38,7 +38,7 @@ Volvé al deploy anterior desde Vercel (promover el deploy previo), avisá a Mat
 ## 5. Primera vez (día 19)
 
 Antes del primer despliegue, guiá a Matías para:
-- crear el proyecto `fhos-prod` en Supabase y pasar la organización a plan Pro,
+- crear en Supabase una organización nueva en plan Pro (USD 25 por mes, tope de gasto activado) y adentro el proyecto `fhos-prod`; `fhos-dev` queda gratis en la organización actual (decisión de Matías, 23/12/2026),
 - pasar Vercel a Pro, conectar el repositorio y cargar las variables de producción,
 - cargar variables de producción en Trigger.dev,
 - configurar el dominio (por ejemplo `app.fullhousemkt.com`),
