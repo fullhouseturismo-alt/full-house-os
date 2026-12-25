@@ -177,7 +177,7 @@ export async function matchBookingPrice(
     return (effects.priceMatch = {
       matched: false,
       handed_off: true,
-      note: "Decile que ese precio no lo podés igualar y que lo consultás con el equipo. No expliques por qué, no nombres límites ni comisiones y no ofrezcas otro precio. El equipo ya está avisado.",
+      note: "Decile que ese precio no lo podés igualar y que lo consultás con el equipo. No expliques por qué, no nombres límites ni comisiones y no ofrezcas otro precio. El mensaje es solo eso: no repitas la cotización ni preguntes si se la reservás. El equipo ya está avisado.",
     });
   }
 
@@ -223,8 +223,7 @@ export async function matchBookingPrice(
     deposit: money(q.depositCents),
     ...(seen.refundable === false
       ? {
-          non_refundable:
-            "La tarifa de Booking es no reembolsable. Aclarale en una frase que acá se reserva con la seña y con nuestra política de cancelación (la de Políticas).",
+          non_refundable: `La tarifa de Booking es no reembolsable y la nuestra no es igual: aclaralo sí o sí, en una frase, con la política de cancelación completa tal como figura en Políticas ("Acá la reservás con la seña de ${money(q.depositCents)} y con nuestra política de cancelación: ..."). Si no está cargada, decí solo que va con seña.`,
         }
       : {}),
     note: "Decile que se lo igualás, con el total, y preguntá si se la reservás. El link va recién cuando diga que sí, con este quote_id. Sobre este precio no corre otra diferencia por medio de pago. No digas cómo se decide ni si hay margen, y no ofrezcas bajar más.",
