@@ -117,6 +117,10 @@ describe("filtro del turno", () => {
     expect(boldTotal(["Son $ 90.000, sí, $ 90.000"], ["$ 90.000"])).toEqual([
       "Son *$ 90.000*, sí, $ 90.000",
     ]);
+    expect(boldTotal(["El total es $90.000."], ["$ 90.000"])).toEqual([
+      "El total es *$ 90.000*.",
+    ]);
+    expect(boldTotal(["Es $90.0001"], ["$ 90.000"])).toEqual(["Es $90.0001"]);
     expect(filterReply("Es **hermosa** y sale **$ 90.000**").messages).toEqual([
       "Es hermosa y sale *$ 90.000*",
     ]);

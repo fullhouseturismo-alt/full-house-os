@@ -80,9 +80,17 @@ export function boldTotal(messages: string[], totals: string[]): string[] {
   let done = false;
   return messages.map((m) => {
     for (const t of totals) {
-      if (done || !m.includes(t)) continue;
-      const i = m.indexOf(t);
-      const after = m.slice(i + t.length);
+      if (done) continue;
+      // La IA a veces lo escribe pegado ("$258.000"): vale igual y sale como lo escribe el sistema.
+      const found = new RegExp(
+        t
+          .split(/\s+/)
+          .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join("\\s*"),
+      ).exec(m);
+      if (!found) continue;
+      const i = found.index;
+      const after = m.slice(i + found[0].length);
       // "$ 722.000" no puede partir "$ 722.0001" ni quedar con doble asterisco.
       if (m[i - 1] === "*" || /^\d/.test(after)) continue;
       done = true;

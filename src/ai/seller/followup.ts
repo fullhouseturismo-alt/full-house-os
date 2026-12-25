@@ -153,9 +153,9 @@ export async function freshOffer(
 
 const GOAL: Record<FollowupStep, string> = {
   first:
-    "Es el primer seguimiento: retomá con una pregunta directa sobre lo que quedó pendiente.",
+    "Es el primer seguimiento: retomá con una pregunta directa sobre lo que quedó pendiente, como lo haría alguien del hotel que se acordó de la charla ("La Arroyo sigue libre para el 26, ¿la querés?").",
   second:
-    "Es el segundo y último seguimiento: preguntá con naturalidad si algo de la propuesta no le convenció. No digas que es el último mensaje.",
+    "Es el segundo y último seguimiento: preguntá con naturalidad si algo no le convenció ("¿Algo no te convenció? Si querés vemos otra fecha"). No digas que es el último mensaje.",
 };
 
 /** Escribe el seguimiento. null si no salió un texto que se pueda mandar. */
@@ -173,7 +173,7 @@ export async function composeFollowup(
 ): Promise<string | null> {
   const instruction = `La persona dejó de contestar y le escribís vos. ${GOAL[input.step]}
 Disponibilidad y precio de ahora: ${input.offer.text}
-Una o dos frases, 40 palabras como mucho. Una sola pregunta. Sin link, sin descuentos, sin apurar ni reprochar que no contestó. No uses otro precio que el de acá arriba. ${input.hoursSinceGuest < 5 ? "Sin saludo: la charla es de hace un rato." : "Podés saludar corto."} En el idioma en que te escribió. Contestá solo con el mensaje.`;
+Una o dos frases, 40 palabras como mucho. Una sola pregunta. Prohibido "¿Pudiste ver...?", "Te escribo por...", "Te cuento que..." y repetir la descripción de la unidad. Sin link, sin descuentos, sin apurar ni reprochar que no contestó. No uses otro precio que el de acá arriba. ${input.hoursSinceGuest < 5 ? "Sin saludo: la charla es de hace un rato." : "Podés saludar corto."} En el idioma en que te escribió. Contestá solo con el mensaje.`;
   const today = localDate(ctx.now, ctx.timezone);
   const messages: MessageParam[] = [
     ...input.messages,
