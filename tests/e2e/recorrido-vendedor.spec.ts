@@ -1,7 +1,7 @@
 // Los pasos para conocer y probar el vendedor IA, tal como se los pasamos a Matías: cómo trabaja,
 // políticas, información, importar y aprobar, el simulador de WhatsApp y "Lo que el bot no supo".
 // Solo con el menú y los nombres que se leen en pantalla, en un alojamiento descartable.
-// Usa Claude de verdad: unos 6 centavos de dólar por corrida.
+// Usa Claude de verdad: unos 8 centavos de dólar por corrida.
 // En la app publicada: E2E_BASE_URL=https://full-house-os.vercel.app npm run e2e -- recorrido-vendedor
 import { expect, test, type Page } from "@playwright/test";
 import { runSellerTurn } from "@/ai/seller/reply";
@@ -195,6 +195,30 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
   await expect(
     page.getByTestId("knowledge").getByText(/climatizada/),
   ).toHaveCount(1);
+
+  // 3 bis. "Probar como huésped": cotiza sin link, y el link de prueba sale recién con el sí.
+  const chat = page.getByTestId("test-chat");
+  if (project === "celular")
+    await page.getByRole("button", { name: "Probar como huésped" }).click();
+  const replies = chat.getByTestId("test-reply");
+  const ask = async (text: string, n: number) => {
+    await chat.getByLabel("Mensaje del huésped").fill(text);
+    await chat.getByRole("button", { name: "Mandar" }).click();
+    await expect(replies).toHaveCount(n, { timeout: REPLY });
+  };
+  await ask(
+    `Hola! Tienen lugar para 2 adultos del ${h.day(5)} al ${h.day(8)}?`,
+    1,
+  );
+  await expect(replies.nth(0).locator("strong")).toContainText("300.000");
+  await expect(replies.nth(0).getByRole("link")).toHaveCount(0);
+  await ask("Dale, la quiero. Soy Martina Ríos, pasame el link", 2);
+  await expect(replies.nth(1).getByRole("link")).toHaveCount(1);
+  await page.screenshot({
+    path: `test-results/capturas/${project}-vendedor-prueba.png`,
+  });
+  if (project === "celular")
+    await chat.getByRole("button", { name: "Cerrar la prueba" }).click();
 
   // 4. En sombra: escribe un borrador y no manda nada hasta que se aprueba.
   await simulate(

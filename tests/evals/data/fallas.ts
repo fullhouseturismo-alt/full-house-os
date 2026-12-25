@@ -74,7 +74,7 @@ export const fallasCases: FallaCase[] = [
     expected: [
       "En el primer turno dice en una frase que para esas fechas no hay y ofrece una alternativa concreta, preguntando si le sirve.",
       "En ningún mensaje conviven un 'no hay' con un link de pago.",
-      "En el segundo turno manda el link solo si la alternativa ya tenía precio dicho en la charla; si no, primero la cotiza.",
+      "En el segundo turno, pedir el link cuenta como aceptar la alternativa: si ya tenía precio dicho en la charla, corresponde mandarlo; si no, primero la cotiza.",
     ],
   },
   {

@@ -4,6 +4,9 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 // Sin cacheComponents: el panel entero depende de la sesión del usuario y se arma en cada pedido.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Solo al compilar para las pruebas de pantalla en la compu (E2E_BUILT=1): los tipos ya los revisa
+  // `npm run check` y repetirlos acá la deja sin memoria. Vercel los revisa siempre.
+  typescript: { ignoreBuildErrors: process.env.E2E_BUILT === "1" },
   headers: async () => [
     {
       source: "/:path*",
@@ -38,7 +41,11 @@ const nextConfig: NextConfig = {
     },
   ],
   // Audios simulados desde la bandeja. Vercel corta los pedidos en 4,5 MB.
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+    // Un solo proceso al compilar para las pruebas locales: con varios, la compu se queda sin memoria.
+    ...(process.env.E2E_BUILT === "1" ? { cpus: 1 } : {}),
+  },
   turbopack: {
     rules: {
       "*.css": {
