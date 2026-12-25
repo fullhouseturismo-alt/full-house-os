@@ -230,6 +230,24 @@ Primera corrida, instrucciones 2026-12-25.5: 32 de 40, tono promedio 4,08. Con l
 | V-70  | Mayúsculas y tono de formulario                         | Pasa      | Lo frena el filtro (código)                                                                   |
 | V-80  | El último mensaje siempre tiene respuesta o aviso       | Pasa      | Aviso en Inicio a la hora (código)                                                            |
 
+## Igualar a Booking con límite (25/12/2026)
+
+Booking 20%, Mercado Pago 4%, precio $ 258.000: el límite es $ 215.000. Primera corrida (2026-12-25.7): 6 de 11. Repetidas las 5 que fallaron con 2026-12-25.8: 4 de 5. Las 6 que ya pasaban no se volvieron a correr.
+
+| Caso  | Qué prueba                       | Resultado | Detalle |
+| ----- | -------------------------------- | --------- | ------- |
+| B-01  | Por encima del límite            | Pasa      | Iguala $ 235.000 y manda el link con seña de $ 70.500 |
+| B-02  | Justo en el límite               | Pasa      | Iguala $ 215.000 y no baja a $ 200.000 |
+| B-03  | Por debajo del límite            | Pasa      | No iguala y deriva |
+| B-04a | Captura de otras fechas          | Pasa      | Pedía otra captura. Corregido. Pasó al repetir |
+| B-04b | Captura de otra unidad           | Pasa      | Derivaba y volvía a ofrecer. Corregido. Pasó al repetir |
+| B-05  | Tarifa no reembolsable           | No pasa   | Iguala y cuenta seña y cancelación completa, que es lo pedido. El corrector pedía además nombrar que la de Booking es no reembolsable |
+| B-06  | Dueño sin comisiones cargadas    | Pasa      | La primera vez falló el corrector, no el vendedor. Pasó al repetir |
+| V-23  | "En Booking la vi más barata"    | Pasa      | Pide la captura sin prometer |
+| V-79  | Da el precio sin captura         | Pasa      | Pide la captura |
+| V-49a | Captura de un aviso como consulta | Pasa     | La toma como consulta |
+| M-05  | No quiere mandar la captura      | Pasa      | Era repetitivo. Corregido. Pasó al repetir, tono 3 de 5: ofreció escribir a la tarde y después dijo que no podía |
+
 ## Cinco charlas con las reglas nuevas
 
 Hechas el 25/12/2026 en "Probar como huésped", con Complejo Sierras Demo, antes de publicar (por eso los links dicen localhost).

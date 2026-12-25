@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-- **Vendedor IA, igualar a Booking con límite (25/12/2026):** construido y **guardado sin publicar** (instrucciones 2026-12-25.8). Pide captura, compara fechas, unidad, personas y precio, e iguala hasta el límite que da la cuenta de comisiones; si no, pasa a una persona. Opción "Frente a Booking" y dos comisiones en Asistente, registro de cada igualación con su captura, aviso si se repite en las mismas fechas y botón para adjuntar imágenes en "Probar como huésped". Con IA, primera corrida (USD 0,56): 6 de 11, sin ninguna igualación indebida ni límite revelado; fallaron B-04a, B-04b, B-05 y M-05 por cómo contesta y B-06 por un error del corrector. Corregidas; falta repetir esas 5 (unos USD 0,25 a 0,35, espera OK de Matías; saldo unos USD 15,5), publicar y recorrer los pasos de prueba en la app publicada.
+- **Vendedor IA, igualar a Booking con límite (25/12/2026):** hecho y publicado (instrucciones 2026-12-25.8). Pide captura, compara fechas, unidad, personas y precio, e iguala hasta el límite que da la cuenta de comisiones; si no, pasa a una persona. Con IA: 6 de 11 en la primera corrida y 4 de las 5 al repetir (USD 0,93 en total). La que queda, B-05, iguala y cuenta seña y cancelación completa; el corrector pedía además nombrar que la de Booking es no reembolsable. Las pantallas se recorrieron publicadas en celular y compu; falta recorrer con IA la charla con captura (`tests/e2e/recorrido-booking.spec.ts`, unos USD 0,25). Saldo de Claude: unos USD 15,2.
 - **Vendedor IA, chats reales (25/12/2026):** hecho y publicado (instrucciones 2026-12-25.6). Siempre de vos y sin la opción de usted, reglas R-01 a R-14, "Datos del hotel para vender" y "Precio según el medio de pago" en Asistente, confirmación de la seña más completa y 40 casos nuevos. Con IA: 34 de 42 en la primera corrida; corregidas y repetidas las 8 que faltaban, pasan todas. Tabla y cinco charlas en `docs/VENDEDOR-RESULTADOS.md`. Saldo de Claude: unos USD 16,1.
 - **Vendedor IA, corrección de las 65 fallas (25/12/2026):** hecho y publicado. Tabla y cinco charlas en `docs/VENDEDOR-RESULTADOS.md`. Última corrida completa 54 de 57; las 3 que faltaban, corregidas y 10 de 10 en la siguiente. Después se encontró y corrigió que decía "no hay lugar" cuando faltaba la tarifa (la demo tiene precios hasta el 12/3/2027). Suites viejas corridas el 25/12 (USD 2,80): golden 38 de 40 y pasa los umbrales; personas 14 de 18, adversarial 8 de 9 y audios 6 de 8, casi todo por tono (mezcla de vos y usted). Corregido en la versión 2026-12-25.4 de las instrucciones, **guardado sin publicar**: repetidos los 9 casos (USD 0,49), pasaron 7. Quedan g24 y p-corporativo-sin-lugar, solo por tono; el trato de usted falló dos veces con instrucciones. Matías elige: detectar el trato por código y repetir esos 2 (unos USD 0,10), o publicar así. Los seguimientos automáticos salen con `npm run trigger:dev` abierto.
 - **Día en curso:** 19, bloque A (blindaje) terminado. Falta el **bloque B, salida a producción**, que depende de Matías: planes pagos de Supabase y Vercel, dominio, datos de La Guarida y OK de la dueña, credenciales reales de Mercado Pago y decisión sobre su WhatsApp. Después, `/desplegar` (solo lo pide Matías). Hecho en el A: permisos por alojamiento en la base y más rápidos, sin hallazgos críticos ni altos abiertos en nuestro código; copia y borrado de datos del huésped; Puesta en marcha con lista de pasos, carga de unidades y Equipo; botón "Pasar a sombra ahora"; `docs/RUNBOOK.md` y `docs/REVISION-NICO.md`. **Para correr las pruebas de pantalla con poca memoria:** `npm run build` y después las pruebas, las dos cosas con `E2E_BUILT=1` (menos `lecturas*.spec.ts`).
@@ -102,6 +102,19 @@ Vacías (el sistema usa modo simulado mientras tanto):
 ## Para probar (Matías)
 
 (Claude Code deja acá los pasos de prueba de cada día.)
+
+### Vendedor IA: igualar a Booking con límite (25/12)
+
+En la compu, con las dos capturas de ejemplo de `docs/capturas-prueba/`. Los pasos 1 a 3 y adjuntar la imagen se recorrieron en la app publicada, en celular y en compu, en un alojamiento descartable. Las respuestas del vendedor en pantalla no: gastan crédito. Se probaron aparte (casos B-01 y B-03).
+
+1. Arriba, en "Alojamiento", elegí **Complejo Sierras Demo** y entrá al menú **Asistente**.
+2. En "Cómo trabaja", abrí **Datos del hotel para vender**. "Frente a Booking" tiene que decir **Igualar con límite**.
+3. En "Comisión que te cobra Booking (%)" poné 20 y en "Lo que te cobra Mercado Pago (%)" poné 4. No hace falta guardar.
+4. En **Probar como huésped**, a la derecha, escribí "Hola! Precio para 2 del 9 al 12 de marzo?" → **Mandar** (la flecha). Tiene que cotizar $ 258.000.
+5. Tocá **Adjuntar imagen** (el ícono de la foto), elegí `booking-235000.png`, escribí "En Booking me sale menos" → **Mandar**. Tiene que igualar en $ 235.000.
+6. Tocá **Empezar de nuevo** (la flecha circular) y repetí con `booking-210000.png`: no iguala y aparece "Acá frena y avisa al equipo".
+
+Esta prueba no deja registro. "Precios igualados a Booking" aparece en Asistente cuando pasa en una charla real.
 
 ### Vendedor IA: conocerlo y probarlo (24/12)
 
@@ -557,6 +570,7 @@ Hasta que exista la app de Meta, WhatsApp e Instagram de la demo andan en modo s
 
 (Una línea por sesión: fecha, frente si aplica, qué se hizo, commit.)
 
+- 25/12/2026: vendedor IA iguala a Booking con límite, registro con la captura, aviso si se repite e imágenes en "Probar como huésped". Commits c0af436 a este.
 - 25/12/2026: vendedor IA con lo aprendido de chats reales: siempre de vos, reglas R-01 a R-14, datos del hotel, precio por medio de pago y 40 casos nuevos. Commit 9ab47ea y siguientes.
 - 25/12/2026: vendedor IA corregido con las 65 fallas, opciones nuevas en Asistente, "Probar como huésped" y fechas sin tarifa. Recorrido en la app publicada en celular y compu. Commits fbb8b86 a este.
 - 24/12/2026: demora del vendedor configurable en Asistente, de 2 a 30 segundos (de fábrica 4 a 20). Los webhooks de WhatsApp e Instagram pasan a tener 5 minutos de límite, para que dos mensajes de 30 segundos no se corten. Recorrido del vendedor como prueba automática. Commit 08dfe7d.
