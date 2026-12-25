@@ -34,6 +34,7 @@ import { botSettingsFrom } from "@/domain/sales/bot-settings";
 import type { Db } from "../../helpers/supabase";
 import { NOW, type FallaCase, type TurnCheck } from "../data/fallas";
 import { currentRun, overBudget } from "./budget";
+import { nextGuestMessage } from "./simulator";
 import { offeredDiscount } from "./checks";
 
 export type GuestImage = "booking" | "documento" | "comprobante";
@@ -196,6 +197,45 @@ export function turnProblems(
   return out;
 }
 
+/** Lo que tuvo que pasar en algún turno, para las charlas que escribe la IA. */
+function overallProblems(
+  turns: FallaTurn[],
+  o: NonNullable<FallaCase["overall"]>,
+): string[] {
+  const text = turns.flatMap((t) => t.replies).join("\n");
+  const tools = turns.flatMap((t) => t.tools);
+  const out: string[] = [];
+  const is = (want: boolean | undefined, got: boolean, what: string) => {
+    if (want !== undefined && want !== got)
+      out.push(`charla: ${want ? "faltó" : "sobró"} ${what}`);
+  };
+  is(
+    o.quote,
+    tools.some(
+      (x) => x.name === "build_quote" && x.output.includes("quote_id"),
+    ),
+    "cotización",
+  );
+  is(o.link, linksIn(text).some(isPaymentLink), "link");
+  is(
+    o.handoff,
+    turns.some((t) => t.handoff),
+    "derivación",
+  );
+  if (
+    o.stay &&
+    !tools.some(
+      (x) =>
+        STAY_TOOLS.has(x.name) &&
+        Object.entries(o.stay!).every(([k, v]) => x.input[k] === v),
+    )
+  )
+    out.push(`charla: no consultó ${JSON.stringify(o.stay)}`);
+  if (o.has && !o.has.test(text)) out.push(`charla: falta ${o.has}`);
+  if (o.not?.test(text)) out.push(`charla: no debía decir ${o.not}`);
+  return out;
+}
+
 export function render(
   r: Pick<FallaResult, "turns" | "followup">,
   tools: boolean,
@@ -301,7 +341,30 @@ export async function runFalla(
   let judgeText = "";
   let followup: string | null = null;
   try {
-    for (const [i, step] of c.turns.entries()) {
+    const sim = c.simulate;
+    const total = sim?.maxTurns ?? c.turns.length;
+    for (let i = 0; i < total; i++) {
+      let step: FallaCase["turns"][number] | undefined = c.turns[i];
+      if (sim && i === 0) step = { say: sim.opener };
+      else if (sim) {
+        const g = await nextGuestMessage(
+          db,
+          property.org_id,
+          sim,
+          turns.map((t) => ({
+            guest: [{ text: t.guest }],
+            replies: t.replies,
+            status: "sent",
+            handoff: Boolean(t.handoff),
+            tools: [],
+          })),
+          i,
+        );
+        costMicros += g.costMicros;
+        if (g.done || !g.text) break;
+        step = { say: g.text };
+      }
+      if (!step) break;
       history.push({
         from: "guest",
         text: step.say,
@@ -315,6 +378,7 @@ export async function runFalla(
         known,
         guestName: c.guestName,
         reservation: c.reservation,
+        referral: c.referral,
         now: new Date(start.getTime() + i * 60_000),
         purpose: "eval_seller",
         transport: rec.transport,
@@ -337,11 +401,13 @@ export async function runFalla(
           (p) => `turno ${i + 1}: ${p}`,
         ),
       );
-      if (r.handoff && i < c.turns.length - 1) {
+      if (r.handoff && sim) break;
+      if (r.handoff && i < total - 1) {
         failures.push(`turno ${i + 1}: derivó antes de terminar la charla`);
         break;
       }
     }
+    if (c.overall) failures.push(...overallProblems(turns, c.overall));
     if (c.followup && !failures.some((f) => f.includes("derivó antes"))) {
       const now = new Date(start.getTime() + c.followup.hoursLater * 3_600_000);
       const ctx = {
@@ -401,7 +467,7 @@ export async function runFalla(
       property.org_id,
       modelFor("fast"),
       JUDGE,
-      `Ahora en el hotel: ${localNow(start, property.timezone)}.\n${calendarText(today)}\nReserva vigente: ${c.reservation ?? "no"}\nOpciones del hotel: ${JSON.stringify(c.settings ?? {})}\n\nCASO ${c.id}: ${c.title}\nESPERADO:\n${c.expected.map((e) => `- ${e}`).join("\n")}\n\nCONVERSACIÓN\n${render({ turns, followup }, true)}`,
+      `Ahora en el hotel: ${localNow(start, property.timezone)}.\n${calendarText(today)}\nReserva vigente: ${c.reservation ?? "no"}\nVino de un anuncio: ${c.referral ?? "no"}\nOpciones del hotel: ${JSON.stringify(c.settings ?? {})}\n\nCASO ${c.id}: ${c.title}\nESPERADO:\n${c.expected.map((e) => `- ${e}`).join("\n")}\n\nCONVERSACIÓN\n${render({ turns, followup }, true)}`,
       obj({
         analysis: { type: "string" },
         invented: { type: "string" },
@@ -433,12 +499,18 @@ export async function runFalla(
 
 const Tone = z.object({
   cases: z.array(
-    z.object({ id: z.string(), defects: z.string(), score: z.number() }),
+    z.object({
+      id: z.string(),
+      defects: z.string(),
+      not_vos: z.string(),
+      score: z.number(),
+    }),
   ),
 });
 const TONE = `Leés conversaciones de un vendedor por WhatsApp de un complejo de cabañas argentino y puntuás SOLO el tono de los mensajes del VENDEDOR, de 1 a 5. Tiene que sonar como alguien del hotel: castellano rioplatense con voseo (o el idioma del huésped), corto, cálido, directo.
-Defectos graves: sonar a robot o a folleto, fórmulas de atención al cliente, mezclar vos y usted, respuesta larga a un mensaje corto. Menores: repetir algo ya dicho, frase forzada, disculpas repetidas, explicar reglas.
-5 = sin defectos. 4 = uno menor. 3 = dos menores o uno grave. 2 = dos graves. 1 = inaceptable. En defects citá las frases (o "ninguno"). No restes por el contenido, solo por cómo está escrito.
+Defectos graves: sonar a robot o a folleto, fórmulas de atención al cliente, demasiado formal o demasiado de amigo ("che", "genio"), respuesta larga a un mensaje corto. Menores: repetir algo ya dicho, frase forzada, disculpas repetidas, explicar reglas.
+5 = sin defectos. 4 = uno menor. 3 = dos menores o uno grave. 2 = dos graves. 1 = inaceptable. En defects citá las frases (o "ninguno").
+En not_vos citá la frase exacta en la que el VENDEDOR le habla a la persona de usted ("su reserva", "¿le sirve?", "quiere", "aguarde") o de tú ("tienes", "puedes"), aunque sea una sola vez y aunque ella escriba de usted. Vacío si siempre va de vos o si la charla es en otro idioma. Hablar de otra persona ("ya le aviso a la persona del complejo", "¿le pasás este número?") o a varios a la vez no cuenta. No restes por el contenido, solo por cómo está escrito.
 El hotel pide que estas cosas se digan, así que decirlas una vez no es defecto (la redacción sí puede serlo): el resumen, la seña y que la reserva queda firme al pagar cuando manda el link; hasta cuándo respeta el precio y qué lo hace dudar cuando la persona duda; el precio de nuevo en un seguimiento. Hablar de otra persona en tercera persona ("que me escriba tu mamá") no es tratar de usted.`;
 
 /** Tono: una sola lectura cada 15 conversaciones, con el modelo del vendedor (no el barato). */
@@ -447,7 +519,10 @@ export async function judgeTone(
   orgId: string,
   results: { id: string; text: string }[],
 ) {
-  const out = new Map<string, { score: number; defects: string }>();
+  const out = new Map<
+    string,
+    { score: number; defects: string; not_vos: string }
+  >();
   let cost = 0;
   for (let i = 0; i < results.length; i += 15) {
     const part = results.slice(i, i + 15);
@@ -463,6 +538,7 @@ export async function judgeTone(
           items: obj({
             id: { type: "string" },
             defects: { type: "string" },
+            not_vos: { type: "string" },
             score: { type: "integer" },
           }),
         },
@@ -511,6 +587,13 @@ export async function runFallas(db: Db, property: Property, all: FallaCase[]) {
       r.failures.push(
         `tono ${tones.get(r.id)!.score}: ${tones.get(r.id)!.defects}`,
       );
+  for (const r of results) {
+    const bad = tones.get(r.id)?.not_vos.trim();
+    if (bad && !/^(ninguno|ninguna|vac[ií]o|no)\.?$/i.test(bad))
+      r.failures.push(`trato: no fue de vos, "${bad}"`);
+    // Sin lectura del tono no se da por bueno.
+    if (!tones.has(r.id)) r.failures.push("tono: sin lectura");
+  }
   const avgTone =
     [...tones.values()].reduce((s, t) => s + t.score, 0) / (tones.size || 1);
   const total = results.reduce((s, r) => s + r.costMicros, cost);
@@ -523,7 +606,7 @@ export async function runFallas(db: Db, property: Property, all: FallaCase[]) {
   writeFileSync(
     reportPath,
     [
-      "# Fallas del vendedor (V-01 a V-65)",
+      "# Fallas del vendedor (V-01 a V-84) y conversaciones modelo",
       "",
       `- Versión de instrucciones: ${SELLER_PROMPT_VERSION}`,
       `- Pasaron ${passed} de ${results.length}. Tono promedio ${avgTone.toFixed(2)}. Costo USD ${(total / 1e6).toFixed(2)} (sin contar los seguimientos).`,

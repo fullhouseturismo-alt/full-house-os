@@ -13,6 +13,8 @@ import {
   type BotSettings,
 } from "@/domain/sales/bot-settings";
 import { addDays } from "@/domain/booking/stay";
+import { bookingEngineSettings } from "@/domain/booking-engine/settings";
+import { satisfactionSettings } from "@/domain/satisfaction/settings";
 import { withinAiBudget, type Transport } from "@/ai/client";
 import { SELLER_PROMPT_VERSION, type PropertyFacts } from "@/ai/prompts/seller";
 import { scheduleFollowups } from "@/domain/sales/followups";
@@ -21,6 +23,7 @@ import {
   sendToConversation,
   type SendContent,
 } from "@/integrations/channels";
+import { appUrl } from "@/integrations/mercadopago/index";
 import { notifyManager } from "@/integrations/notify-manager";
 import { markReadWithTyping } from "@/integrations/whatsapp/client";
 import { CONVERSATION_CHANNEL, OPPORTUNITY_STAGE } from "@/lib/labels";
@@ -42,6 +45,7 @@ import { guestLang, readFailure } from "./read-failure";
 import {
   dayLabel,
   emptyEffects,
+  methodLabel,
   registerQuotesSent,
   type KnownQuote,
   type SellerContext,
@@ -61,6 +65,7 @@ const COPILOT_SAFE = new Set([
   "create_payment_link",
   "send_photos",
   "note_for_team",
+  "agree_followup",
   "get_sales_levers",
   "update_guest_profile",
   "set_opportunity_stage",
@@ -142,7 +147,7 @@ export async function loadFacts(
   const db = strictReads(raw);
   const currency = property.currency === "USD" ? "USD" : "ARS";
   const until = addDays(today, 90);
-  const [knowledge, policies, types, plans, rates, rules, offers] =
+  const [knowledge, policies, types, plans, rates, rules, offers, hotel] =
     await Promise.all([
       db
         .from("knowledge_items")
@@ -158,7 +163,7 @@ export async function loadFacts(
       db
         .from("unit_types")
         .select(
-          "id, name, description, max_adults, max_children, max_occupancy",
+          "id, name, description, amenities, max_adults, max_children, max_occupancy",
         )
         .eq("property_id", property.id)
         .order("sort_order"),
@@ -189,11 +194,25 @@ export async function loadFacts(
         .eq("active", true)
         .order("name")
         .limit(10),
+      db
+        .from("properties")
+        .select("slug, settings")
+        .eq("id", property.id)
+        .maybeSingle(),
     ]);
+  const engine = bookingEngineSettings(hotel.data?.settings);
+  const web =
+    settings.hotel.web ||
+    (engine.enabled && hotel.data
+      ? engine.domain
+        ? `https://${engine.domain}`
+        : `${appUrl()}/r/${hotel.data.slug}`
+      : "");
   const unitTypes = (types.data ?? []).map((u) => ({
     id: u.id,
     name: u.name,
     description: u.description,
+    amenities: z.array(z.string()).catch([]).parse(u.amenities),
     maxAdults: u.max_adults,
     maxChildren: u.max_children,
     maxOccupancy: u.max_occupancy,
@@ -212,7 +231,9 @@ export async function loadFacts(
   if (settings.bank_transfer) methods.push("transferencia bancaria");
   for (const r of rules.data ?? [])
     methods.push(
-      `${r.method}: ${Number(r.adjustment_pct) > 0 ? "+" : ""}${r.adjustment_pct}% sobre el total`,
+      Number(r.adjustment_pct)
+        ? `${methodLabel(r.method)}: ${Math.abs(Number(r.adjustment_pct))}% ${Number(r.adjustment_pct) > 0 ? "más" : "menos"} sobre el total (el total exacto sale de payment_options en build_quote)`
+        : methodLabel(r.method),
     );
   return {
     name: property.name,
@@ -239,6 +260,8 @@ export async function loadFacts(
       name: o.name,
       price: formatMoney(Number(o.price_cents), currency),
     })),
+    web: web || null,
+    reviewsUrl: satisfactionSettings(hotel.data?.settings).review_url || null,
   };
 }
 
@@ -788,6 +811,9 @@ export async function runSellerTurn(
       filter_problems: composed.problems,
       mode,
       prompt_version: SELLER_PROMPT_VERSION,
+      ...(effects.followupAt
+        ? { followup_at: effects.followupAt.toISOString() }
+        : {}),
     };
     await db.from("messages").insert(
       replies.map((body, i) => ({
@@ -845,8 +871,9 @@ export async function runSellerTurn(
   }
   for (const p of effects.photos) await deliver({ type: "image", ...p });
   await registerQuotesSent(ctx);
-  await scheduleFollowups(db, conversationId, now).catch((err: unknown) =>
-    Sentry.captureException(err, { tags: { area: "seguimientos" } }),
+  await scheduleFollowups(db, conversationId, now, effects.followupAt).catch(
+    (err: unknown) =>
+      Sentry.captureException(err, { tags: { area: "seguimientos" } }),
   );
   return {
     status: "sent",

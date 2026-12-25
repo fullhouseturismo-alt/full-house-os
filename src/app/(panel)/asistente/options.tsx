@@ -302,6 +302,179 @@ export function BotOptions({ s }: { s: BotSettings }) {
       </Group>
 
       <Group
+        title="Datos del hotel para vender"
+        help="Lo que más preguntan. Lo que quede vacío no lo afirma: lo contesta una persona."
+        testId="options-hotel"
+      >
+        <Field
+          id="min_guest_age"
+          label="Edad mínima para alojarse"
+          help="Solo si no reciben chicos. Vacío: vale la política de Chicos."
+        >
+          <Num
+            id="min_guest_age"
+            value={s.hotel.min_guest_age}
+            min={1}
+            max={21}
+            required={false}
+          />
+        </Field>
+        <Field
+          id="booking_rule"
+          label="Si dicen que en Booking está más barato"
+          help="Nunca iguala ni descuenta."
+        >
+          <Pick
+            id="booking_rule"
+            value={s.hotel.booking_rule}
+            options={[
+              ["benefit", "Cuenta el beneficio por reservar directo"],
+              ["derive", "Lo pasa a una persona"],
+            ]}
+          />
+        </Field>
+        <Field
+          id="extra_bed"
+          label="Colchón o cama extra"
+          help="Si se puede y cuánto sale. Vacío: respeta la capacidad de cada unidad."
+          wide
+        >
+          <Input
+            id="extra_bed"
+            name="extra_bed"
+            maxLength={200}
+            defaultValue={s.hotel.extra_bed}
+            placeholder="Ejemplo: uno por cabaña, $ 15.000 por noche"
+          />
+        </Field>
+        <Field id="balance" label="Cómo se paga el saldo" wide>
+          <Input
+            id="balance"
+            name="balance"
+            maxLength={200}
+            defaultValue={s.hotel.balance}
+            placeholder="Ejemplo: al llegar, en efectivo, transferencia o tarjeta"
+          />
+        </Field>
+        <Field id="zone_center" label="Distancia al centro" wide>
+          <Input
+            id="zone_center"
+            name="zone_center"
+            maxLength={200}
+            defaultValue={s.hotel.zone_center}
+            placeholder="Ejemplo: 2 km, 5 minutos en auto"
+          />
+        </Field>
+        <Field
+          id="zone_rivers"
+          label="Ríos y balnearios"
+          help="Cuál, a qué distancia y si es apto para chicos."
+          wide
+        >
+          <Input
+            id="zone_rivers"
+            name="zone_rivers"
+            maxLength={200}
+            defaultValue={s.hotel.zone_rivers}
+            placeholder="Ejemplo: balneario a 5 km, tranquilo para chicos"
+          />
+        </Field>
+        <Field id="zone_market" label="Supermercado más cercano" wide>
+          <Input
+            id="zone_market"
+            name="zone_market"
+            maxLength={200}
+            defaultValue={s.hotel.zone_market}
+            placeholder="Ejemplo: a 800 metros, abre hasta las 21"
+          />
+        </Field>
+        <Field
+          id="zone_road"
+          label="Camino hasta el alojamiento"
+          help="Asfalto o ripio, y si se llega con un auto común."
+          wide
+        >
+          <Input
+            id="zone_road"
+            name="zone_road"
+            maxLength={200}
+            defaultValue={s.hotel.zone_road}
+            placeholder="Ejemplo: todo asfalto, se llega con cualquier auto"
+          />
+        </Field>
+        <Field id="zone_food" label="Dónde comer" wide>
+          <Input
+            id="zone_food"
+            name="zone_food"
+            maxLength={200}
+            defaultValue={s.hotel.zone_food}
+            placeholder="Ejemplo: dos restaurantes a 1 km"
+          />
+        </Field>
+        <Field
+          id="hotel_web"
+          label="Web del alojamiento"
+          help="Vacío: usa la web de reservas, si está publicada."
+          wide
+        >
+          <Input
+            id="hotel_web"
+            name="hotel_web"
+            maxLength={200}
+            defaultValue={s.hotel.web}
+            placeholder="https://"
+          />
+        </Field>
+        <Field
+          id="payment_name"
+          label="Nombre que figura en el link de pago"
+          help="Lo cuenta a quien desconfía. El link de reseñas de Google se carga en Satisfacción."
+          wide
+        >
+          <Input
+            id="payment_name"
+            name="payment_name"
+            maxLength={120}
+            defaultValue={s.hotel.payment_name}
+            placeholder="Ejemplo: Complejo Las Sierras"
+          />
+        </Field>
+        <Field
+          id="contact"
+          label="Quién recibe al huésped"
+          help="Nombre y teléfono. Va en el mensaje que sale cuando paga la seña."
+          wide
+        >
+          <Input
+            id="contact"
+            name="contact"
+            maxLength={200}
+            defaultValue={s.hotel.contact}
+            placeholder="Ejemplo: Marta, 351 555 1234"
+          />
+        </Field>
+        <Field
+          id="location"
+          label="Ubicación"
+          help="Dirección o link de Google Maps. Va en el mismo mensaje."
+          wide
+        >
+          <Input
+            id="location"
+            name="location"
+            maxLength={300}
+            defaultValue={s.hotel.location}
+            placeholder="https://maps.app.goo.gl/"
+          />
+        </Field>
+        <Check
+          name="ask_invoice"
+          checked={s.hotel.ask_invoice}
+          label="Preguntar si necesita factura A o B cuando paga la seña"
+        />
+      </Group>
+
+      <Group
         title="Cuándo frena y pasa con una persona"
         help="Además de las reglas fijas: reclamos, comprobantes, cambios de reserva y grupos grandes."
         testId="options-pause"

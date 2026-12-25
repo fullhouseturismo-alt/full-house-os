@@ -207,6 +207,15 @@ export const POLICY_TOPICS = {
   },
 } as const;
 
+/** Medios de pago que pueden tener un precio distinto (payment_price_rules). */
+export const PAYMENT_PRICE_METHODS = {
+  cash: "Efectivo",
+  transfer: "Transferencia",
+  debit: "Tarjeta de débito",
+  credit: "Tarjeta de crédito",
+  mercadopago: "Mercado Pago",
+} as const;
+
 /** Palancas de venta sin bajar el precio (regla 2 del vendedor). */
 export const LEVER_LABELS: Record<
   "package" | "theme" | "scarcity" | "bonus" | "risk_reducer",

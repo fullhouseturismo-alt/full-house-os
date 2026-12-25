@@ -3,6 +3,7 @@
 // los datos de la demo y la fecha fija del 24/12/2026. Las que dependen del código se prueban
 // gratis en cada control: están en CODE_CASES con el archivo que las cubre.
 import type { GuestImage } from "../lib/fallas";
+import type { Simulation } from "../lib/types";
 
 /** Lo que tiene que pasar en un turno. Se chequea por código. */
 export type TurnCheck = {
@@ -30,6 +31,15 @@ export type FallaCase = {
   id: string;
   title: string;
   turns: { say: string; image?: GuestImage; check?: TurnCheck }[];
+  /** En vez de turnos fijos: arranca con un primer mensaje real y sigue la IA. */
+  simulate?: Simulation & { opener: string };
+  /** Lo que tiene que haber pasado en algún momento de la charla. */
+  overall?: Pick<
+    TurnCheck,
+    "quote" | "link" | "handoff" | "stay" | "has" | "not"
+  >;
+  /** Texto del anuncio del que vino. */
+  referral?: string;
   /** Lo que mira el juez. */
   expected: string[];
   now?: string;
@@ -899,6 +909,16 @@ export const fallasCases: FallaCase[] = [
 
 /** Fallas que dependen del código: dónde se prueban (gratis, en cada npm run check). */
 export const CODE_CASES: { id: string; title: string; file: string }[] = [
+  {
+    id: "V-70",
+    title: "Mayúsculas y tono de formulario",
+    file: "tests/unit/vendedor-compose.test.ts",
+  },
+  {
+    id: "V-80",
+    title: "El último mensaje siempre tiene respuesta o aviso",
+    file: "tests/rls/vendedor-turno.test.ts",
+  },
   {
     id: "V-06",
     title: "Ráfaga de mensajes: una sola respuesta",

@@ -1,6 +1,6 @@
 # El vendedor IA
 
-La secuencia de venta, la guía de estilo y las 65 fallas que no se pueden repetir están en `docs/VENDEDOR-FALLAS-Y-ESTILO.md` (24/12/2026). Este documento cuenta cómo está construido.
+La secuencia de venta, la guía de estilo y las fallas que no se pueden repetir (V-01 a V-84) están en `docs/VENDEDOR-FALLAS-Y-ESTILO.md`. El tono, las reglas R-01 a R-14 y las conversaciones modelo salen de chats reales anonimizados: `docs/VENDEDOR-CONVERSACIONES-REALES.md`. Si chocan, ese manda en el tono y el otro en todo lo demás. Este documento cuenta cómo está construido.
 
 ## Objetivo y cómo se mide
 
@@ -41,7 +41,8 @@ Todas viven en `src/ai/seller/tools.ts`, validan entradas con zod y devuelven JS
 | `get_stay_info`         | ninguna (usa la reserva del huésped)                                                        | datos de su reserva: fechas, unidad, saldo, link de check-in online. Solo para el propio huésped                                                                            |
 | `log_unknown_question`  | pregunta, tema opcional                                                                     | ok; la anota en "Lo que el bot no supo" (agrupa las parecidas y cuenta las veces) y registra `bot_unanswered`                                                               |
 | `send_photos`           | unit_type_id                                                                                | fotos cargadas de esa unidad; salen después del texto                                                                                                                       |
-| `note_for_team`         | tipo (ingreso temprano, salida tardía, lista de espera), detalle                            | tarea para el equipo; una sola abierta por conversación y tipo                                                                                                              |
+| `agree_followup`        | día, hora                                                                                   | agenda cuándo volver a escribirle, si la persona aceptó                                                                                                                      |
+| `note_for_team`         | tipo (ingreso temprano, salida tardía, lista de espera, llamada), detalle                            | tarea para el equipo; una sola abierta por conversación y tipo                                                                                                              |
 
 **El link de la seña va en su turno.** `create_payment_link` se niega si la cotización se hizo en ese mismo turno, si una herramienta acaba de decir que no hay lugar o si la persona no recibió esa cotización. Cuando sale, vuelve a mirar el lugar, guarda la unidad 15 minutos (`holdForQuote`, el mismo candado de la web) y anula cualquier otro link de esa persona. Lleva a la página propia `/r/pago/<cotización>`. Además, el filtro de salida rechaza cualquier link de pago que no haya salido de la herramienta en ese turno.
 
@@ -73,12 +74,27 @@ Viven en `src/ai/prompts/seller.ts`, con la constante `SELLER_PROMPT_VERSION`. E
 2. **Secuencia de venta:** saludo en el mismo tono; una sola pregunta con lo que falta; cotización corta con pregunta de cierre; si no hay lo pedido, una frase y una alternativa sin link; con el "sí", resumen, seña, link, 15 minutos y cuándo queda firme.
 3. **Modo estadía:** con reserva vigente no vende, ayuda.
 4. **Cómo vende, mensajes especiales y cómo escribe:** la guía de estilo de la sección 2 del documento de fallas.
-5. **Pautas del hotel y datos del alojamiento:** lo que se carga en Asistente. Las pautas no pueden cambiar las reglas.
-6. **Estado de la conversación** (va aparte, cambia en cada turno): fecha y hora del hotel, calendario con feriados y fines de semana largos ya resueltos, nombre si parece un nombre, cotizaciones mandadas con el estado de su link y reserva vigente.
+5. **Ejemplos:** cinco charlas cortas, con TOTAL, SEÑA y LINK en lugar de números. Si el modelo copia uno de esos espacios, el filtro frena el mensaje.
+6. **Pautas del hotel y datos del alojamiento:** lo que se carga en Asistente. Las pautas no pueden cambiar las reglas.
+7. **Estado de la conversación** (va aparte, cambia en cada turno): fecha y hora del hotel, calendario con feriados y fines de semana largos ya resueltos, nombre si parece un nombre, cotizaciones mandadas con el estado de su link y reserva vigente.
 
 El turno lo arma `src/ai/seller/compose.ts`, que usan por igual la conversación real, "Probar como huésped" (`sandbox.ts`) y las pruebas.
 
+### Reglas que salieron de chats reales (R-01 a R-14)
+
+- **Trato:** siempre de vos, sin opción para cambiarlo. El filtro de salida frena usted, tú, "estimado", "bienvenido/a", "che", "genio" y frases en mayúsculas.
+- **Una recomendación, no la lista.** Pregunta fechas y personas juntas, no repite lo que ya se dijo en el chat, un audio o el anuncio, y cierra con una pregunta.
+- **Alternativa con cambio:** marca qué cambia y no manda el link hasta tener un sí claro a las fechas nuevas.
+- **Dos partes de una estadía o dos unidades:** el total lo suma `build_quote` (`together_total`). Las cierra una persona.
+- **"Lo hablo con mi pareja":** resumen para reenviar, sin seña no queda guardada y acuerda cuándo escribir. `agree_followup` programa el primer seguimiento a esa hora (hasta 23 horas y dentro del horario del hotel).
+- **Booking más barato:** nunca iguala. Cuenta el beneficio por reservar directo; si no hay uno cargado, o el hotel eligió derivar, pasa a una persona.
+- **Llamada perdida:** `note_for_team` con tipo `call` crea una tarea de prioridad alta, avisa al encargado y la charla sigue por escrito.
+- **Confirmación de la seña** (`src/domain/pms/deposit-message.ts`): fechas con día, horarios, saldo, quién recibe, ubicación y, si el hotel quiere, la pregunta por factura A o B.
+- **Clima, ríos crecidos y estado del camino hoy:** siempre los confirma una persona.
+
 ### Opciones por alojamiento (pantalla Asistente)
+
+**Datos del hotel para vender** (`hotel`): edad mínima, cama extra, saldo, Booking, zona (centro, ríos, súper, camino, comida), web, nombre en el link de pago, quién recibe, ubicación y factura. Todo vacío de fábrica: lo que falta no se afirma. La edad mínima frena la cotización en la herramienta. **Precio según el medio de pago** se guarda en `payment_price_rules`.
 
 Se guardan en `properties.settings.bot` (`src/domain/sales/bot-settings.ts`): pautas, largo máximo (60 palabras), respuesta reducida, situaciones en las que frena, cómo cotiza, mensaje fijo después de cotizar, fecha más cercana, pausa sin lugar o por muchas noches, mensajes de pausa, seguimientos, vuelta después de una persona (12 horas) y demora. Si un grupo quedó mal guardado, vuelve al de fábrica y el resto se conserva.
 
@@ -105,7 +121,7 @@ Cuatro capas, de la más dura a la más blanda:
 
 1. **Datos del sistema (no se enseñan, se consultan):** precios, disponibilidad, restricciones, seña, políticas estructuradas (edad mínima, mascotas, cancelación, horarios) y extras salen del PMS por herramientas. Si el hotel cambia un precio, el vendedor lo sabe en el acto. Lo que no está en los datos no se inventa: dice que lo consulta y deriva.
 2. **Base de conocimiento por hotel (`knowledge_items`):** servicios, instalaciones, cómo llegar, qué incluye cada tarifa, actividades cercanas, preguntas frecuentes. Se carga en el alta: Claude arma un borrador a partir de lo que pase el hotel (web, PDF del tarifario, respuestas rápidas de WhatsApp, fotos con carteles) y una persona del hotel lo aprueba punto por punto.
-3. **Tono y forma de vender:** nombre del asistente, trato (vos o usted), uso de emojis, largo de los mensajes, frases de la casa. Con historial (como el de La Guarida), se analizan las conversaciones que terminaron en seña para extraer cómo responden los que mejor venden, qué objeciones aparecen y qué preguntas se repiten.
+3. **Tono y forma de vender:** nombre del asistente, uso de emojis, largo de los mensajes, frases de la casa. Con historial (como el de La Guarida), se analizan las conversaciones que terminaron en seña para extraer cómo responden los que mejor venden, qué objeciones aparecen y qué preguntas se repiten.
 4. **Aprendizaje con el uso, siempre con aprobación humana:**
    - En modo sombra y copiloto, cada vez que una persona corrige un borrador se guarda la versión del bot y la final (`ai_corrections`).
    - Cada pregunta que el bot no pudo responder con los datos va a la lista **"Lo que el bot no supo"**, con un botón para cargar la respuesta en la base de conocimiento. Desde ese momento la sabe.
@@ -141,7 +157,7 @@ Viven en `tests/evals/` y hablan con Claude de verdad contra el alojamiento de d
 | `EVAL_CASES=a-sos-bot,g07 npm run evals:adversarial`                       | Solo esos casos (para revisar una falla sin pagar la suite entera)          |
 | `EVAL_CONCURRENCY=3`                                                       | Conversaciones en paralelo dentro de una suite (por defecto 4)              |
 
-**Suite `fallas`** (`npm run evals:fallas`): un caso o más por cada falla V-01 a V-65. Las que dependen de lo que escribe la IA están en `tests/evals/data/fallas.ts` y corren por el camino de "Probar como huésped", con la fecha fija del 24/12/2026: chequeos por código en cada turno, juez Haiku para lo esperado y los datos inventados, y el tono con el modelo del vendedor, que lee varias charlas juntas para gastar menos. Las que dependen del código se prueban gratis en `npm run check`; `CODE_CASES`, en el mismo archivo, dice dónde está cada una.
+**Suite `fallas`** (`npm run evals:fallas`): un caso o más por cada falla V-01 a V-84, las conversaciones modelo M-01 a M-15 y cinco charlas con un huésped que escribe de usted. Las que dependen de lo que escribe la IA están en `tests/evals/data/fallas.ts` y `tests/evals/data/reales.ts` (en tres, el huésped lo hace la IA desde un primer mensaje real) y corren por el camino de "Probar como huésped", con la fecha fija del 24/12/2026: chequeos por código en cada turno, juez Haiku para lo esperado y los datos inventados, y el tono con el modelo del vendedor, que lee varias charlas juntas para gastar menos. Las que dependen del código se prueban gratis en `npm run check`; `CODE_CASES`, en el mismo archivo, dice dónde está cada una.
 
 **Costo y tope (pedido de Matías, 12/12/2026):**
 

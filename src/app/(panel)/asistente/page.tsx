@@ -26,7 +26,12 @@ import {
   REPLY_DELAY,
 } from "@/domain/sales/bot-settings";
 import { getPanelContext } from "@/lib/auth";
-import { BOT_MODE, LEVER_LABELS, POLICY_TOPICS } from "@/lib/labels";
+import {
+  BOT_MODE,
+  LEVER_LABELS,
+  PAYMENT_PRICE_METHODS,
+  POLICY_TOPICS,
+} from "@/lib/labels";
 import { canManage, canSell } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -34,6 +39,7 @@ import {
   brakeBotAction,
   saveBotSettingsAction,
   saveKnowledgeAction,
+  savePaymentPricesAction,
   savePoliciesAction,
 } from "./actions";
 import { ImportForm, SuggestionItem, type SuggestionView } from "./learning";
@@ -92,6 +98,7 @@ export default async function AsistentePage() {
     { data: knowledge },
     { data: unknown },
     { data: suggestions },
+    { data: prices },
   ] = await Promise.all([
     supabase
       .from("properties")
@@ -125,7 +132,14 @@ export default async function AsistentePage() {
       .eq("status", "proposed")
       .order("created_at", { ascending: false })
       .limit(100),
+    supabase
+      .from("payment_price_rules")
+      .select("method, adjustment_pct")
+      .eq("property_id", property.id),
   ]);
+  const pricePct = new Map(
+    (prices ?? []).map((p) => [p.method, String(p.adjustment_pct)]),
+  );
   const policyTopics = Object.entries(POLICY_TOPICS).map(([value, t]) => ({
     value,
     label: t.label,
@@ -171,224 +185,253 @@ export default async function AsistentePage() {
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Cómo trabaja</CardTitle>
+            <CardDescription>
+              {manage
+                ? "Lo cambian el dueño y el encargado."
+                : "Solo el dueño o el encargado pueden cambiar esto."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SaveForm action={saveBotSettingsAction} testId="bot-settings">
+              <fieldset
+                disabled={!manage}
+                className="grid gap-4 md:grid-cols-2"
+              >
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="mode">Modo</Label>
+                  <NativeSelect
+                    id="mode"
+                    name="mode"
+                    defaultValue={s.mode}
+                    className="w-full"
+                  >
+                    {Object.entries(BOT_MODE).map(([k, label]) => (
+                      <NativeSelectOption key={k} value={k}>
+                        {label}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                  <ul className="space-y-0.5 text-xs text-muted-foreground">
+                    {Object.entries(MODE_HELP).map(([k, help]) => (
+                      <li key={k}>
+                        <span className="font-medium">
+                          {BOT_MODE[k as keyof typeof BOT_MODE].split(" (")[0]}:
+                        </span>{" "}
+                        {help}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="assistant_name">
+                    Nombre con el que se presenta
+                  </Label>
+                  <Input
+                    id="assistant_name"
+                    name="assistant_name"
+                    defaultValue={s.assistant_name}
+                    maxLength={40}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="max_group">
+                    Grupos de más de cuántas personas pasan a una persona
+                  </Label>
+                  <Input
+                    id="max_group"
+                    name="max_group"
+                    type="number"
+                    min={2}
+                    max={100}
+                    defaultValue={s.max_group}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reply_delay_min">
+                    Demora en mensajes cortos (segundos)
+                  </Label>
+                  <Input
+                    id="reply_delay_min"
+                    name="reply_delay_min"
+                    type="number"
+                    min={REPLY_DELAY.min}
+                    max={REPLY_DELAY.max}
+                    step={1}
+                    required
+                    defaultValue={s.reply_delay.min}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reply_delay_max">
+                    Demora en mensajes largos (segundos)
+                  </Label>
+                  <Input
+                    id="reply_delay_max"
+                    name="reply_delay_max"
+                    type="number"
+                    min={REPLY_DELAY.min}
+                    max={REPLY_DELAY.max}
+                    step={1}
+                    required
+                    defaultValue={s.reply_delay.max}
+                  />
+                </div>
+                <p className="-mt-2 text-xs text-muted-foreground md:col-span-2">
+                  Cuánto espera antes de mandar cada mensaje, para que no
+                  parezca automático. De {REPLY_DELAY.min} a {REPLY_DELAY.max}{" "}
+                  segundos: en los del medio, según el largo. En sombra no se
+                  nota, porque todo queda en borrador.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="manager_name">
+                    Encargado (cómo lo nombra el bot)
+                  </Label>
+                  <Input
+                    id="manager_name"
+                    name="manager_name"
+                    defaultValue={s.manager_name}
+                    maxLength={60}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="manager_phone">
+                    WhatsApp del encargado, para avisos
+                  </Label>
+                  <Input
+                    id="manager_phone"
+                    name="manager_phone"
+                    defaultValue={s.manager_phone ?? ""}
+                    placeholder="351 15 555 1234"
+                    inputMode="tel"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_alias">Alias para transferencia</Label>
+                  <Input
+                    id="bank_alias"
+                    name="bank_alias"
+                    defaultValue={s.bank_transfer?.alias ?? ""}
+                    maxLength={60}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_holder">Titular de la cuenta</Label>
+                  <Input
+                    id="bank_holder"
+                    name="bank_holder"
+                    defaultValue={s.bank_transfer?.holder ?? ""}
+                    maxLength={120}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_cbu">CBU o CVU (opcional)</Label>
+                  <Input
+                    id="bank_cbu"
+                    name="bank_cbu"
+                    defaultValue={s.bank_transfer?.cbu ?? ""}
+                    maxLength={30}
+                    inputMode="numeric"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bank_name">Banco (opcional)</Label>
+                  <Input
+                    id="bank_name"
+                    name="bank_name"
+                    defaultValue={s.bank_transfer?.bank ?? ""}
+                    maxLength={60}
+                  />
+                </div>
+
+                <div className="space-y-1 md:col-span-2">
+                  <h3 className="text-sm font-medium">Palancas de venta</h3>
+                  <p className="text-xs text-muted-foreground">
+                    El vendedor nunca baja el precio. Cuando el precio o una
+                    duda frenan la venta, ofrece esto. Una por línea.
+                  </p>
+                </div>
+                {LEVER_KINDS.map((kind) => (
+                  <div key={kind} className="space-y-2">
+                    <Label htmlFor={`lever_${kind}`}>
+                      {LEVER_LABELS[kind].label}
+                    </Label>
+                    <textarea
+                      id={`lever_${kind}`}
+                      name={`lever_${kind}`}
+                      rows={2}
+                      defaultValue={levers(kind)}
+                      placeholder={LEVER_LABELS[kind].hint}
+                      className={textarea}
+                    />
+                  </div>
+                ))}
+
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="house_phrases">
+                    Frases de la casa (opcional, una por línea)
+                  </Label>
+                  <textarea
+                    id="house_phrases"
+                    name="house_phrases"
+                    rows={2}
+                    defaultValue={s.tone.house_phrases.join("\n")}
+                    className={textarea}
+                  />
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        name="emojis"
+                        defaultChecked={s.tone.emojis}
+                      />{" "}
+                      Puede usar emojis
+                    </label>
+                  </div>
+                </div>
+                <BotOptions s={s} />
+              </fieldset>
+            </SaveForm>
+          </CardContent>
+        </Card>
+        {editKnowledge && <TestChat formId="bot-settings-form" />}
+      </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Cómo trabaja</CardTitle>
+          <CardTitle>Precio según el medio de pago</CardTitle>
           <CardDescription>
-            {manage
-              ? "Lo cambian el dueño y el encargado."
-              : "Solo el dueño o el encargado pueden cambiar esto."}
+            Solo si cobrás distinto. En porcentaje: -10 es 10% menos, 8 es 8%
+            más. El vendedor lo cuenta como política del hotel y nunca ofrece
+            otro descuento. Vacío: el precio no cambia.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <SaveForm action={saveBotSettingsAction} testId="bot-settings">
-            <fieldset disabled={!manage} className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="mode">Modo</Label>
-                <NativeSelect
-                  id="mode"
-                  name="mode"
-                  defaultValue={s.mode}
-                  className="w-full"
-                >
-                  {Object.entries(BOT_MODE).map(([k, label]) => (
-                    <NativeSelectOption key={k} value={k}>
-                      {label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-                <ul className="space-y-0.5 text-xs text-muted-foreground">
-                  {Object.entries(MODE_HELP).map(([k, help]) => (
-                    <li key={k}>
-                      <span className="font-medium">
-                        {BOT_MODE[k as keyof typeof BOT_MODE].split(" (")[0]}:
-                      </span>{" "}
-                      {help}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="assistant_name">
-                  Nombre con el que se presenta
-                </Label>
-                <Input
-                  id="assistant_name"
-                  name="assistant_name"
-                  defaultValue={s.assistant_name}
-                  maxLength={40}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="max_group">
-                  Grupos de más de cuántas personas pasan a una persona
-                </Label>
-                <Input
-                  id="max_group"
-                  name="max_group"
-                  type="number"
-                  min={2}
-                  max={100}
-                  defaultValue={s.max_group}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="reply_delay_min">
-                  Demora en mensajes cortos (segundos)
-                </Label>
-                <Input
-                  id="reply_delay_min"
-                  name="reply_delay_min"
-                  type="number"
-                  min={REPLY_DELAY.min}
-                  max={REPLY_DELAY.max}
-                  step={1}
-                  required
-                  defaultValue={s.reply_delay.min}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="reply_delay_max">
-                  Demora en mensajes largos (segundos)
-                </Label>
-                <Input
-                  id="reply_delay_max"
-                  name="reply_delay_max"
-                  type="number"
-                  min={REPLY_DELAY.min}
-                  max={REPLY_DELAY.max}
-                  step={1}
-                  required
-                  defaultValue={s.reply_delay.max}
-                />
-              </div>
-              <p className="-mt-2 text-xs text-muted-foreground md:col-span-2">
-                Cuánto espera antes de mandar cada mensaje, para que no parezca
-                automático. De {REPLY_DELAY.min} a {REPLY_DELAY.max} segundos:
-                en los del medio, según el largo. En sombra no se nota, porque
-                todo queda en borrador.
-              </p>
-              <div className="space-y-2">
-                <Label htmlFor="manager_name">
-                  Encargado (cómo lo nombra el bot)
-                </Label>
-                <Input
-                  id="manager_name"
-                  name="manager_name"
-                  defaultValue={s.manager_name}
-                  maxLength={60}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="manager_phone">
-                  WhatsApp del encargado, para avisos
-                </Label>
-                <Input
-                  id="manager_phone"
-                  name="manager_phone"
-                  defaultValue={s.manager_phone ?? ""}
-                  placeholder="351 15 555 1234"
-                  inputMode="tel"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="bank_alias">Alias para transferencia</Label>
-                <Input
-                  id="bank_alias"
-                  name="bank_alias"
-                  defaultValue={s.bank_transfer?.alias ?? ""}
-                  maxLength={60}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="bank_holder">Titular de la cuenta</Label>
-                <Input
-                  id="bank_holder"
-                  name="bank_holder"
-                  defaultValue={s.bank_transfer?.holder ?? ""}
-                  maxLength={120}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="bank_cbu">CBU o CVU (opcional)</Label>
-                <Input
-                  id="bank_cbu"
-                  name="bank_cbu"
-                  defaultValue={s.bank_transfer?.cbu ?? ""}
-                  maxLength={30}
-                  inputMode="numeric"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="bank_name">Banco (opcional)</Label>
-                <Input
-                  id="bank_name"
-                  name="bank_name"
-                  defaultValue={s.bank_transfer?.bank ?? ""}
-                  maxLength={60}
-                />
-              </div>
-
-              <div className="space-y-1 md:col-span-2">
-                <h3 className="text-sm font-medium">Palancas de venta</h3>
-                <p className="text-xs text-muted-foreground">
-                  El vendedor nunca baja el precio. Cuando el precio o una duda
-                  frenan la venta, ofrece esto. Una por línea.
-                </p>
-              </div>
-              {LEVER_KINDS.map((kind) => (
-                <div key={kind} className="space-y-2">
-                  <Label htmlFor={`lever_${kind}`}>
-                    {LEVER_LABELS[kind].label}
-                  </Label>
-                  <textarea
-                    id={`lever_${kind}`}
-                    name={`lever_${kind}`}
-                    rows={2}
-                    defaultValue={levers(kind)}
-                    placeholder={LEVER_LABELS[kind].hint}
-                    className={textarea}
+          <SaveForm action={savePaymentPricesAction} testId="payment-prices">
+            <fieldset
+              disabled={!manage}
+              className="grid grid-cols-2 gap-4 md:grid-cols-5"
+            >
+              {Object.entries(PAYMENT_PRICE_METHODS).map(([m, label]) => (
+                <div key={m} className="space-y-2">
+                  <Label htmlFor={`price_${m}`}>{label} (%)</Label>
+                  <Input
+                    id={`price_${m}`}
+                    name={`price_${m}`}
+                    type="number"
+                    min={-50}
+                    max={50}
+                    step="any"
+                    defaultValue={pricePct.get(m) ?? ""}
                   />
                 </div>
               ))}
-
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="house_phrases">
-                  Frases de la casa (opcional, una por línea)
-                </Label>
-                <textarea
-                  id="house_phrases"
-                  name="house_phrases"
-                  rows={2}
-                  defaultValue={s.tone.house_phrases.join("\n")}
-                  className={textarea}
-                />
-                <div className="flex flex-wrap gap-4 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name="formal"
-                      defaultChecked={s.tone.formal}
-                    />{" "}
-                    Tratar de usted
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      name="emojis"
-                      defaultChecked={s.tone.emojis}
-                    />{" "}
-                    Puede usar emojis
-                  </label>
-                </div>
-              </div>
-              <BotOptions s={s} />
             </fieldset>
           </SaveForm>
         </CardContent>
       </Card>
-      {editKnowledge && <TestChat formId="bot-settings-form" />}
-      </div>
 
       <Card>
         <CardHeader>

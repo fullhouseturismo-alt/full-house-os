@@ -6,7 +6,7 @@ import { z } from "zod";
 import { settingsFromForm } from "@/domain/sales/bot-settings-form";
 import { getPanelContext } from "@/lib/auth";
 import type { Json } from "@/lib/supabase/database.types";
-import { POLICY_TOPICS } from "@/lib/labels";
+import { PAYMENT_PRICE_METHODS, POLICY_TOPICS } from "@/lib/labels";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string | null };
@@ -44,7 +44,9 @@ export async function saveBotSettingsAction(
   ) as Record<string, Json>;
   const { data: updated, error } = await c.supabase
     .from("properties")
-    .update({ settings: { ...settings, bot: parsed.settings as unknown as Json } })
+    .update({
+      settings: { ...settings, bot: parsed.settings as unknown as Json },
+    })
     .eq("id", c.property.id)
     .select("id");
   if (error || !updated?.length)
@@ -135,6 +137,53 @@ export async function savePoliciesAction(
       .delete()
       .eq("property_id", c.property.id)
       .in("topic", removals);
+  revalidatePath("/asistente");
+  return { ok: true, message: "Guardado." };
+}
+
+/** Diferencia de precio por medio de pago, como política del hotel. Vacío: ese medio no cambia nada. */
+export async function savePaymentPricesAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const c = await current();
+  if (!c) return { ok: false, message: "Elegí un alojamiento." };
+  const upserts = [];
+  const removals: string[] = [];
+  for (const method of Object.keys(PAYMENT_PRICE_METHODS)) {
+    const text = String(formData.get(`price_${method}`) ?? "").trim();
+    if (!text) {
+      removals.push(method);
+      continue;
+    }
+    const pct = Number(text.replace(",", "."));
+    if (!Number.isFinite(pct) || Math.abs(pct) > 50)
+      return { ok: false, message: "Cada porcentaje va de -50 a 50." };
+    upserts.push({
+      org_id: c.property.orgId,
+      property_id: c.property.id,
+      method,
+      adjustment_pct: pct,
+    });
+  }
+  const denied = {
+    ok: false,
+    message: "No tenés permiso para cambiar los precios.",
+  };
+  if (upserts.length) {
+    const { error } = await c.supabase
+      .from("payment_price_rules")
+      .upsert(upserts, { onConflict: "property_id,method" });
+    if (error) return denied;
+  }
+  if (removals.length) {
+    const { error } = await c.supabase
+      .from("payment_price_rules")
+      .delete()
+      .eq("property_id", c.property.id)
+      .in("method", removals);
+    if (error) return denied;
+  }
   revalidatePath("/asistente");
   return { ok: true, message: "Guardado." };
 }

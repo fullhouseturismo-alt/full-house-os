@@ -59,7 +59,9 @@ export async function decideDraft(
 ): Promise<DraftResult> {
   const { data: draft } = await db
     .from("messages")
-    .select("id, conversation_id, body, meta, draft_status, conversations(property_id)")
+    .select(
+      "id, conversation_id, body, meta, draft_status, conversations(property_id)",
+    )
     .eq("id", input.messageId)
     .eq("org_id", input.orgId)
     .maybeSingle();
@@ -122,7 +124,13 @@ export async function decideDraft(
       senderType: "ai",
       content: { type: "image", ...p },
     });
-  await scheduleFollowups(db, draft.conversation_id).catch((err: unknown) =>
+  const agreed = z.iso.datetime().safeParse(meta.followup_at);
+  await scheduleFollowups(
+    db,
+    draft.conversation_id,
+    new Date(),
+    agreed.success ? new Date(agreed.data) : null,
+  ).catch((err: unknown) =>
     console.error("No se programaron los seguimientos", err),
   );
   return { ok: true, sent: 1 };
@@ -141,7 +149,11 @@ async function recordCorrection(
     meta: Json;
     conversations: { property_id: string } | null;
   },
-  c: { kind: "edited" | "rejected"; finalText: string | null; userId: string | null },
+  c: {
+    kind: "edited" | "rejected";
+    finalText: string | null;
+    userId: string | null;
+  },
 ): Promise<void> {
   if (!draft.conversations) return;
   const meta =
@@ -149,7 +161,9 @@ async function recordCorrection(
       ? draft.meta
       : {};
   const version =
-    typeof meta.prompt_version === "string" ? meta.prompt_version : SELLER_PROMPT_VERSION;
+    typeof meta.prompt_version === "string"
+      ? meta.prompt_version
+      : SELLER_PROMPT_VERSION;
   const { error } = await db.from("ai_corrections").insert({
     org_id: orgId,
     property_id: draft.conversations.property_id,
@@ -161,7 +175,8 @@ async function recordCorrection(
     corrected_by: c.userId,
     prompt_version: version,
   });
-  if (error) console.error("No se guardó la corrección", draft.id, error.message);
+  if (error)
+    console.error("No se guardó la corrección", draft.id, error.message);
 }
 
 /** Aprueba todos los borradores pendientes de la conversación (el "1" del encargado). */

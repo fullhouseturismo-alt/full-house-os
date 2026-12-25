@@ -115,8 +115,8 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
   ]);
   await settings.getByLabel("Nombre con el que se presenta").fill("Sol");
   await settings.getByLabel("Frases de la casa").fill("Te esperamos con mate");
-  await settings.getByLabel("Tratar de usted").check();
-  await settings.getByLabel("Tratar de usted").uncheck();
+  // Siempre trata de vos: la opción de usted ya no existe.
+  await expect(settings.getByLabel("Tratar de usted")).toHaveCount(0);
   await settings.getByLabel("Puede usar emojis").check();
   await settings.getByRole("button", { name: "Guardar" }).click();
   await expect(settings.getByRole("status")).toHaveText("Guardado.");

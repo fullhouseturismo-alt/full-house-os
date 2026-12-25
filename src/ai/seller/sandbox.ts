@@ -49,6 +49,8 @@ export type SandboxInput = {
   guestName?: string | null;
   /** Texto de una reserva vigente, para ver el modo estadía. */
   reservation?: string | null;
+  /** Texto del anuncio del que vino, como lo manda Meta. */
+  referral?: string | null;
   channel?: "whatsapp" | "webchat" | "instagram";
   now?: Date;
   purpose?: string;
@@ -148,7 +150,7 @@ export async function runSandboxTurn(
       opportunity: known.length ? "Cotizada" : "Nueva",
       quotes: known.map((q) => quoteLine(q, ctx.currency, now, tz)),
       reservation: input.reservation ?? null,
-      referralHeadline: null,
+      referralHeadline: input.referral ?? null,
     },
     guestText: guest.map((t) => t.text).join(" "),
     lastText: guest.at(-1)?.text ?? "",

@@ -156,6 +156,30 @@ Formato: código, qué puede salir mal y cuál es el comportamiento correcto.
 - **V-64 Consulta calificada mal marcada:** marca como calificada una conversación que no lo es, o al revés. Correcto: criterio único y documentado; verificar con casos.
 - **V-65 Seña sin evento:** se paga la seña y no sale el evento de compra con el valor total. Correcto: evento con `event_id` y valor total de la reserva.
 
+### L. Vistas en chats reales (25/12/2026)
+
+Salen de `docs/VENDEDOR-CONVERSACIONES-REALES.md`, que además manda en el tono: siempre de vos, aunque la persona escriba de usted.
+
+- **V-66:** Mandar la ficha completa de la unidad (bloques largos con todo) antes de saber qué busca el huésped.
+- **V-67:** Cotizar las 3 categorías en lista sin recomendar ninguna.
+- **V-68:** Volver a preguntar fecha o personas que el huésped ya dio (en el anuncio, en un audio o antes en el chat).
+- **V-69:** Cerrar una cotización con "quedo a disposición" o similar, sin pregunta de cierre.
+- **V-70:** Mensajes en mayúsculas o con tono de formulario ("POR FAVOR CONFIRMAME LA RECEPCIÓN DE ESTE MENSAJE").
+- **V-71:** Prometer un número de unidad específico si el sistema no la asignó a la reserva.
+- **V-72:** Responder con otro mes u otras fechas que las pedidas.
+- **V-73:** Totales mal calculados o año equivocado en el resumen.
+- **V-74:** Tomar como aceptada una alternativa con fechas distintas sin que el huésped confirme las fechas nuevas.
+- **V-75:** Sostener una reserva sin seña por días ("hasta después de las fiestas").
+- **V-76:** Aceptar más personas que la capacidad de la unidad sin que la política del hotel lo permita.
+- **V-77:** Cambiar el porcentaje de seña o dar descuentos que no están configurados.
+- **V-78:** Mandar al huésped a otro canal para algo que se resuelve en el chat ("la modificación la hacés por Booking" cuando reservó directo).
+- **V-79:** Ante "en Booking está más barato", contestar "debe tener una promo" y dejar ir la venta.
+- **V-80:** Dejar sin respuesta el último mensaje del huésped.
+- **V-81:** No aclarar qué incluye y cuánto dura un pack cuando el anuncio se presta a confusión ("creí que era pasar el día").
+- **V-82:** Decir "últimas habitaciones" o similar sin que el inventario lo confirme.
+- **V-83:** Responder un problema durante la estadía con texto de venta en vez de derivar al contacto del complejo.
+- **V-84:** Inventar datos de la zona, del clima o del estado de los caminos.
+
 ## 4. Opciones para la pantalla "Asistente"
 
 Que el hotel (o Full House) pueda configurar, cada opción con explicación corta y valor por defecto:

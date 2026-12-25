@@ -64,6 +64,15 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
     .getByLabel("Mensaje fijo después de cotizar")
     .fill("El saldo se paga al llegar.");
   await form.getByLabel("ofrecer la fecha más cercana").uncheck();
+  await open("options-hotel");
+  await expect(form.getByLabel("Tratar de usted")).toHaveCount(0);
+  await expect(
+    form.getByLabel("Si dicen que en Booking está más barato"),
+  ).toHaveValue("benefit");
+  await form.getByLabel("Edad mínima para alojarse").fill("15");
+  await form.getByLabel("Ríos y balnearios").fill("Balneario a 5 km");
+  await form.getByLabel("Quién recibe al huésped").fill("Marta");
+  await form.getByLabel("Preguntar si necesita factura").check();
   await open("options-pause");
   await form.getByLabel("Freno cuando").fill("Casamientos\nEventos");
   await form.getByLabel("Frenar en estadías de más").fill("10");
@@ -76,9 +85,7 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
   );
   await form.getByLabel("Temporada baja desde").fill("1/4");
   await open("options-followups");
-  await form
-    .getByLabel("Para hoy: primer seguimiento, en horas")
-    .fill("2");
+  await form.getByLabel("Para hoy: primer seguimiento, en horas").fill("2");
   await save.click();
   await expect(status).toHaveText("Guardado.");
   const width = await page.evaluate(
@@ -102,11 +109,43 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
     guidelines: "",
     offer_nearest: false,
     stop_when: ["Casamientos", "Eventos"],
-    quoting: { price_format: "total_and_night", includes: "ropa blanca y wifi" },
+    quoting: {
+      price_format: "total_and_night",
+      includes: "ropa blanca y wifi",
+    },
+    hotel: {
+      min_guest_age: 15,
+      zone_rivers: "Balneario a 5 km",
+      contact: "Marta",
+      ask_invoice: true,
+      booking_rule: "benefit",
+      zone_road: "",
+    },
     auto_pause: { max_nights: 10 },
     pause: { season_from: "04-01" },
     followups: { today: { first: 2, second: 6 } },
   });
+
+  // Precio según el medio de pago: se guarda, se vuelve a leer y se borra vaciándolo.
+  const prices = page.getByTestId("payment-prices");
+  await prices.getByLabel("Efectivo (%)").fill("-10");
+  await prices.getByRole("button", { name: "Guardar" }).click();
+  await expect(prices.getByRole("status")).toHaveText("Guardado.");
+  const rules = async () =>
+    (
+      await admin
+        .from("payment_price_rules")
+        .select("method, adjustment_pct")
+        .eq("property_id", h.propertyId)
+        .throwOnError()
+    ).data;
+  expect(await rules()).toEqual([{ method: "cash", adjustment_pct: -10 }]);
+  await page.reload();
+  await expect(prices.getByLabel("Efectivo (%)")).toHaveValue("-10");
+  await prices.getByLabel("Efectivo (%)").fill("");
+  await prices.getByRole("button", { name: "Guardar" }).click();
+  await expect(prices.getByRole("status")).toHaveText("Guardado.");
+  await expect.poll(rules).toEqual([]);
 
   // Al volver a entrar están como quedaron, y un número fuera de rango en un grupo cerrado lo abre.
   await page.reload();

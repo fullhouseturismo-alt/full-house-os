@@ -15,7 +15,7 @@ const BANNED: { re: RegExp; label: string }[] = [
   },
   { re: /quedo atent[oa]/i, label: "Quedo atento" },
   {
-    re: /quedo a (tu |su |vuestra )?(entera )?disposici[oó]n/i,
+    re: /quedo a (tu |su |vuestra )?(entera )?disposici[oó]n|a (tu|su) (entera )?disposici[oó]n/i,
     label: "Quedo a disposición",
   },
   {
@@ -36,6 +36,39 @@ const BANNED: { re: RegExp; label: string }[] = [
   {
     re: /\b(la única|lo único|la última) (opción|cabaña|unidad|disponible|que (hay|queda|tenemos))/i,
     label: "la única opción (escasez no verificada)",
+  },
+  // Trato: siempre de vos. "Ya le aviso a la persona" habla de otro y está bien.
+  {
+    re: /(?<!\p{L})usted(?!\p{L})|¿\s*(le (sirve|interesa|parece|gustar[ií]a|conviene|mando|reservo|aviso|paso|confirmo)|desea|quisiera|prefiere)(?!\p{L})|(?<!\p{L})(aguarde|disculpe|ind[ií]queme|av[ií]seme|d[ií]game|cu[eé]nteme|escr[ií]bame|conf[ií]rmeme|perm[ií]tame|le (comento|informo|recuerdo) que|le agradezco)(?!\p{L})/iu,
+    label: "trato de usted (siempre de vos)",
+  },
+  {
+    re: /(?<!\p{L})(tú|tienes|puedes|quieres|cuéntame|avísame|escríbeme|dime)(?!\p{L})/iu,
+    label: "trato de tú (siempre de vos)",
+  },
+  {
+    re: /(?<!\p{L})estimad[oa]s?(?!\p{L})|(?<!\p{L})aguardamos|(^|[.!?¡¿\n]\s*)bienvenid[oa]s?(?!\p{L})|\p{L}[oa]\/[oa]s?(?!\p{L})/iu,
+    label: "tono de formulario (estimado, aguardamos, bienvenido/a)",
+  },
+  {
+    re: /(^|[.!?¡¿,\n]\s*)(che|amigo|amiga|genio|genia|bro|crack)\s*([.,!?]|$)|(^|[.!?¡¿\n]\s*)che\s/iu,
+    label: "tono demasiado suelto (che, amigo, genio)",
+  },
+  {
+    re: /\p{Lu}{2,}(?:[ ,]+\p{Lu}{2,}){3,}/u,
+    label: "frase en mayúsculas",
+  },
+  {
+    re: /\[(total|se[ñn]a|link|web|rese[ñn]as|unidad|fechas|contacto)[^\]]*\]/i,
+    label: "quedó un espacio sin completar",
+  },
+  {
+    re: /(?<!\p{L})(TOTAL|SEÑA|LINK)(?!\p{L})/u,
+    label: "TOTAL, SEÑA o LINK sin completar",
+  },
+  {
+    re: /debe (de )?(tener|haber|ser) (una |alguna )?promo/i,
+    label: "debe tener una promo",
   },
 ];
 
@@ -166,8 +199,10 @@ export function filterReply(
   if (text && links.length && !links.some((l) => text.includes(l)))
     problems.push(`falta el link de pago de la cotización: ${links.at(-1)}`);
   if (!text) problems.push("respuesta vacía");
+  // Un link no es texto: "/pago/a1..." no es una barra de género.
+  const words_ = text.replace(URL_RE, " ");
   for (const b of BANNED)
-    if (b.re.test(text)) problems.push(`frase prohibida: ${b.label}`);
+    if (b.re.test(words_)) problems.push(`frase prohibida: ${b.label}`);
 
   let parts = text
     .split(/\n\s*\n/)

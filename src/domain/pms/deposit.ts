@@ -12,6 +12,7 @@ import {
 } from "@/domain/booking-engine/confirm";
 import { enqueueConversions } from "@/domain/conversions/enqueue";
 import { track } from "@/domain/events/track";
+import { depositConfirmedText } from "./deposit-message";
 import { stageChange } from "@/domain/sales/stage";
 import { markQuotePaid } from "@/domain/sales/quotes";
 import type { Database, Json } from "@/lib/supabase/database.types";
@@ -160,7 +161,7 @@ async function loadQuote(raw: Db, quoteId: string) {
   const { data } = await db
     .from("quotes")
     .select(
-      "id, org_id, property_id, guest_id, opportunity_id, status, items, total_cents, deposit_cents, currency, created_by_type, extras, attribution, properties(name), guests(first_name, display_name), opportunities(id, stage, qualified_at, quoted_at, conversation_id, conversations(id, channel))",
+      "id, org_id, property_id, guest_id, opportunity_id, status, items, total_cents, deposit_cents, currency, created_by_type, extras, attribution, properties(name, settings), guests(first_name, display_name), opportunities(id, stage, qualified_at, quoted_at, conversation_id, conversations(id, channel))",
     )
     .eq("id", quoteId)
     .maybeSingle();
@@ -488,10 +489,12 @@ export async function settleDeposit(
     });
   const { data: res } = await db
     .from("reservations")
-    .select("guest_token")
+    .select("guest_token, total_cents, paid_cents")
     .eq("id", reservationId)
     .single();
   const guestToken = res?.guest_token ?? "";
+  // El pago ya está sumado: es lo que de verdad falta pagar.
+  const balance = Number(res?.total_cents ?? 0) - Number(res?.paid_cents ?? 0);
 
   if (opp && opp.stage !== "confirmed") {
     const change = stageChange(opp, "confirmed", null, paidAt);
@@ -546,7 +549,17 @@ export async function settleDeposit(
     const sent = await notices.guest({
       orgId: q.org_id,
       conversationId,
-      text: `¡Listo${guestName ? `, ${guestName}` : ""}! Recibimos tu seña de ${amountText} y tu reserva en ${hotel} quedó confirmada: ${stay}. Acá tenés todo lo de tu estadía: ${guestLink}`,
+      text: depositConfirmedText({
+        guestName,
+        hotel,
+        unitType: items.data.unit_type ?? null,
+        checkIn: items.data.check_in,
+        checkOut: items.data.check_out,
+        paid: amountText,
+        balance: balance > 0 ? money(balance, currency) : null,
+        guestLink,
+        settings: q.properties?.settings,
+      }),
     });
     guestNotified = sent.sent;
   }

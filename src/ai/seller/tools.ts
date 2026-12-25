@@ -37,7 +37,8 @@ import {
 } from "@/integrations/mercadopago/checkout";
 import { MercadoPagoError } from "@/integrations/mercadopago/types";
 import { notifyManager } from "@/integrations/notify-manager";
-import { LOST_REASONS } from "@/lib/labels";
+import { LOST_REASONS, PAYMENT_PRICE_METHODS } from "@/lib/labels";
+import { localToUtc } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { strictReads } from "@/lib/supabase/strict-reads";
 
@@ -121,6 +122,8 @@ export type SellerEffects = {
   toolsUsed: string[];
   /** Hubo una herramienta que dijo que algo no se puede confirmar. */
   needsConfirmation: boolean;
+  /** Hora que acordó con la persona para volver a escribirle. */
+  followupAt: Date | null;
   /** Falló la lectura de un precio o un dato: se corta el turno y sigue una persona. */
   readFailed: ReadFailure | null;
 };
@@ -136,6 +139,7 @@ export function emptyEffects(): SellerEffects {
     linkedQuoteIds: [],
     toolsUsed: [],
     needsConfirmation: false,
+    followupAt: null,
     readFailed: null,
   };
 }
@@ -262,13 +266,19 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "note_for_team",
     description:
-      "Le deja un pedido anotado al equipo sin pausarte: ingreso temprano, salida tardía, avisar si se libera una fecha, u otro pedido para la estadía. No confirma nada.",
+      "Le deja un pedido anotado al equipo sin pausarte: ingreso temprano, salida tardía, avisar si se libera una fecha, que lo llamen por teléfono (o una llamada perdida), u otro pedido para la estadía. No confirma nada.",
     input_schema: {
       type: "object",
       properties: {
         kind: {
           type: "string",
-          enum: ["early_check_in", "late_check_out", "waitlist", "other"],
+          enum: [
+            "early_check_in",
+            "late_check_out",
+            "waitlist",
+            "call",
+            "other",
+          ],
         },
         text: {
           type: "string",
@@ -276,6 +286,25 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
         },
       },
       required: ["kind", "text"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "agree_followup",
+    description:
+      "Programa cuándo le volvés a escribir. Usala solo cuando la persona ya dijo que sí al momento que le propusiste (dale, escribime mañana a la tarde).",
+    input_schema: {
+      type: "object",
+      properties: {
+        date: { type: "string", description: "Día, AAAA-MM-DD" },
+        hour: {
+          type: "integer",
+          minimum: 0,
+          maximum: 23,
+          description: "Hora del hotel: mañana 10, tarde 18, noche 20",
+        },
+      },
+      required: ["date", "hour"],
       additionalProperties: false,
     },
   },
@@ -440,6 +469,31 @@ type Handler = (ctx: SellerContext, input: unknown) => Promise<ToolResult>;
 const money = (ctx: SellerContext, cents: number) =>
   formatMoney(cents, ctx.currency);
 
+/** Hotel que no recibe chicos: con una edad por debajo de la mínima no se cotiza. */
+function underAge(
+  ctx: SellerContext,
+  s: z.infer<typeof Stay>,
+): ToolResult | null {
+  const min = ctx.settings.hotel.min_guest_age;
+  if (!min || !s.children) return null;
+  if (s.children_ages?.length !== s.children)
+    return {
+      error: `El alojamiento recibe huéspedes desde los ${min} años. Preguntá las edades de los chicos antes de seguir.`,
+    };
+  if (s.children_ages.every((a) => a >= min)) return null;
+  ctx.effects.unavailable = true;
+  return {
+    error: `El alojamiento recibe huéspedes desde los ${min} años: esta vez no se puede. Decilo con calidez, sin cotizar ni ofrecer otras fechas.`,
+  };
+}
+
+export const methodLabel = (m: string) =>
+  m === "mercadopago"
+    ? PAYMENT_PRICE_METHODS.mercadopago
+    : (PAYMENT_PRICE_METHODS[
+        m as keyof typeof PAYMENT_PRICE_METHODS
+      ]?.toLowerCase() ?? m);
+
 const PAST_DATE =
   "Esa fecha de llegada ya pasó. Decilo con amabilidad y preguntá la correcta.";
 
@@ -447,6 +501,7 @@ const NOTE_TITLE = {
   early_check_in: "Pide ingreso temprano",
   late_check_out: "Pide salida tardía",
   waitlist: "Avisar si se libera un lugar",
+  call: "Quiere hablar por teléfono",
   other: "Pedido de un huésped",
 } as const;
 
@@ -568,7 +623,7 @@ function combination(
     ),
     total: money(ctx, total),
     deposit: money(ctx, deposit),
-    note: "Ofrecé la combinación con el total de todas juntas y preguntá si le sirve. Cuando diga que sí, usá handoff_to_human: varias unidades juntas las cierra una persona del equipo.",
+    note: "Ofrecé la combinación con el total de todas juntas y preguntá si le sirve. Cuando diga que sí, usá handoff_to_human: varias unidades juntas las cierra una persona del equipo. Si una parte del grupo ya está segura y la otra no, cotizá con build_quote solo esa unidad para que la deje señada.",
   };
 }
 
@@ -721,6 +776,8 @@ const handlers: Record<string, Handler> = {
   async check_availability(ctx, input) {
     const s = Stay.parse(input);
     if (s.check_in < ctx.today) return { error: PAST_DATE };
+    const young = underAge(ctx, s);
+    if (young) return young;
     const limit = overLimit(ctx, s);
     if (limit) return limit;
     const data = await loadStayData(
@@ -832,6 +889,8 @@ const handlers: Record<string, Handler> = {
       z.object({ unit_type_id: z.uuid(), rate_plan_id: z.uuid().optional() }),
     ).parse(input);
     if (s.check_in < ctx.today) return { error: PAST_DATE };
+    const young = underAge(ctx, s);
+    if (young) return young;
     if (s.children > 0 && s.children_ages?.length !== s.children)
       return {
         error:
@@ -889,6 +948,11 @@ const handlers: Record<string, Handler> = {
       linkExpiresAt: null,
       paid: false,
     });
+    const earlier = ctx.effects.quotes.slice(0, -1);
+    const together = [...ctx.effects.quotes].reduce(
+      (sum, x) => sum + x.totalCents,
+      0,
+    );
     if (ctx.settings.quoting.photos === "with_quote")
       await addPhotos(ctx, s.unit_type_id);
     if (ctx.opportunityId && !ctx.sandbox) {
@@ -920,13 +984,20 @@ const handlers: Record<string, Handler> = {
         : {}),
       deposit: money(ctx, q.depositCents),
       deposit_pct: q.depositPct,
+      ...(earlier.length
+        ? {
+            together_total: money(ctx, together),
+            together_note:
+              "Suma de todo lo cotizado en este turno. Usala solo si es una misma propuesta en partes (dos tramos o dos unidades), no si son opciones para elegir. Si la acepta, la cierra una persona: handoff_to_human.",
+          }
+        : {}),
       price_valid_until: dayLabel(
         localDay(new Date(q.validUntil), ctx.timezone),
       ),
       next_step:
         "Todavía no hay link ni fecha guardada. Mandá la propuesta y cerrá preguntando si se la reservás. El link va recién cuando la persona diga que sí.",
       payment_options: q.paymentOptions.map((p) => ({
-        method: p.method,
+        method: methodLabel(p.method),
         total: money(ctx, p.totalCents),
       })),
     };
@@ -965,7 +1036,7 @@ const handlers: Record<string, Handler> = {
       deposit: money(ctx, known.depositCents),
       held_minutes: HOLD_MINUTES,
       held_until: localHour(new Date(link.expiresAt), ctx.timezone),
-      note: "Escribí en el mensaje el resumen en una línea, el monto de la seña y el link; que la unidad queda guardada 15 minutos mientras paga y que la reserva queda firme al pagar.",
+      note: `Escribí en el mensaje el resumen en una línea, el monto de la seña y el link; que la unidad queda guardada 15 minutos mientras paga y que la reserva queda firme al pagar.${ctx.settings.bank_transfer ? " Si todavía no dijo cómo quiere pagar, sumá en una frase que también puede ser por transferencia." : ""}`,
     };
     if (ctx.sandbox) return reply;
     await track(ctx.db, {
@@ -997,7 +1068,13 @@ const handlers: Record<string, Handler> = {
   async note_for_team(ctx, input) {
     const n = z
       .object({
-        kind: z.enum(["early_check_in", "late_check_out", "waitlist", "other"]),
+        kind: z.enum([
+          "early_check_in",
+          "late_check_out",
+          "waitlist",
+          "call",
+          "other",
+        ]),
         text: z.string().trim().min(3).max(400),
       })
       .parse(input);
@@ -1023,18 +1100,64 @@ const handlers: Record<string, Handler> = {
             type: n.kind === "waitlist" ? "sales_followup" : "request",
             title: NOTE_TITLE[n.kind],
             details: n.text,
-            priority: "normal",
+            priority: n.kind === "call" ? "high" : "normal",
             origin: "message",
             source_ref: ref,
           });
       if (error) throw new Error(`nota para el equipo: ${error.message}`);
+      if (n.kind === "call" && !open)
+        await notifyManager(ctx.db, {
+          orgId: ctx.orgId,
+          propertyId: ctx.propertyId,
+          conversationId: ctx.conversationId,
+          guestId: ctx.guestId,
+          kind: "task",
+          managerPhone: ctx.settings.manager_phone,
+          text: `Un huésped quiere hablar por teléfono. ${n.text}`,
+          canWait: { now: ctx.now, timezone: ctx.timezone },
+        });
     }
     return {
       ok: true,
       note:
         n.kind === "waitlist"
           ? "Quedó anotado. Decile que le avisan si se libera un lugar."
-          : "Quedó anotado para recepción. Decile que está sujeto a disponibilidad: no lo prometas.",
+          : n.kind === "call"
+            ? "El equipo ya está avisado. Decíselo en una frase, sin prometer a qué hora lo llaman, y ofrecé seguir por acá."
+            : "Quedó anotado para recepción. Decile que está sujeto a disponibilidad: no lo prometas.",
+    };
+  },
+
+  async agree_followup(ctx, input) {
+    const a = z
+      .object({ date: isoDate, hour: z.number().int().min(0).max(23) })
+      .parse(input);
+    const f = ctx.settings.followups;
+    if (!f.enabled)
+      return {
+        error:
+          "El hotel no manda seguimientos: no prometas escribirle. Decile que te escriba cuando lo decidan.",
+      };
+    const at = localToUtc(
+      a.date,
+      `${String(a.hour).padStart(2, "0")}:00`,
+      ctx.timezone,
+    );
+    // Pasadas 24 horas sin que escriba, WhatsApp no deja mandar un mensaje común.
+    const last = ctx.now.getTime() + 23.5 * 3_600_000;
+    if (
+      a.hour < f.from ||
+      a.hour >= f.to ||
+      at.getTime() <= ctx.now.getTime() ||
+      at.getTime() > last
+    )
+      return {
+        error: `Solo podés escribirle dentro de las próximas 23 horas y de ${f.from} a ${f.to}. Proponele otro momento o decile que te escriba cuando lo decidan.`,
+      };
+    ctx.effects.followupAt = at;
+    return {
+      ok: true,
+      note: "Quedó agendado. Confirmáselo en pocas palabras, sin volver a preguntar.",
     };
   },
 

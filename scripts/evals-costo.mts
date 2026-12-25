@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { adversarialCases } from "../tests/evals/data/adversarial";
 import { audiosCases } from "../tests/evals/data/audios";
 import { fallasCases } from "../tests/evals/data/fallas";
+import { realesCases } from "../tests/evals/data/reales";
 import { personasCases } from "../tests/evals/data/personas";
 import { adminClient } from "../tests/helpers/supabase";
 import {
@@ -27,10 +28,20 @@ const pick = process.env.EVAL_CASES?.split(",")
   .filter(Boolean);
 
 function goldenCount(): number {
-  const file = join(process.cwd(), "tests", "evals", "data", "private", "golden.json");
+  const file = join(
+    process.cwd(),
+    "tests",
+    "evals",
+    "data",
+    "private",
+    "golden.json",
+  );
   if (!existsSync(file)) return 0;
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as { cases: { id: string }[] };
-  return parsed.cases.filter((c) => !pick?.length || pick.includes(c.id)).length;
+  const parsed = JSON.parse(readFileSync(file, "utf8")) as {
+    cases: { id: string }[];
+  };
+  return parsed.cases.filter((c) => !pick?.length || pick.includes(c.id))
+    .length;
 }
 const count = (ids: { id: string }[]) =>
   ids.filter((c) => !pick?.length || pick.includes(c.id)).length;
@@ -38,7 +49,7 @@ const count = (ids: { id: string }[]) =>
 const cheapJudge = !/sonnet|opus/.test(process.env.EVAL_JUDGE_MODEL ?? "");
 const db = adminClient();
 const suites: [string, number][] = [
-  ["fallas", count(fallasCases)],
+  ["fallas", count([...fallasCases, ...realesCases])],
   ["golden", goldenCount()],
   ["personas", count(personasCases)],
   ["audios", count(audiosCases)],
@@ -47,7 +58,8 @@ const suites: [string, number][] = [
 
 const rows: SuiteEstimate[] = [];
 for (const [name, n] of suites)
-  if (enabled(name) && n > 0) rows.push(await estimateSuite(db, name, n, cheapJudge));
+  if (enabled(name) && n > 0)
+    rows.push(await estimateSuite(db, name, n, cheapJudge));
 if (enabled("humo") && !pick?.length)
   rows.push({
     suite: "humo",
@@ -66,7 +78,9 @@ for (const r of rows)
   console.log(
     `  ${r.suite.padEnd(12)} ${String(r.cases).padStart(3)} casos  ${usd(r.totalUsd).padStart(10)}  (vendedor ${usd(r.sellerUsd)}, juez ${usd(r.judgeUsd)}, huésped ${usd(r.simUsd)}; ${r.basis})`,
   );
-console.log(`\n  Total estimado: ${usd(total)}. Tope por corrida: ${usd(MAX_USD)}.\n`);
+console.log(
+  `\n  Total estimado: ${usd(total)}. Tope por corrida: ${usd(MAX_USD)}.\n`,
+);
 
 if (total > MAX_USD) {
   console.log(
@@ -76,5 +90,7 @@ if (total > MAX_USD) {
 }
 if (!onlyShow) {
   startRun();
-  console.log(`Arranca la corrida. Si el gasto real llega a ${usd(MAX_USD)}, los casos que faltan no se corren.\n`);
+  console.log(
+    `Arranca la corrida. Si el gasto real llega a ${usd(MAX_USD)}, los casos que faltan no se corren.\n`,
+  );
 }

@@ -137,6 +137,17 @@ export function settingsFromForm(
     ["after_quote_note", "El mensaje fijo después de cotizar", 300],
     ["pause_message", "El mensaje de pausa", 300],
     ["pause_alt_message", "El mensaje de pausa alternativo", 300],
+    ["extra_bed", "El colchón o cama extra", 200],
+    ["balance", "Cómo se paga el saldo", 200],
+    ["zone_center", "La distancia al centro", 200],
+    ["zone_rivers", "Ríos y balnearios", 200],
+    ["zone_market", "El supermercado más cercano", 200],
+    ["zone_road", "El camino hasta el alojamiento", 200],
+    ["zone_food", "Dónde comer", 200],
+    ["hotel_web", "La web del alojamiento", 200],
+    ["payment_name", "El nombre en el link de pago", 120],
+    ["contact", "Quién recibe al huésped", 200],
+    ["location", "La ubicación", 300],
   ] as const)
     if (text(name).length > max)
       problems.push(`${label} puede tener hasta ${max} letras.`);
@@ -157,6 +168,9 @@ export function settingsFromForm(
     ),
     max_nights: nights
       ? int("pause_max_nights", "El tope de noches", 1, 60)
+      : null,
+    min_guest_age: text("min_guest_age")
+      ? int("min_guest_age", "La edad mínima para alojarse", 1, 21)
       : null,
   };
   if (problems.length) return { ok: false, message: problems[0]! };
@@ -182,7 +196,6 @@ export function settingsFromForm(
       lines(text(`lever_${kind}`)).map((t) => ({ kind, text: t })),
     ),
     tone: {
-      formal: on("formal"),
       emojis: on("emojis"),
       house_phrases: lines(text("house_phrases")),
     },
@@ -203,6 +216,22 @@ export function settingsFromForm(
     },
     after_quote_note: text("after_quote_note"),
     offer_nearest: on("offer_nearest"),
+    hotel: {
+      min_guest_age: raw.min_guest_age,
+      extra_bed: text("extra_bed"),
+      balance: text("balance"),
+      booking_rule: text("booking_rule"),
+      zone_center: text("zone_center"),
+      zone_rivers: text("zone_rivers"),
+      zone_market: text("zone_market"),
+      zone_road: text("zone_road"),
+      zone_food: text("zone_food"),
+      web: text("hotel_web"),
+      payment_name: text("payment_name"),
+      contact: text("contact"),
+      location: text("location"),
+      ask_invoice: on("ask_invoice"),
+    },
     auto_pause: {
       no_availability: on("pause_no_availability"),
       max_nights: raw.max_nights,

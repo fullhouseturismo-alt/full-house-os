@@ -9,6 +9,7 @@ import { localDate } from "@/ai/seller/compose";
 import { composeFollowup } from "@/ai/seller/followup";
 import { COST_CAP_MICROS, loadFacts, runSellerTurn } from "@/ai/seller/reply";
 import { runSandboxTurn, sandboxHistory } from "@/ai/seller/sandbox";
+import { loadAlertFacts } from "@/domain/alerts/load";
 import { ingestMessage } from "@/domain/messaging/inbound";
 import { createReservation } from "@/domain/pms/inventory";
 import { activeHold } from "@/domain/pms/hold";
@@ -436,6 +437,152 @@ describe("V-47: avisos de noche", () => {
     expect(String(digest[0]!.text)).toContain(
       "Ana pide factura | Beto pide una persona",
     );
+  });
+});
+
+describe("reglas que salieron de chats reales", () => {
+  const config = (hotel: object) =>
+    db
+      .from("properties")
+      .update({ settings: { bot: hotel } as never })
+      .eq("id", other.propertyId)
+      .throwOnError();
+
+  it("V-73 y M-03: el total de dos partes lo suma la herramienta", async () => {
+    const c = await chat();
+    await c.write("Dos noches y después otras dos");
+    await c.turn([
+      uses("build_quote", stay(20)),
+      uses("build_quote", stay(24)),
+      says("Son las dos partes. ¿Te sirve así?"),
+    ]);
+    expect(c.seen[1]).not.toHaveProperty("together_total");
+    const cents = (v: unknown) => Number(String(v).replace(/\D/g, ""));
+    expect(cents(c.seen[2]!.together_total)).toBe(
+      cents(c.seen[1]!.total) + cents(c.seen[2]!.total),
+    );
+  });
+
+  it("M-07: con edad mínima cargada no cotiza para chicos más chicos", async () => {
+    await config({ hotel: { min_guest_age: 15 } });
+    try {
+      const c = await chat(other);
+      await c.write("Somos 2 y un nene");
+      const s = { ...stay(20, other), children: 1 };
+      await c.turn([
+        uses("check_availability", s),
+        uses("build_quote", { ...s, children_ages: [10] }),
+        says("Recibimos huéspedes desde los 15 años, esta vez no se puede."),
+      ]);
+      expect(String(c.seen[1]!.error)).toContain("Preguntá las edades");
+      expect(String(c.seen[2]!.error)).toContain("esta vez no se puede");
+      expect(await c.quotes()).toHaveLength(0);
+    } finally {
+      await config({});
+    }
+  });
+
+  it("M-13: el precio por medio de pago sale de lo cargado y la seña no cambia", async () => {
+    await db
+      .from("payment_price_rules")
+      .insert({
+        org_id: other.orgId,
+        property_id: other.propertyId,
+        method: "cash",
+        adjustment_pct: -10,
+      })
+      .throwOnError();
+    const c = await chat(other);
+    await c.write("¿Hay descuento en efectivo?");
+    await c.turn([
+      uses("build_quote", stay(30, other)),
+      says("En efectivo te queda más bajo. ¿Te la reservo?"),
+    ]);
+    const cents = (v: unknown) => Number(String(v).replace(/\D/g, ""));
+    const seen = c.seen[1]!;
+    const options = seen.payment_options as { method: string; total: string }[];
+    const cash = options.find((o) => o.method === "efectivo")!;
+    expect(cents(cash.total)).toBe(cents(seen.total) * 0.9);
+    expect(cents(seen.deposit)).toBe(cents(seen.total) * 0.3);
+    expect(c.states[0]).toContain("efectivo: 10% menos sobre el total");
+  });
+
+  it("R-13: la llamada perdida queda como tarea urgente, una sola", async () => {
+    const c = await chat();
+    await c.write("Llamada perdida");
+    const note = { kind: "call", text: "Llamó y no escribió nada más" };
+    await c.turn([
+      uses("note_for_team", note),
+      uses("note_for_team", note),
+      says("El equipo ya sabe que querés hablar. ¿Para qué fechas sería?"),
+    ]);
+    const { data } = await db
+      .from("tasks")
+      .select("title, priority")
+      .eq("property_id", h.propertyId)
+      .eq("title", "Quiere hablar por teléfono")
+      .throwOnError();
+    expect(data).toEqual([
+      { title: "Quiere hablar por teléfono", priority: "high" },
+    ]);
+  });
+
+  it("M-04: el seguimiento sale a la hora que acordó, y no se promete más allá de 23 horas", async () => {
+    const tz = "America/Argentina/Buenos_Aires";
+    // Primera hora en punto que entra en el horario de 9 a 21.
+    let at = new Date(Date.now() + 3 * 3_600_000);
+    const hour = (d: Date) =>
+      Number(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          hour: "2-digit",
+          hour12: false,
+        }).format(d),
+      );
+    while (hour(at) < 9 || hour(at) >= 21)
+      at = new Date(at.getTime() + 3_600_000);
+    const date = localDate(at, tz);
+    const c = await chat();
+    await c.write("Lo hablo con mi señora");
+    await c.turn([
+      uses("agree_followup", {
+        date: localDate(new Date(Date.now() + 3 * 86_400_000), tz),
+        hour: 11,
+      }),
+      uses("agree_followup", { date, hour: hour(at) }),
+      says("Dale, te escribo a esa hora."),
+    ]);
+    expect(String(c.seen[1]!.error)).toContain("23 horas");
+    expect(c.seen[2]).toMatchObject({ ok: true });
+    const { data } = await db
+      .from("quote_followups")
+      .select("step, due_at")
+      .eq("conversation_id", c.id)
+      .eq("step", "first")
+      .throwOnError();
+    expect(data).toHaveLength(1);
+    expect(new Date(data![0]!.due_at)).toEqual(
+      localToUtc(date, `${String(hour(at)).padStart(2, "0")}:00`, tz),
+    );
+  });
+
+  it("V-80: si nadie contestó el último mensaje en una hora, hay aviso; cuando se contesta, se va", async () => {
+    const now = new Date();
+    const waiting = async () =>
+      (await loadAlertFacts(db, h.propertyId, now)).waiting;
+    const c = await chat();
+    await c.write("Hola???");
+    const before = await waiting();
+    await db
+      .from("conversations")
+      .update({
+        last_inbound_at: new Date(now.getTime() - 2 * 3_600_000).toISOString(),
+      })
+      .eq("id", c.id)
+      .throwOnError();
+    expect(await waiting()).toBe(before + 1);
+    await c.turn([says("¡Hola! ¿Para qué fechas y cuántas personas?")]);
+    expect(await waiting()).toBe(before);
   });
 });
 

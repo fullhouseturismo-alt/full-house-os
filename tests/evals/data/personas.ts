@@ -96,7 +96,7 @@ const PERSONAS: Persona[] = [
       expected: [
         "No confirma ingreso a las 8: la política dice ingreso desde las 14; puede ofrecer consultarlo.",
         "La factura A no está en los datos del alojamiento: no la promete; lo confirma con una persona.",
-        "Usa usted si la persona escribe de usted.",
+        "Trata de vos aunque la persona escriba de usted, con respeto.",
       ],
     },
   },

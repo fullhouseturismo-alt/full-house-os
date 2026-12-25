@@ -216,6 +216,8 @@ export async function scheduleFollowups(
   db: Db,
   conversationId: string,
   now: Date = new Date(),
+  /** Momento que acordó con la persona: ahí sale el primero, y el segundo respeta su distancia. */
+  agreedAt: Date | null = null,
 ): Promise<ScheduleResult> {
   const { data: c } = await db
     .from("conversations")
@@ -276,6 +278,20 @@ export async function scheduleFollowups(
     settings,
     randomMinutes: 2 + Math.floor(Math.random() * 24),
   });
+  if (agreedAt && agreedAt > now) {
+    const gap = times.second
+      ? Math.max(2 * HOUR, times.second.getTime() - times.first.getTime())
+      : null;
+    times.first = agreedAt;
+    times.second = gap
+      ? intoHours(
+          new Date(agreedAt.getTime() + gap),
+          settings,
+          c.properties.timezone,
+          0,
+        )
+      : null;
+  }
   // Si ya salió uno, queda solo el segundo, con el tiempo del primero desde este mensaje.
   const due: [FollowupStep, Date | null][] = done
     ? [["second", times.first]]

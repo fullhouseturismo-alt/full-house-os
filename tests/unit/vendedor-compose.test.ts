@@ -22,6 +22,25 @@ import {
   pauseMessage,
 } from "@/domain/sales/bot-settings";
 import { settingsFromForm } from "@/domain/sales/bot-settings-form";
+import { sellerStaticPrompt, type PropertyFacts } from "@/ai/prompts/seller";
+import { depositConfirmedText } from "@/domain/pms/deposit-message";
+
+const FACTS: PropertyFacts = {
+  name: "Hotel",
+  city: "Córdoba",
+  timezone: "America/Argentina/Buenos_Aires",
+  currency: "ARS",
+  channelLabel: "WhatsApp",
+  knowledge: [],
+  policies: [],
+  unitTypes: [],
+  ratePlans: [],
+  rateSummary: "",
+  paymentMethods: "",
+  extras: [],
+  web: null,
+  reviewsUrl: null,
+};
 
 describe("fechas (V-10, V-12, V-14, V-63)", () => {
   it("el calendario dice hoy, este finde y los feriados con su día", () => {
@@ -136,6 +155,121 @@ describe("filtro del turno", () => {
   });
 });
 
+describe("siempre de vos", () => {
+  it.each([
+    "¿Le sirve del 9 al 12?",
+    "Quedamos a su disposición.",
+    "Estimada Carla, tengo lugar.",
+    "Usted puede entrar a las 14.",
+    "Le comento que tengo lugar.",
+    "Bienvenido, ¿para qué fechas?",
+    "¿Tienes fechas?",
+    "Dale, genio, te la reservo.",
+    "Che, tengo lugar.",
+    "Hola/bienvenido/a",
+    "POR FAVOR CONFIRMAME LA RECEPCIÓN DE ESTE MENSAJE",
+    "Son [total]. ¿Te la reservo?",
+    "3 noches, TOTAL. ¿Te la reservo?",
+    "En Booking debe tener una promo.",
+  ])("no pasa: %s", (t) => expect(filterReply(t).ok).toBe(false));
+  it.each([
+    "Ya le aviso a la persona del complejo para que te escriba.",
+    "¿Le pasás este número a tu mamá?",
+    "Los chicos son bienvenidos. ¿Qué edades tienen?",
+    "¿Venís con amigos? Contame y lo vemos.",
+    "Te la guardo: https://x.test/r/pago/a1b2",
+    "Le paso tu consulta al equipo y te escriben.",
+    "Tenemos WIFI, TV y DVD.",
+  ])("pasa: %s", (t) => expect(filterReply(t)).toMatchObject({ ok: true }));
+  it("las instrucciones piden vos aunque escriban de usted, y una config vieja no rompe nada", () => {
+    const s = botSettingsFrom({
+      bot: { mode: "copilot", tone: { formal: true } },
+    });
+    expect(s.mode).toBe("copilot");
+    expect(s.tone).not.toHaveProperty("formal");
+    const p = sellerStaticPrompt(FACTS, s);
+    expect(p).toContain("Siempre de vos");
+    expect(p).not.toMatch(/tratá de usted/i);
+  });
+});
+
+describe("datos del hotel en las instrucciones", () => {
+  it("lo vacío no aparece y lo cargado sí", () => {
+    expect(sellerStaticPrompt(FACTS, botSettingsFrom(null))).not.toContain(
+      "Datos del hotel y la zona",
+    );
+    const p = sellerStaticPrompt(
+      { ...FACTS, reviewsUrl: "https://g.page/x" },
+      botSettingsFrom({ bot: { hotel: { zone_road: "todo asfalto" } } }),
+    );
+    expect(p).toContain("- Camino hasta el alojamiento: todo asfalto");
+    expect(p).toContain("- Reseñas en Google: https://g.page/x");
+    expect(p).not.toContain("Supermercado:");
+  });
+  it("V-79: Booking sin beneficio cargado pasa a una persona; con beneficio, lo cuenta", () => {
+    const line = (bot: object) =>
+      sellerStaticPrompt(FACTS, botSettingsFrom({ bot }))
+        .split("\n")
+        .find(
+          (l) =>
+            l.includes("En Booking u otro portal") ||
+            l.includes("en Booking u otro portal"),
+        )!;
+    expect(line({})).toContain("handoff_to_human");
+    const quoting = { direct_benefit: "salida tardía" };
+    expect(line({ quoting })).toContain("salida tardía");
+    expect(line({ quoting })).not.toContain("handoff_to_human");
+    expect(line({ quoting, hotel: { booking_rule: "derive" } })).toContain(
+      "handoff_to_human",
+    );
+  });
+});
+
+describe("confirmación de la seña (R-12)", () => {
+  const base = {
+    guestName: "Carla",
+    hotel: "Complejo Prueba",
+    unitType: "Cabaña Arroyo",
+    checkIn: "2027-03-09",
+    checkOut: "2027-03-12",
+    paid: "$ 60.000",
+    balance: "$ 140.000",
+    guestLink: "https://x.test/g/1",
+  };
+  it("lleva fechas con día, horarios, saldo, contacto, ubicación y factura", () => {
+    const t = depositConfirmedText({
+      ...base,
+      settings: {
+        reception: { check_in_time: "15:00", check_out_time: "11:00" },
+        bot: {
+          hotel: {
+            balance: "efectivo o tarjeta al llegar",
+            contact: "Marta, 351 555 1234",
+            location: "Ruta 5 km 80",
+            ask_invoice: true,
+          },
+        },
+      },
+    });
+    for (const x of [
+      "quedó confirmada",
+      "3 noches: entrás el martes 09/03/2027 desde las 15:00 y salís el viernes 12/03/2027 hasta las 11:00",
+      "Saldo: $ 140.000 (efectivo o tarjeta al llegar)",
+      "Te recibe: Marta",
+      "Ruta 5 km 80",
+      "¿Necesitás factura A o B?",
+      base.guestLink,
+    ])
+      expect(t).toContain(x);
+    expect(filterReply(t).ok).toBe(true);
+  });
+  it("lo que no está cargado no aparece", () => {
+    const t = depositConfirmedText({ ...base, balance: null, settings: null });
+    expect(t).not.toMatch(/Te recibe|Cómo llegar|factura|undefined|null/);
+    expect(t).toContain("desde las 14:00");
+  });
+});
+
 describe("mensaje de pausa", () => {
   const p = botSettingsFrom({
     bot: { pause: { message: "A", alt_message: "B" } },
@@ -176,6 +310,7 @@ describe("opciones de Asistente", () => {
       taxes: "unset",
       photos: "on_request",
       offer_nearest: "on",
+      booking_rule: "benefit",
       pause_alt_when: "off_hours",
       office_from: "9",
       office_to: "21",
@@ -216,6 +351,8 @@ describe("opciones de Asistente", () => {
       "horario de los seguimientos",
     ],
     [{ pause_max_nights: "0" }, "tope de noches"],
+    [{ min_guest_age: "40" }, "edad mínima"],
+    [{ zone_rivers: "a".repeat(201) }, "Ríos y balnearios"],
     [{ office_from: "" }, "empieza a atender"],
   ] as [Record<string, string>, string][])(
     "%o explica qué está mal",

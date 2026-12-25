@@ -23,7 +23,7 @@ export const ReplyDelaySchema = z
 const DEFAULT_REPLY_DELAY = { min: 4, max: 20 };
 
 /** Modelo de pautas que aparece precargado en la pantalla: el hotel lo edita a gusto. */
-export const DEFAULT_GUIDELINES = `Trato cercano, de vos, como alguien del hotel que contesta desde su celular.
+export const DEFAULT_GUIDELINES = `Trato cercano y siempre de vos, como alguien del hotel que contesta desde su celular.
 Primero lo que sí hay; lo que no se puede, en una frase.
 Frases cortas. Un solo detalle del lugar por mensaje, el que más le sirva a quien pregunta.`;
 
@@ -99,11 +99,10 @@ export const BotSettingsSchema = z.object({
     .default([]),
   tone: z
     .object({
-      formal: z.boolean().default(false),
       emojis: z.boolean().default(false),
       house_phrases: z.array(z.string().max(200)).default([]),
     })
-    .default({ formal: false, emojis: false, house_phrases: [] }),
+    .default({ emojis: false, house_phrases: [] }),
   /** Pautas de comunicación en texto libre. Vacío: las de fábrica. */
   guidelines: z.string().trim().max(1500).default("").catch(""),
   /** Palabras por turno, sin contar el link ni el mensaje fijo. */
@@ -131,6 +130,33 @@ export const BotSettingsSchema = z.object({
   /** Se agrega tal cual a toda cotización. */
   after_quote_note: z.string().trim().max(300).default("").catch(""),
   offer_nearest: z.boolean().default(true).catch(true),
+  /**
+   * Datos del hotel que el vendedor necesita para no adivinar. Todo vacío de fábrica: lo que falta
+   * no se afirma, lo contesta una persona.
+   */
+  hotel: group({
+    /** Edad mínima para alojarse. null: recibe chicos según la política de chicos. */
+    min_guest_age: z.number().int().min(1).max(21).nullable().default(null),
+    /** Colchón o cama extra: si se puede y cuánto sale. */
+    extra_bed: z.string().trim().max(200).default(""),
+    /** Con qué se paga el saldo. */
+    balance: z.string().trim().max(200).default(""),
+    /** Qué hace si dicen que en un portal está más barato. Nunca iguala ni descuenta. */
+    booking_rule: z.enum(["benefit", "derive"]).default("benefit"),
+    zone_center: z.string().trim().max(200).default(""),
+    zone_rivers: z.string().trim().max(200).default(""),
+    zone_market: z.string().trim().max(200).default(""),
+    zone_road: z.string().trim().max(200).default(""),
+    zone_food: z.string().trim().max(200).default(""),
+    web: z.string().trim().max(200).default(""),
+    /** Nombre que ve el huésped en el link de pago. */
+    payment_name: z.string().trim().max(120).default(""),
+    /** Quién recibe en el alojamiento, con su teléfono. */
+    contact: z.string().trim().max(200).default(""),
+    location: z.string().trim().max(300).default(""),
+    /** Después de la seña pregunta si necesita factura A o B. */
+    ask_invoice: z.boolean().default(false),
+  }),
   auto_pause: group({
     no_availability: z.boolean().default(false),
     /** Estadías de más de N noches pasan a una persona. null: no frena por eso. */
