@@ -573,4 +573,33 @@ describe("Probar como huésped", () => {
     );
     expect(text).toBe("¿Pudiste ver las fechas?");
   });
+
+  // Lo encontramos el 25/12/2026 en la demo: con tarifas hasta el 12/3, decía "no hay lugar" para el 16/3.
+  it("con lugar pero sin tarifa cargada no dice que no hay lugar: avisa al equipo", async () => {
+    const c = await chat();
+    await c.write("Hola, ¿tienen lugar para dos?");
+    const far = localDate(
+      new Date(Date.now() + 400 * 86_400_000),
+      "America/Argentina/Buenos_Aires",
+    );
+    const stay = {
+      check_in: far,
+      check_out: localDate(
+        new Date(Date.now() + 402 * 86_400_000),
+        "America/Argentina/Buenos_Aires",
+      ),
+      adults: 2,
+    };
+    const r = await c.turn([
+      uses("check_availability", stay),
+      uses("nearest_alternatives", stay),
+      says("Déjame confirmarte el precio de esas fechas y te escribo."),
+    ]);
+    for (const seen of c.seen.slice(1)) {
+      expect(seen).toMatchObject({ handed_off: true });
+      expect(seen.note).toMatch(/^Hay lugar, pero falta el precio/);
+      expect(seen).not.toHaveProperty("alternatives");
+    }
+    expect(r).toMatchObject({ handoff: true });
+  });
 });

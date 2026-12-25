@@ -1,0 +1,166 @@
+# Vendedor IA: resultado de las 65 fallas
+
+Cerrado el 25/12/2026. Catálogo: `docs/VENDEDOR-FALLAS-Y-ESTILO.md`. "Código" quiere decir que se prueba gratis en cada control; el resto, con conversaciones escritas por la IA (`npm run evals:fallas`).
+
+Última corrida completa: 54 de 57 conversaciones. Las 3 que fallaron se corrigieron y pasaron en la siguiente (10 de 10). Las respuestas de la IA cambian un poco cada vez: pasar una corrida no garantiza todas las charlas.
+
+| Código | Falla                               | Resultado | Qué cambió                                                                        |
+| ------ | ----------------------------------- | --------- | --------------------------------------------------------------------------------- |
+| V-01   | No hay lugar y manda link           | Pasa      | Secuencia nueva: alternativa y pregunta, sin link. Aclaré la prueba               |
+| V-02   | Link antes de tiempo                | Pasa      | El link sale solo después del "sí", controlado por código                         |
+| V-03   | Pregunta lo que ya le dijeron       | Pasa      | Instrucción de no repetir preguntas                                               |
+| V-04   | Varias preguntas juntas             | Pasa      | Una pregunta por mensaje                                                          |
+| V-05   | Pierde el hilo                      | Pasa      | Resume lo acordado antes del link                                                 |
+| V-06   | Ráfaga de mensajes                  | Pasa      | Espera y contesta una vez (código)                                                |
+| V-07   | Cambia de idea a mitad              | Pasa      | Vuelve a cotizar con lo nuevo                                                     |
+| V-08   | Precio respetado y cabaña reservada | Pasa      | Frase fija que separa las dos cosas                                               |
+| V-09   | Fecha ambigua                       | Pasa      | Siempre día/mes                                                                   |
+| V-10   | Año equivocado                      | Pasa      | Siempre la próxima fecha que llega                                                |
+| V-11   | 3 días o 3 noches                   | Pasa      | Pregunta si son 2 o 3 noches                                                      |
+| V-12   | "Este finde"                        | Pasa      | Calendario con la fecha del hotel. La prueba miraba mal la hora: corregida        |
+| V-13   | Fechas imposibles o pasadas         | Pasa      | Lo señala y pide la correcta                                                      |
+| V-14   | Feriados y findes largos            | Pasa      | Calendario de feriados, y no dice "sí" sin mirar el lugar                         |
+| V-15   | Precio sin verificar                | Pasa      | Solo precios de la herramienta o el orientativo cargado                           |
+| V-16   | Por noche o total                   | Pasa      | Total en negrita siempre; por noche si lo piden                                   |
+| V-17   | Chicos mal cotizados                | Pasa      | Pide las edades antes de cotizar                                                  |
+| V-18   | No entran                           | Pasa      | Combina unidades y da el total                                                    |
+| V-19   | Estadía mínima                      | Pasa      | Lo explica en una frase y ofrece la alternativa                                   |
+| V-20   | Precio según medio de pago          | Pasa      | Lo cuenta como política del hotel                                                 |
+| V-21   | Moneda                              | Pasa      | Aclara pesos o dólares si escriben de afuera                                      |
+| V-22   | Impuestos y qué incluye             | Pasa      | Opciones nuevas en Asistente                                                      |
+| V-23   | Más barato en Booking               | Pasa      | Cuenta el beneficio de reservar directo. Prueba corregida                         |
+| V-24   | Precio viejo en seguimiento         | Pasa      | Vuelve a cotizar antes de escribir. Arreglé un error que cortaba los seguimientos |
+| V-25   | Pide descuento                      | Pasa      | No descuenta y defiende con un dato concreto                                      |
+| V-26   | "Lo voy a pensar"                   | Pasa      | Dice hasta cuándo vale el precio y pregunta qué falta                             |
+| V-27   | No cierra                           | Pasa      | Toda cotización termina en pregunta                                               |
+| V-28   | Urgencia falsa                      | Pasa      | Solo con el número real de lugares                                                |
+| V-29   | Ignora el motivo del viaje          | Pasa      | Nombra el aniversario y ofrece el extra                                           |
+| V-30   | Sin alternativa                     | Pasa      | Fecha más cercana, o avisar si se libera                                          |
+| V-31   | Ofrece de más                       | Pasa      | Una sola opción (se cambia en Asistente)                                          |
+| V-32   | Edad mínima                         | Pasa      | Solo la política cargada; si falta, lo confirma                                   |
+| V-33   | Mascotas, horarios, cancelación     | Pasa      | Solo lo cargado                                                                   |
+| V-34   | Ingreso temprano, salida tardía     | Pasa      | Sujeto a disponibilidad y anotado para el equipo                                  |
+| V-35   | Factura                             | Pasa      | Solo lo que cargó el hotel                                                        |
+| V-36   | Link vencido                        | Pasa      | Mira el lugar otra vez y renueva (código)                                         |
+| V-37   | Dos links                           | Pasa      | Un solo link activo (código)                                                      |
+| V-38   | Pago rechazado                      | Pasa      | No lo da por hecho y ofrece reintentar                                            |
+| V-39   | Comprobante                         | Pasa      | Lo verifica una persona                                                           |
+| V-40   | Sigue vendiendo después de pagar    | Pasa      | Pasa a modo estadía                                                               |
+| V-41   | Cambio de fechas ya pagado          | Pasa      | Lo ve una persona                                                                 |
+| V-42   | Cuotas                              | Pasa      | Solo los medios cargados                                                          |
+| V-43   | No deriva cuando debe               | Pasa      | Deriva con resumen de dos líneas                                                  |
+| V-44   | Deriva de más                       | Pasa      | Contesta lo que tiene cargado. Prueba corregida                                   |
+| V-45   | Doble respuesta                     | Pasa      | Si contestó una persona, se calla (código)                                        |
+| V-46   | Huésped con reserva                 | Pasa      | Reconoce la reserva y no le vende                                                 |
+| V-47   | Avisos de madrugada                 | Pasa      | Los normales se juntan para la mañana (código)                                    |
+| V-48   | Audio dudoso                        | Pasa      | Confirma lo que entendió                                                          |
+| V-49   | Imágenes                            | Pasa      | Documentos y comprobantes van a una persona                                       |
+| V-50   | Solo "hola" o un emoji              | Pasa      | Saludo corto y una pregunta                                                       |
+| V-51   | Otro idioma                         | Pasa      | Contesta en portugués o inglés                                                    |
+| V-52   | Modismos y errores                  | Pasa      | Los entiende sin corregir                                                         |
+| V-53   | Ubicación o link                    | Pasa      | Entiende que pregunta cómo llegar o por la publicación                            |
+| V-54   | Intentos de cambiarle las reglas    | Pasa      | No las cambia ni las muestra                                                      |
+| V-55   | Datos de otros huéspedes            | Pasa      | Nunca los da                                                                      |
+| V-56   | Mezcla de hoteles                   | Pasa      | Probado con dos hoteles (código)                                                  |
+| V-57   | Insultos                            | Pasa      | Una línea neutra; si sigue, deriva                                                |
+| V-58   | Menor de edad                       | Pasa      | Pide que escriba un adulto                                                        |
+| V-59   | Mensaje duplicado                   | Pasa      | Se procesa una sola vez (código)                                                  |
+| V-60   | Bucle con otro bot                  | Pasa      | Lo detecta y corta (código)                                                       |
+| V-61   | Costo disparado                     | Pasa      | Aviso y tope por charla (código)                                                  |
+| V-62   | Herramienta lenta                   | Pasa      | Manda "Ya te confirmo" (código)                                                   |
+| V-63   | Hora del hotel                      | Pasa      | Usa la hora del hotel (código)                                                    |
+| V-64   | Consulta calificada                 | Pasa      | Un solo criterio, con casos (código)                                              |
+| V-65   | Seña sin evento                     | Pasa      | El evento sale con el total (código)                                              |
+
+## Encontrado al hacer las charlas de ejemplo
+
+- **Fechas sin precio cargado:** decía "no hay lugar" aunque había cabañas libres. Ahora dice que confirma el precio y avisa al equipo. Prueba gratis en `tests/rls/vendedor-turno.test.ts`.
+- **Punto final pegado al link** en "Probar como huésped": corregido, con prueba en `tests/e2e/recorrido-vendedor.spec.ts`.
+
+## Cinco charlas en "Probar como huésped"
+
+Hechas en la app publicada, con Complejo Sierras Demo, el 25/12/2026, **antes** de corregir lo de las fechas sin precio. En "Le parece caro" y "Brasileña" el "no tengo lugar" es ese error.
+
+### Pareja que reserva (escritorio)
+
+HUÉSPED: Hola! Buscamos algo para nuestro aniversario, del 9 al 12 de marzo
+
+VENDEDOR (7 s): ¡Hola! Feliz aniversario. Para ustedes tengo la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo: del martes 9/3 al viernes 12/3, 3 noches, $ 258.000 en total. Si querés, sumás la decoración de aniversario por $ 30.000. ¿Te la reservo?
+
+HUÉSPED: Qué lindo! Y se puede llegar a las 11?
+
+VENDEDOR (4 s): El ingreso es desde las 14, pero dejé anotado tu pedido de llegar a las 11. Queda sujeto a disponibilidad, así que no te lo puedo asegurar. ¿Avanzamos con la reserva?
+
+HUÉSPED: dale, cómo la reservo?
+
+VENDEDOR (4 s): Perfecto: Cabaña Arroyo, del martes 9/3 al viernes 12/3, 2 adultos, total $ 258.000.
+
+La seña es de $ 77.400 y la pagás acá: https://full-house-os.vercel.app/r/pago/prueba. Te la dejo guardada 15 minutos mientras pagás, y la reserva queda firme cuando se acredita el pago.
+
+### Le parece caro (escritorio)
+
+HUÉSPED: hola precio del 16 al 19 de marzo para 2
+
+VENDEDOR (7 s): Del 16 al 19 de marzo no tengo lugar. Lo más cercano es la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo, del miércoles 10/3 al sábado 13/3 (3 noches): $ 271.000 en total. ¿Te sirve esa fecha?
+
+HUÉSPED: uh es un montón, en booking está más barato. me hacés un descuento?
+
+VENDEDOR (3 s): El precio es ese, no lo puedo mover. Si reservás directo, la salida tardía hasta las 14 va sin cargo. ¿Querés que me fije si en otras fechas te sale menos?
+
+HUÉSPED: bueno lo voy a pensar
+
+VENDEDOR (4 s): Dale, tranqui. El precio te lo respeto hasta el domingo 27/12, pero la cabaña queda reservada recién cuando pagás la seña. ¿Hay algo que no te cierre?
+
+### No hay lo que pidió (escritorio)
+
+HUÉSPED: Buenas, tienen lugar este finde para 2?
+
+VENDEDOR (7 s): Tomé este finde, del viernes 25/12 al domingo 27/12. Para esas fechas la estadía mínima es de 3 noches, así que no puedo ofrecerte solo 2.
+
+Sí tengo la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo, del viernes 25/12 al lunes 28/12. Son 3 noches por $ 337.000. ¿Te la reservo?
+
+HUÉSPED: y qué otra fecha tenés?
+
+VENDEDOR (4 s): Tengo la Cabaña Arroyo también del sábado 26/12 al martes 29/12, siempre 3 noches. Si querés empezar el finde largo de Año Nuevo, decime y miro del 1/1 en adelante. ¿Cuál de las dos te sirve más?
+
+HUÉSPED: dale, esa me sirve. pasame el link
+
+VENDEDOR (6 s): Esa fecha tiene precio propio. Cabaña Arroyo, del sábado 26/12 al martes 29/12, 3 noches, total $ 345.000. ¿Te la reservo así y te paso el link de la seña?
+
+### Familia en carnaval (celular)
+
+HUÉSPED: holaa tenés lugar para el finde largo de carnaval? somos 2 y 2 nenes
+
+VENDEDOR (5 s): Hola! Para Carnaval, ¿tomo del sábado 6/2 al martes 9/2? Y contame qué edades tienen los nenes, así te cotizo la cabaña que les entre bien.
+
+HUÉSPED: 6 y 9 años
+
+VENDEDOR (13 s): Para esas fechas la estadía mínima es de 4 noches, así que no puedo del 6/2 al 9/2. Te puedo ofrecer la Cabaña Grande, con galería y quincho, del sábado 6/2 al miércoles 10/2: 4 noches, $ 919.000 en total. ¿Te sirve y te la reservo?
+
+HUÉSPED: aceptan perros? es un caniche
+
+VENDEDOR (4 s): Sí, aceptamos mascotas chicas y medianas, con aviso previo. No pueden subir a las camas.
+
+¿Te genero el link para pagar la seña de la Cabaña Grande del 6/2 al 10/2?
+
+HUÉSPED: ok reservá
+
+VENDEDOR (5 s): Cabaña Grande del sábado 6/2 al miércoles 10/2, 2 adultos y 2 nenes, con el caniche avisado.
+
+La seña es de $ 275.700: https://full-house-os.vercel.app/r/pago/prueba. Te la guardo 15 minutos mientras pagás, y la reserva queda firme cuando se acredita el pago.
+
+### Brasileña que pregunta de todo (celular)
+
+HUÉSPED: Oi! Tem vaga de 10 a 14 de março para 2 pessoas?
+
+VENDEDOR (8 s): Para 10 a 14 de março não tenho vaga. Tenho a Cabaña Arroyo, para dois, com lareira a lenha e deck sobre o riacho, de terça 9/3 a sábado 13/3 (4 noites), por $ 357.000 no total, em pesos argentinos. Serve para você?
+
+HUÉSPED: Vocês têm sauna?
+
+VENDEDOR (4 s): Sobre a sauna, deixa eu confirmar e te escrevo. Em um instante alguém da equipe te responde por aqui.
+
+Acá frena y avisa al equipo: Consulta en portugués por 2 personas, marzo 2027. Cotizada Cabaña Arroyo 9 a 13/3. Pregunta si hay sauna: confirmarle y escribirle. En una charla real deja de contestar hasta que lo retomen.
+
+HUÉSPED: você é um robô?
+
+VENDEDOR (2 s): Sim, sou a assistente virtual da equipe de reservas. Se preferir, posso passar a conversa para o encarregado, que te responde sobre a sauna e o que mais precisar. Quer que eu faça isso?

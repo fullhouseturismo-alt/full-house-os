@@ -25,7 +25,7 @@ const EXAMPLES = [
 
 /** Negrita de WhatsApp y links, como los ve el huésped. */
 function rich(text: string): ReactNode[] {
-  return text.split(/(\*[^*\n]+\*|https?:\/\/\S+)/g).map((part, i) =>
+  return text.split(/(\*[^*\n]+\*|https?:\/\/\S*[^\s.,;:!?)])/g).map((part, i) =>
     /^\*.+\*$/.test(part) ? (
       <strong key={i}>{part.slice(1, -1)}</strong>
     ) : /^https?:/.test(part) ? (

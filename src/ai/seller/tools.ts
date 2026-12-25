@@ -20,6 +20,7 @@ import {
   evaluateStay,
   nearestAlternatives,
   nightsBetween,
+  type StayOption,
   type StayRequest,
 } from "@/domain/booking/stay";
 import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
@@ -511,6 +512,28 @@ function overLimit(
   };
 }
 
+/** Hay lugar, pero el hotel no cargó el precio de esas noches. No es "no hay lugar": lo ve una persona. */
+function missingRate(
+  ctx: SellerContext,
+  options: StayOption[],
+  s: z.infer<typeof Stay>,
+): ToolResult | null {
+  if (
+    options.some((o) => o.ok) ||
+    !options.some((o) => o.reason === "no_rate" && o.unitsFree > 0)
+  )
+    return null;
+  autoHandoff(
+    ctx,
+    "Falta cargar la tarifa",
+    `Pide ${stayLabel(s.check_in, s.check_out)}, ${peopleLabel(s)}. Hay lugar, pero esas noches no tienen tarifa cargada. Falta cotizarle.`,
+  );
+  return {
+    handed_off: true,
+    note: `Hay lugar, pero falta el precio de esas noches: lo confirma una persona del equipo y ya está avisada. No digas que no hay lugar, no des precio ni ofrezcas otras fechas.${hasPauseText(ctx) ? "" : " Decile en una línea que le confirmás el precio y le escribís."}`,
+  };
+}
+
 /** Combinación de unidades para un grupo que no entra en una sola, con el total ya sumado. */
 function combination(
   ctx: SellerContext,
@@ -709,6 +732,8 @@ const handlers: Record<string, Handler> = {
     const options = evaluateStay(data, stayRequest(s), { today: ctx.today });
     if (options.some((o) => o.ok && !o.verified))
       ctx.effects.needsConfirmation = true;
+    const unpriced = missingRate(ctx, options, s);
+    if (unpriced) return unpriced;
     const free = options.filter((o) => o.ok).map((o) => o.name);
     const combined = free.length ? null : combination(ctx, data, s);
     if (!free.length && !combined) {
@@ -751,9 +776,11 @@ const handlers: Record<string, Handler> = {
         : addDays(s.check_in, -s.window_days);
     const to = addDays(s.check_out, s.window_days);
     const data = await loadStayData(ctx.db, ctx.propertyId, from, to);
+    const asked = evaluateStay(data, stayRequest(s), { today: ctx.today });
+    const unpriced = missingRate(ctx, asked, s);
+    if (unpriced) return unpriced;
     ctx.effects.unavailable = true;
     // Si el problema es la estadía mínima, correr la fecha no alcanza: se busca con esas noches.
-    const asked = evaluateStay(data, stayRequest(s), { today: ctx.today });
     const minNights = asked.every((o) => !o.ok)
       ? Math.min(
           ...asked
@@ -834,7 +861,9 @@ const handlers: Record<string, Handler> = {
         error:
           q.reason === "unavailable"
             ? `No disponible: ${REASON_TEXT[q.detail ?? ""] ?? q.detail}`
-            : "No se pudo cotizar",
+            : q.reason === "no_rate"
+              ? "Esa unidad no tiene tarifa cargada para esas fechas. No digas que no hay lugar: cotizá otra unidad que le sirva o seguí la regla 10."
+              : "No se pudo cotizar",
       };
     }
     if (!q.verified) {

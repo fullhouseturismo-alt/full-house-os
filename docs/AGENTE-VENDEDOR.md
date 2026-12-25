@@ -63,6 +63,8 @@ Si al armar los datos del hotel o al usar una herramienta falla una lectura (tar
 
 `check_availability` y `build_quote` usan el mismo cotizador y la misma disponibilidad del PMS. La disponibilidad está verificada cuando el hotel trabaja con Channex y el último envío fue correcto. El vendedor nunca confirma una reserva: la confirma el pago al pasar por el candado.
 
+**Hay lugar pero falta la tarifa:** si las noches están libres y nadie cargó el precio, las herramientas no dicen "sin lugar". Avisan al equipo y el vendedor contesta que confirma el precio y le escribe.
+
 ## Instrucciones del sistema
 
 Viven en `src/ai/prompts/seller.ts`, con la constante `SELLER_PROMPT_VERSION`. El archivo es la única versión: acá va el resumen para no tener dos textos distintos.

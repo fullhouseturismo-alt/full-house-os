@@ -214,6 +214,11 @@ test("configurar, probar y enseñarle al vendedor", async ({ page }, info) => {
   await expect(replies.nth(0).getByRole("link")).toHaveCount(0);
   await ask("Dale, la quiero. Soy Martina Ríos, pasame el link", 2);
   await expect(replies.nth(1).getByRole("link")).toHaveCount(1);
+  // El punto final de la frase no es parte del link.
+  await expect(replies.nth(1).getByRole("link")).toHaveAttribute(
+    "href",
+    /\/r\/pago\/prueba$/,
+  );
   await page.screenshot({
     path: `test-results/capturas/${project}-vendedor-prueba.png`,
   });
