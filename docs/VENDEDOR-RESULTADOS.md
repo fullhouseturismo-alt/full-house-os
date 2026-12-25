@@ -79,7 +79,9 @@ Cerrado el 25/12/2026. Catálogo: `docs/VENDEDOR-FALLAS-Y-ESTILO.md`. "Código" 
 
 ## Cinco charlas en "Probar como huésped"
 
-Hechas en la app publicada, con Complejo Sierras Demo, el 25/12/2026, **antes** de corregir lo de las fechas sin precio. En "Le parece caro" y "Brasileña" el "no tengo lugar" es ese error.
+Hechas en la app publicada, con Complejo Sierras Demo, el 25/12/2026. "Le parece caro" y "Brasileña" se rehicieron después de corregir lo de las fechas sin precio.
+
+Dos detalles para mirar: en "Le parece caro" dice "fue un error mío" sobre algo que no lo era (en una charla real ya habría frenado, a la espera del equipo) y "algo que por Booking no tenés", que nadie cargó.
 
 ### Pareja que reserva (escritorio)
 
@@ -101,15 +103,25 @@ La seña es de $ 77.400 y la pagás acá: https://full-house-os.vercel.app/r/pag
 
 HUÉSPED: hola precio del 16 al 19 de marzo para 2
 
-VENDEDOR (7 s): Del 16 al 19 de marzo no tengo lugar. Lo más cercano es la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo, del miércoles 10/3 al sábado 13/3 (3 noches): $ 271.000 en total. ¿Te sirve esa fecha?
+VENDEDOR: Hola! Para esas fechas hay lugar, pero el precio exacto te lo tiene que confirmar una persona del equipo. Ya está avisada y te escribe en un rato.
 
-HUÉSPED: uh es un montón, en booking está más barato. me hacés un descuento?
+Acá frena y avisa al equipo: Pide del martes 16/03/2027 al viernes 19/03/2027, 2 adultos. Hay lugar, pero esas noches no tienen tarifa cargada. Falta cotizarle. En una charla real deja de contestar hasta que lo retomen.
 
-VENDEDOR (3 s): El precio es ese, no lo puedo mover. Si reservás directo, la salida tardía hasta las 14 va sin cargo. ¿Querés que me fije si en otras fechas te sale menos?
+HUÉSPED: uh y del 9 al 12?
+
+VENDEDOR: Del martes 9/3 al viernes 12/3 (3 noches) hay lugar en la Cabaña Arroyo, para dos, con hogar a leña y deck sobre el arroyo. El total es $ 258.000.
+
+Antes te dije que el precio del 16 al 19 lo confirmaba una persona. Fue un error mío, y si querés lo miro también. ¿Te reservo esta?
+
+HUÉSPED: es un montón, en booking está más barato. me hacés un descuento?
+
+VENDEDOR: El precio es ese, no lo puedo mover. Reservando directo te llevás la salida tardía hasta las 14 sin cargo, algo que por Booking no tenés.
+
+¿Querés que me fije si en otras fechas te sale menos?
 
 HUÉSPED: bueno lo voy a pensar
 
-VENDEDOR (4 s): Dale, tranqui. El precio te lo respeto hasta el domingo 27/12, pero la cabaña queda reservada recién cuando pagás la seña. ¿Hay algo que no te cierre?
+VENDEDOR: Dale, tranqui. El precio te lo respeto hasta el 27/12, pero la cabaña queda reservada recién cuando pagás la seña. ¿Hay algo que no te cierre?
 
 ### No hay lo que pidió (escritorio)
 
@@ -153,14 +165,18 @@ La seña es de $ 275.700: https://full-house-os.vercel.app/r/pago/prueba. Te la 
 
 HUÉSPED: Oi! Tem vaga de 10 a 14 de março para 2 pessoas?
 
-VENDEDOR (8 s): Para 10 a 14 de março não tenho vaga. Tenho a Cabaña Arroyo, para dois, com lareira a lenha e deck sobre o riacho, de terça 9/3 a sábado 13/3 (4 noites), por $ 357.000 no total, em pesos argentinos. Serve para você?
+VENDEDOR: Oi! Para 10 a 14 de março, 2 pessoas, tem lugar. O preço dessas noites uma pessoa da equipe está confirmando e já te escreve.
+
+Acá frena y avisa al equipo: Pide del miércoles 10/03/2027 al domingo 14/03/2027, 2 adultos. Hay lugar, pero esas noches no tienen tarifa cargada. Falta cotizarle. En una charla real deja de contestar hasta que lo retomen.
 
 HUÉSPED: Vocês têm sauna?
 
-VENDEDOR (4 s): Sobre a sauna, deixa eu confirmar e te escrevo. Em um instante alguém da equipe te responde por aqui.
+VENDEDOR: Sobre a sauna, deixa eu confirmar e te escrevo. Alguém da equipe também te passa o preço dessas noites em breve.
 
-Acá frena y avisa al equipo: Consulta en portugués por 2 personas, marzo 2027. Cotizada Cabaña Arroyo 9 a 13/3. Pregunta si hay sauna: confirmarle y escribirle. En una charla real deja de contestar hasta que lo retomen.
+Acá frena y avisa al equipo: Consulta en portugués: 10 a 14/3/2027, 2 adultos. Pregunta si hay sauna (dato no cargado). Confirmarle sauna y precio de esas noches. En una charla real deja de contestar hasta que lo retomen.
 
 HUÉSPED: você é um robô?
 
-VENDEDOR (2 s): Sim, sou a assistente virtual da equipe de reservas. Se preferir, posso passar a conversa para o encarregado, que te responde sobre a sauna e o que mais precisar. Quer que eu faça isso?
+VENDEDOR: Sim, sou o assistente virtual da equipe de reservas. Uma pessoa da equipe já está avisada e te escreve com o preço dessas noites e a resposta sobre a sauna. Se preferir, também pode falar direto com o encarregado.
+
+Acá frena y avisa al equipo: Pide del miércoles 10/03/2027 al domingo 14/03/2027, 2 adultos. Hay lugar, pero esas noches no tienen tarifa cargada. Falta cotizarle. En una charla real deja de contestar hasta que lo retomen.
