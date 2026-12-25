@@ -39,7 +39,7 @@ const BANNED: { re: RegExp; label: string }[] = [
   },
   // Trato: siempre de vos. "Ya le aviso a la persona" habla de otro y está bien.
   {
-    re: /(?<!\p{L})usted(?!\p{L})|¿\s*(le (sirve|interesa|parece|gustar[ií]a|conviene|mando|reservo|aviso|paso|confirmo)|desea|quisiera|prefiere)(?!\p{L})|(?<!\p{L})(aguarde|disculpe|ind[ií]queme|av[ií]seme|d[ií]game|cu[eé]nteme|escr[ií]bame|conf[ií]rmeme|perm[ií]tame|le (comento|informo|recuerdo) que|le agradezco)(?!\p{L})/iu,
+    re: /(?<!\p{L})usted(?!\p{L})|¿\s*(le (sirve|interesa|parece|gustar[ií]a|conviene|mando|reservo|aviso|paso|confirmo)|desea|quisiera|prefiere)(?!\p{L})|(?<!\p{L})(aguarde|disculpe|ind[ií]queme|av[ií]seme|d[ií]game|cu[eé]nteme|escr[ií]bame|conf[ií]rmeme|perm[ií]tame|le (comento|informo|recuerdo) que|le agradezco|le (recomiendo|sugiero|ofrezco|propongo)|qued[aá]ndose)(?!\p{L})/iu,
     label: "trato de usted (siempre de vos)",
   },
   {
@@ -65,6 +65,10 @@ const BANNED: { re: RegExp; label: string }[] = [
   {
     re: /(?<!\p{L})(TOTAL|SEÑA|LINK)(?!\p{L})/u,
     label: "TOTAL, SEÑA o LINK sin completar",
+  },
+  {
+    re: /no (lo |la |los |las )?tengo cargad/i,
+    label: "no lo tengo cargado (habla de datos)",
   },
   {
     re: /debe (de )?(tener|haber|ser) (una |alguna )?promo/i,

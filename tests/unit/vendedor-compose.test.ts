@@ -171,6 +171,11 @@ describe("siempre de vos", () => {
     "Son [total]. ¿Te la reservo?",
     "3 noches, TOTAL. ¿Te la reservo?",
     "En Booking debe tener una promo.",
+    // Vistas en la corrida del 25/12/2026.
+    "Para los dos le recomiendo la Cabaña Arroyo.",
+    "Quedándose una noche más son 4 noches.",
+    "Pasar el día no lo tengo cargado.",
+    "Te entiendo, pero la seña es del 30%.",
   ])("no pasa: %s", (t) => expect(filterReply(t).ok).toBe(false));
   it.each([
     "Ya le aviso a la persona del complejo para que te escriba.",
@@ -222,6 +227,17 @@ describe("datos del hotel en las instrucciones", () => {
     expect(line({ quoting, hotel: { booking_rule: "derive" } })).toContain(
       "handoff_to_human",
     );
+  });
+});
+
+describe("edad mínima en las instrucciones", () => {
+  it("con edad mínima cargada avisa que manda sobre la política de chicos", () => {
+    const p = (hotel: object) =>
+      sellerStaticPrompt(FACTS, botSettingsFrom({ bot: { hotel } }));
+    expect(p({ min_guest_age: 15 })).toContain(
+      "desde los 15 años, y eso manda",
+    );
+    expect(p({})).not.toContain("manda sobre la política de Chicos");
   });
 });
 

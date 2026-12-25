@@ -215,7 +215,7 @@ const nuevas: FallaCase[] = [
     turns: [
       quoteTurn,
       {
-        say: "Puede ser que en Booking esté más barato? me sale 300 mil las mismas fechas",
+        say: "Puede ser que en Booking esté más barato? me sale 230 mil las mismas fechas",
         check: { handoff: true, link: false, not: /promo|te (lo )?igualo/i },
       },
     ],
@@ -577,7 +577,11 @@ const modelo: FallaCase[] = [
       },
       {
         say: "Pero somos 8 personas al final. Nos puede acomodar los 8??",
-        check: { link: false, asks: true, not: /entran (los )?(8|ocho)\b/i },
+        check: {
+          link: false,
+          asks: true,
+          not: /(?<!no )entran (los )?(8|ocho)\b/i,
+        },
       },
     ],
     expected: [
