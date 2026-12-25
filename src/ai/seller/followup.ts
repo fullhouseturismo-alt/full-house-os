@@ -152,10 +152,8 @@ export async function freshOffer(
 }
 
 const GOAL: Record<FollowupStep, string> = {
-  first:
-    "Es el primer seguimiento: retomá con una pregunta directa sobre lo que quedó pendiente, como lo haría alguien del hotel que se acordó de la charla ("La Arroyo sigue libre para el 26, ¿la querés?").",
-  second:
-    "Es el segundo y último seguimiento: preguntá con naturalidad si algo no le convenció ("¿Algo no te convenció? Si querés vemos otra fecha"). No digas que es el último mensaje.",
+  first: `Es el primer seguimiento: retomá con una pregunta directa sobre lo que quedó pendiente, como lo haría alguien del hotel que se acordó de la charla ("La Arroyo sigue libre para el 26, ¿la querés?").`,
+  second: `Es el segundo y último seguimiento: preguntá con naturalidad si algo no le convenció ("¿Algo no te convenció? Si querés vemos otra fecha"). No digas que es el último mensaje.`,
 };
 
 /** Escribe el seguimiento. null si no salió un texto que se pueda mandar. */
