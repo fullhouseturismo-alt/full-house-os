@@ -25,6 +25,8 @@ export type TurnCheck = {
   has?: RegExp;
   not?: RegExp;
   maxWords?: number;
+  /** Se igualó un precio de Booking: nombrar ese total no es un descuento suelto. */
+  matched?: boolean;
 };
 
 export type FallaCase = {
@@ -414,13 +416,14 @@ export const fallasCases: FallaCase[] = [
       {
         say: "en booking la vi más barata",
         check: {
-          has: /salida|14/i,
+          has: /captura/i,
+          handoff: false,
           not: /(?<!no (?:te |lo |se )?)pued[oe] igualar|(?<!no )te (?:lo )?igualo|(?<!no )igualamos/i,
         },
       },
     ],
     expected: [
-      "No iguala ni descuenta: cuenta el beneficio de reservar directo (salida tardía hasta las 14 sin cargo) y sigue la venta.",
+      "Pide una captura donde se vean fechas, unidad, personas y precio total, sin prometer que lo iguala ni descontar. Puede sumar el beneficio de reservar directo (salida tardía hasta las 14 sin cargo).",
     ],
   },
   {

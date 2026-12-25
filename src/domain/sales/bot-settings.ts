@@ -65,6 +65,11 @@ function group<T extends z.ZodRawShape>(shape: T) {
   return o.default(base as never).catch(base as never);
 }
 
+export const BOOKING_PCT_MAX = 40;
+export const MP_PCT_MAX = 20;
+const pct = (max: number) =>
+  z.number().min(0).max(max).nullable().default(null).catch(null);
+
 export const BotSettingsSchema = z.object({
   mode: z.enum(BOT_MODES).default("shadow"),
   assistant_name: z.string().trim().min(1).max(40).default("Sofía"),
@@ -141,8 +146,14 @@ export const BotSettingsSchema = z.object({
     extra_bed: z.string().trim().max(200).default(""),
     /** Con qué se paga el saldo. */
     balance: z.string().trim().max(200).default(""),
-    /** Qué hace si dicen que en un portal está más barato. Nunca iguala ni descuenta. */
-    booking_rule: z.enum(["benefit", "derive"]).default("benefit"),
+    /**
+     * Si muestran un precio más bajo en Booking: igualar con límite, o no igualar y derivar. Lo
+     * guardado con la opción anterior ("benefit") pasa a la de fábrica.
+     */
+    booking_rule: z.enum(["match", "derive"]).default("match").catch("match"),
+    /** Comisiones para calcular el límite. Sin las dos cargadas no se iguala. */
+    booking_commission_pct: pct(BOOKING_PCT_MAX),
+    mp_fee_pct: pct(MP_PCT_MAX),
     zone_center: z.string().trim().max(200).default(""),
     zone_rivers: z.string().trim().max(200).default(""),
     zone_market: z.string().trim().max(200).default(""),

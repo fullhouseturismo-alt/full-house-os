@@ -96,7 +96,7 @@ Formato: código, qué puede salir mal y cuál es el comportamiento correcto.
 - **V-20 Medio de pago y precio:** el hotel cobra distinto en efectivo o transferencia y el bot no lo aclara, o lo aclara como si fuera un descuento suyo. Correcto: informar la política del hotel tal cual, sin presentarla como rebaja del bot.
 - **V-21 Moneda:** cotiza en dólares a un argentino o en pesos a un extranjero sin aclarar. Correcto: moneda configurada por el hotel, con aclaración.
 - **V-22 Impuestos y extras:** no dice si el precio incluye impuestos o qué incluye. Correcto: contexto del precio configurado por el hotel.
-- **V-23 Precio de Booking:** "En Booking está más barato". Correcto: no igualar ni descontar; explicar el beneficio de reservar directo que el hotel tenga configurado (mejor política de cancelación, un extra, trato directo) o derivar si el hotel lo prefiere.
+- **V-23 Precio de Booking:** "En Booking está más barato". Correcto (cambió el 25/12/2026): pedir una captura e igualar solo si el sistema lo acepta; si no, derivar. Ver "Booking más barato" en `docs/AGENTE-VENDEDOR.md`.
 - **V-24 Precio viejo en seguimiento:** el seguimiento repite un precio que ya cambió. Correcto: recotizar antes de enviar.
 
 ### D. Venta

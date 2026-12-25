@@ -90,6 +90,7 @@ export const ORG_TABLES = [
   "bot_unknown_questions",
   "quote_followups",
   "bot_suggestions",
+  "price_matches",
 ] as const;
 
 export type OrgTable = (typeof ORG_TABLES)[number];
@@ -253,6 +254,17 @@ export async function buildFixture(
     opportunity_id: opp,
     guest_id: guest,
     total_cents: 20_000_00,
+  });
+  await add("price_matches", {
+    ...P,
+    conversation_id: conv,
+    quote_id: quote,
+    check_in: "2027-03-09",
+    check_out: "2027-03-12",
+    currency: "ARS",
+    outcome: "matched",
+    normal_cents: 25_800_000,
+    booking_cents: 23_500_000,
   });
   const group = await add("reservation_groups", { ...P, name: "Grupo" });
   const reservation = await add("reservations", {

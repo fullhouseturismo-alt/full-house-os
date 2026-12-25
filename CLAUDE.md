@@ -88,7 +88,7 @@ docs/
 ## Reglas de negocio no negociables
 
 1. **La caja no miente.** Toda métrica que se muestre lleva etiqueta `VERIFICADO`, `PROXY` o `HIPOTESIS` según `docs/METRICAS.md`. Los datos de demostración llevan `is_demo = true` y la interfaz lo indica.
-2. **El precio no se toca.** El vendedor nunca ofrece descuentos. Para mover demanda usa cinco palancas: paquete, nombre o temática, escasez real, bonus de alto valor percibido y bajo costo, reductores de riesgo.
+2. **El precio no se toca.** El vendedor nunca ofrece descuentos. Para mover demanda usa cinco palancas: paquete, nombre o temática, escasez real, bonus de alto valor percibido y bajo costo, reductores de riesgo. **Única excepción (decisión de Matías, 25/12/2026):** igualar un precio más bajo de Booking, con captura que coincida y nunca por debajo del límite que calcula el sistema con las comisiones cargadas (`src/domain/sales/price-match.ts`). El límite no se le dice al huésped ni le llega al modelo.
 3. **El vendedor no inventa.** Precio, disponibilidad y políticas salen solo de sus herramientas. Si la fuente no está verificada: "dejame confirmarlo y te escribo" y aviso a una persona.
 4. **El vendedor no miente sobre lo que es.** Si un huésped pregunta en serio si habla con un bot, lo reconoce con naturalidad y ofrece pasar con una persona. Solo habla del alojamiento y del viaje.
 5. **Siempre pide la seña** y siempre ofrece la fecha disponible más cercana cuando no hay lugar.

@@ -7,6 +7,7 @@ import { toLocalDateString } from "@/lib/dates";
 import { fetchAllPages } from "@/lib/supabase/pages";
 import {
   quoteStay,
+  withMatchedTotal,
   type QuoteData,
   type QuoteFailure,
   type RatePlanInfo,
@@ -194,6 +195,8 @@ export type QuoteInput = PreviewInput & {
   guestId?: string | null;
   opportunityId?: string | null;
   createdByType: "ai" | "human" | "web";
+  /** Precio igualado al de Booking: el total que se cobra y el normal del que salió. */
+  match?: { totalCents: number; normalCents: number };
   /** Solo reservas web: idioma, extras, origen de la visita y datos que viajan con la cotización. */
   web?: {
     language: string;
@@ -229,12 +232,40 @@ export type QuoteResult =
       detail?: string;
     };
 
+/** Misma cotización que la real, sin guardarla. */
+export async function simulateQuote(
+  db: Db,
+  input: QuoteInput,
+): Promise<QuoteResult> {
+  const normal = await previewQuote(db, input);
+  if (!normal.ok)
+    return normal.reason === "unknown_unit_type"
+      ? { ok: false, reason: "unknown_unit_type" }
+      : normal.reason === "no_rate" || normal.reason === "unknown_rate_plan"
+        ? { ok: false, reason: "no_rate" }
+        : { ok: false, reason: "unavailable", detail: normal.reason };
+  const q = input.match
+    ? withMatchedTotal(normal, input.match.totalCents)
+    : normal;
+  return {
+    ...q,
+    ok: true,
+    quoteId: crypto.randomUUID(),
+    ratePlan: q.ratePlan.name,
+    includes: q.ratePlan.includes,
+  };
+}
+
 /** Cotiza y guarda la cotización. Revisa disponibilidad de nuevo: nunca cotiza lo que no hay. */
 export async function createQuote(
   db: Db,
   input: QuoteInput,
 ): Promise<QuoteResult> {
-  const q = await previewQuote(db, input);
+  const normal = await previewQuote(db, input);
+  const q =
+    normal.ok && input.match
+      ? withMatchedTotal(normal, input.match.totalCents)
+      : normal;
   if (!q.ok) {
     if (q.reason === "unknown_unit_type")
       return { ok: false, reason: "unknown_unit_type" };
@@ -256,6 +287,7 @@ export async function createQuote(
     children_ages: input.childrenAges ?? [],
     channel_adjustment_pct: q.channelAdjustmentPct,
     nightly: q.nightly,
+    ...(input.match ? { normal_cents: input.match.normalCents } : {}),
     ...input.web?.items,
   };
   const { data: row, error } = await db

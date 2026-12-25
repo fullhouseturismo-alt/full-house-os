@@ -26,6 +26,7 @@ const WATCHED = [
   "Reglas de pauta que se cumplieron, sin contar las de modo prueba",
   "Presupuesto de inteligencia artificial o WhatsApp al 80%",
   "Portales que dejaron de sincronizar",
+  "Fechas en las que dos o más huéspedes mostraron un precio más bajo en Booking",
 ];
 
 export default async function AlertsPage() {

@@ -2,14 +2,21 @@
 // Chat de "Probar como huésped". En la compu queda fijo al lado de la configuración; en el celular
 // se abre en pantalla completa con un botón. La charla vive acá: al recargar, se pierde.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MessageCircle, RotateCcw, SendHorizontal, X } from "lucide-react";
+import {
+  ImagePlus,
+  MessageCircle,
+  RotateCcw,
+  SendHorizontal,
+  X,
+} from "lucide-react";
 import type { KnownQuote } from "@/ai/seller/tools";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { testSellerAction } from "./test-actions";
 
+type Picture = { mediaType: "image/jpeg"; data: string };
 type Line =
-  | { from: "guest"; text: string }
+  | { from: "guest"; text: string; image?: Picture }
   | {
       from: "hotel";
       messages: string[];
@@ -23,36 +30,70 @@ const EXAMPLES = [
   "¿Me hacés un descuento?",
 ];
 
+/** Achica la imagen antes de mandarla, como hace WhatsApp. */
+async function shrink(file: File): Promise<Picture> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1500 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return {
+    mediaType: "image/jpeg",
+    data: canvas.toDataURL("image/jpeg", 0.8).split(",")[1]!,
+  };
+}
+
+/** Solo viajan las dos últimas imágenes: las mismas que mira el vendedor. */
+function keepLastImages(lines: Line[]): Line[] {
+  let left = 2;
+  return [...lines]
+    .reverse()
+    .map((l) =>
+      l.from === "guest" && l.image && left-- <= 0
+        ? { from: l.from, text: l.text || "[Imagen]" }
+        : l,
+    )
+    .reverse();
+}
+
 /** Negrita de WhatsApp y links, como los ve el huésped. */
 function rich(text: string): ReactNode[] {
-  return text.split(/(\*[^*\n]+\*|https?:\/\/\S*[^\s.,;:!?)])/g).map((part, i) =>
-    /^\*.+\*$/.test(part) ? (
-      <strong key={i}>{part.slice(1, -1)}</strong>
-    ) : /^https?:/.test(part) ? (
-      <a
-        key={i}
-        href={part}
-        target="_blank"
-        rel="noreferrer"
-        className="break-all underline underline-offset-2"
-      >
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
+  return text
+    .split(/(\*[^*\n]+\*|https?:\/\/\S*[^\s.,;:!?)])/g)
+    .map((part, i) =>
+      /^\*.+\*$/.test(part) ? (
+        <strong key={i}>{part.slice(1, -1)}</strong>
+      ) : /^https?:/.test(part) ? (
+        <a
+          key={i}
+          href={part}
+          target="_blank"
+          rel="noreferrer"
+          className="break-all underline underline-offset-2"
+        >
+          {part}
+        </a>
+      ) : (
+        part
+      ),
+    );
 }
 
 export function TestChat({ formId }: { formId: string }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [known, setKnown] = useState<KnownQuote[]>([]);
   const [text, setText] = useState("");
+  const [image, setImage] = useState<Picture | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   // Si se empieza de nuevo mientras contesta, esa respuesta se descarta.
   const round = useRef(0);
 
@@ -69,11 +110,15 @@ export function TestChat({ formId }: { formId: string }) {
 
   async function send(raw: string) {
     const message = raw.trim();
-    if (!message || busy) return;
+    if ((!message && !image) || busy) return;
     const mine = ++round.current;
-    const next: Line[] = [...lines, { from: "guest", text: message }];
+    const next: Line[] = [
+      ...lines,
+      { from: "guest", text: message, ...(image ? { image } : {}) },
+    ];
     setLines(next);
     setText("");
+    setImage(null);
     setError(null);
     setBusy(true);
     const form = document.getElementById(formId) as HTMLFormElement | null;
@@ -81,15 +126,20 @@ export function TestChat({ formId }: { formId: string }) {
     data.set(
       "chat",
       JSON.stringify({
-        turns: next.map((l) =>
-          l.from === "guest" ? l : { from: l.from, text: l.messages.join("\n\n") },
+        turns: keepLastImages(next).map((l) =>
+          l.from === "guest"
+            ? l
+            : { from: l.from, text: l.messages.join("\n\n") },
         ),
         known,
       }),
     );
     const r = await testSellerAction(data).catch(
       () =>
-        ({ ok: false, message: "Se cortó la conexión. Probá de nuevo." }) as const,
+        ({
+          ok: false,
+          message: "Se cortó la conexión. Probá de nuevo.",
+        }) as const,
     );
     if (mine !== round.current) return;
     setBusy(false);
@@ -97,6 +147,7 @@ export function TestChat({ formId }: { formId: string }) {
       // Se devuelve lo escrito para poder reintentar.
       setLines(lines);
       setText(message);
+      setImage(image);
       setError(r.message);
       return;
     }
@@ -117,6 +168,7 @@ export function TestChat({ formId }: { formId: string }) {
     setLines([]);
     setKnown([]);
     setText("");
+    setImage(null);
     setError(null);
     setBusy(false);
     input.current?.focus();
@@ -196,12 +248,21 @@ export function TestChat({ formId }: { formId: string }) {
           )}
           {lines.map((l, i) =>
             l.from === "guest" ? (
-              <p
-                key={i}
-                className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 break-words whitespace-pre-wrap text-primary-foreground"
-              >
-                {l.text}
-              </p>
+              <div key={i} className="space-y-1.5">
+                {l.image && (
+                  // eslint-disable-next-line @next/next/no-img-element -- imagen que acaba de elegir, no está en ningún servidor
+                  <img
+                    src={`data:${l.image.mediaType};base64,${l.image.data}`}
+                    alt="Imagen que mandaste"
+                    className="ml-auto max-h-60 max-w-[85%] rounded-lg border border-border"
+                  />
+                )}
+                {l.text && (
+                  <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 break-words whitespace-pre-wrap text-primary-foreground">
+                    {l.text}
+                  </p>
+                )}
+              </div>
             ) : (
               <div key={i} className="space-y-1.5" data-testid="test-reply">
                 {l.messages.map((m, k) => (
@@ -237,6 +298,24 @@ export function TestChat({ formId }: { formId: string }) {
             </p>
           )}
         </div>
+        {image && (
+          <div className="flex items-center gap-2 border-t border-border px-3 pt-3 text-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local */}
+            <img
+              src={`data:${image.mediaType};base64,${image.data}`}
+              alt="Imagen por mandar"
+              className="h-12 rounded border border-border"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setImage(null)}
+            >
+              Quitar imagen
+            </Button>
+          </div>
+        )}
         <form
           className="flex items-end gap-2 border-t border-border p-3"
           onSubmit={(e) => {
@@ -244,6 +323,33 @@ export function TestChat({ formId }: { formId: string }) {
             void send(text);
           }}
         >
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            data-testid="test-image"
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = "";
+              if (!picked) return;
+              setError(null);
+              shrink(picked).then(setImage, () =>
+                setError("No se pudo abrir esa imagen. Probá con otra."),
+              );
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Adjuntar imagen"
+            title="Adjuntar imagen"
+            disabled={busy}
+            onClick={() => file.current?.click()}
+          >
+            <ImagePlus />
+          </Button>
           <textarea
             ref={input}
             aria-label="Mensaje del huésped"
@@ -252,7 +358,11 @@ export function TestChat({ formId }: { formId: string }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault();
                 void send(text);
               }
@@ -264,7 +374,7 @@ export function TestChat({ formId }: { formId: string }) {
             type="submit"
             size="icon-lg"
             aria-label="Mandar"
-            disabled={busy || !text.trim()}
+            disabled={busy || (!text.trim() && !image)}
           >
             <SendHorizontal />
           </Button>

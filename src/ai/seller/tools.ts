@@ -10,9 +10,8 @@ import { combineUnits } from "@/domain/booking/combine";
 import {
   createQuote,
   loadStayData,
-  previewQuote,
+  simulateQuote,
   type QuoteInput,
-  type QuoteResult,
 } from "@/domain/booking/load";
 import { quoteStay } from "@/domain/booking/quote";
 import {
@@ -23,6 +22,9 @@ import {
   type StayOption,
   type StayRequest,
 } from "@/domain/booking/stay";
+import type { Transport } from "@/ai/client";
+import type { ImageBlock } from "@/ai/seller/capture";
+import { matchBookingPrice } from "@/ai/seller/match-price";
 import { recordUnknownQuestion } from "@/ai/learning/unknown-questions";
 import { readFailure, type ReadFailure } from "@/ai/seller/read-failure";
 import { enqueueConversions } from "@/domain/conversions/enqueue";
@@ -85,6 +87,10 @@ export type SellerContext = {
   known: KnownQuote[];
   /** "Probar como huésped" y pruebas: usa los datos reales pero no guarda ni reserva nada. */
   sandbox?: boolean;
+  /** Imágenes del último mensaje de la persona que traía alguna (lastImages). Las pone compose.ts. */
+  images?: ImageBlock[] | null;
+  /** Reemplaza a la API en las pruebas, también para leer la captura. */
+  transport?: Transport;
 };
 
 /** Una cotización ya mandada, con el estado de su link de seña. */
@@ -102,6 +108,9 @@ export type KnownQuote = {
   validUntil: string | null;
   linkExpiresAt: string | null;
   paid: boolean;
+  ratePlanId?: string | null;
+  /** Precio antes de igualar el de Booking. Sin valor: es el precio normal. */
+  normalCents?: number | null;
 };
 
 export type SellerEffects = {
@@ -126,6 +135,12 @@ export type SellerEffects = {
   followupAt: Date | null;
   /** Falló la lectura de un precio o un dato: se corta el turno y sigue una persona. */
   readFailed: ReadFailure | null;
+  /** Lo que se resolvió con la captura de Booking: una sola vez por turno. */
+  priceMatch: Record<string, Json | undefined> | null;
+  /** Filas de price_matches de este turno, para borrarlas si el mensaje no sale. */
+  priceMatchIds: string[];
+  /** Costo de leer la captura, para sumarlo al del turno. */
+  captureMicros: number;
 };
 
 export function emptyEffects(): SellerEffects {
@@ -141,6 +156,9 @@ export function emptyEffects(): SellerEffects {
     needsConfirmation: false,
     followupAt: null,
     readFailed: null,
+    priceMatch: null,
+    priceMatchIds: [],
+    captureMicros: 0,
   };
 }
 
@@ -461,6 +479,22 @@ export const SELLER_TOOLS: Anthropic.Beta.BetaTool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "match_booking_price",
+    description:
+      "Revisa la captura de Booking que mandó la persona contra una cotización tuya y decide si se iguala el precio. Usala cuando dice que en Booking está más barato y ya mandó la captura. Si no la mandó, te lo dice.",
+    input_schema: {
+      type: "object",
+      properties: {
+        quote_id: {
+          type: "string",
+          description: "La cotización tuya de esa misma estadía",
+        },
+      },
+      required: ["quote_id"],
+      additionalProperties: false,
+    },
+  },
 ];
 
 type ToolResult = Record<string, Json | undefined>;
@@ -624,24 +658,6 @@ function combination(
     total: money(ctx, total),
     deposit: money(ctx, deposit),
     note: "Ofrecé la combinación con el total de todas juntas y preguntá si le sirve. Cuando diga que sí, usá handoff_to_human: varias unidades juntas las cierra una persona del equipo. Si una parte del grupo ya está segura y la otra no, cotizá con build_quote solo esa unidad para que la deje señada.",
-  };
-}
-
-/** Misma cotización que la real, sin guardarla. */
-async function simulateQuote(db: Db, input: QuoteInput): Promise<QuoteResult> {
-  const q = await previewQuote(db, input);
-  if (!q.ok)
-    return q.reason === "unknown_unit_type"
-      ? { ok: false, reason: "unknown_unit_type" }
-      : q.reason === "no_rate" || q.reason === "unknown_rate_plan"
-        ? { ok: false, reason: "no_rate" }
-        : { ok: false, reason: "unavailable", detail: q.reason };
-  return {
-    ...q,
-    ok: true,
-    quoteId: crypto.randomUUID(),
-    ratePlan: q.ratePlan.name,
-    includes: q.ratePlan.includes,
   };
 }
 
@@ -947,6 +963,7 @@ const handlers: Record<string, Handler> = {
       validUntil: q.validUntil,
       linkExpiresAt: null,
       paid: false,
+      ratePlanId: s.rate_plan_id ?? null,
     });
     const earlier = ctx.effects.quotes.slice(0, -1);
     const together = [...ctx.effects.quotes].reduce(
@@ -1159,6 +1176,11 @@ const handlers: Record<string, Handler> = {
       ok: true,
       note: "Quedó agendado. Confirmáselo en pocas palabras, sin volver a preguntar.",
     };
+  },
+
+  async match_booking_price(ctx, input) {
+    const { quote_id } = z.object({ quote_id: z.uuid() }).parse(input);
+    return matchBookingPrice(ctx, quote_id);
   },
 
   async get_sales_levers(ctx, input) {

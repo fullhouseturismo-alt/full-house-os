@@ -32,6 +32,7 @@ Todas viven en `src/ai/seller/tools.ts`, validan entradas con zod y devuelven JS
 | `build_quote`           | unit_type_id, check_in, check_out, adults, children, rate_plan_id opcional, extras opcional | id de cotización, desglose, total, seña, validez, medios de pago con diferencias si el hotel las usa. Si la disponibilidad no está verificada devuelve `needs_confirmation` |
 | `create_payment_link`   | quote_id                                                                                    | link de Mercado Pago y vencimiento                                                                                                                                          |
 | `get_sales_levers`      | motivo (precio, duda, comparación, fecha)                                                   | palancas cargadas por el hotel: paquetes, bonus, escasez real (con dato), reductores de riesgo                                                                              |
+| `match_booking_price` | quote_id | iguala el precio de la captura (cotización nueva con el total y la seña recalculada), pide la captura si falta, o deriva a una persona. Nunca devuelve el límite |
 | `update_guest_profile`  | nombre, email, ocasión, edades de chicos, mascota, preferencias, ciudad                     | ok                                                                                                                                                                          |
 | `set_opportunity_stage` | etapa, motivo de pérdida opcional                                                           | ok                                                                                                                                                                          |
 | `handoff_to_human`      | motivo, urgencia (normal, alta), resumen de 2 líneas                                        | ok; pausa al bot en esa conversación y avisa al encargado por WhatsApp                                                                                                      |
@@ -87,14 +88,20 @@ El turno lo arma `src/ai/seller/compose.ts`, que usan por igual la conversación
 - **Alternativa con cambio:** marca qué cambia y no manda el link hasta tener un sí claro a las fechas nuevas.
 - **Dos partes de una estadía o dos unidades:** el total lo suma `build_quote` (`together_total`). Las cierra una persona.
 - **"Lo hablo con mi pareja":** resumen para reenviar, sin seña no queda guardada y acuerda cuándo escribir. `agree_followup` programa el primer seguimiento a esa hora (hasta 23 horas y dentro del horario del hotel).
-- **Booking más barato:** nunca iguala. Cuenta el beneficio por reservar directo; si no hay uno cargado, o el hotel eligió derivar, pasa a una persona.
+- **Booking más barato:** pide una captura con fechas, unidad, personas y precio total, y `match_booking_price` decide. Límite = precio normal × (1 − comisión de Booking) ÷ (1 − comisión de Mercado Pago). La cuenta la hace `src/domain/sales/price-match.ts` y al modelo nunca le llega el límite.
+  - Iguala si la captura coincide y el precio es igual o mayor al límite. Si la tarifa es no reembolsable, igual iguala y aclara que acá va con seña y nuestra política de cancelación.
+  - Pasa a una persona, con la captura, si está por debajo del límite, no coincide, no se lee, faltan las comisiones o el hotel eligió "No igualar y derivar". Ante la duda no iguala: la unidad de Booking tiene que llamarse parecido a la del sistema.
+  - La captura la lee una llamada aparte (`src/ai/seller/capture.ts`) que no sabe qué cotizamos, así no completa lo que no se ve.
+  - Sobre el precio igualado no corre otra diferencia por medio de pago: sumada, podría pasar el límite.
+  - Cada captura revisada queda en `price_matches` y se ve en Asistente, "Precios igualados a Booking". Si 2 o más huéspedes distintos muestran un precio más bajo para noches en común, sale un aviso en el panel.
+  - El sistema no detecta una captura trucada. El límite acota esa pérdida: nunca queda menos que una venta por Booking al precio normal.
 - **Llamada perdida:** `note_for_team` con tipo `call` crea una tarea de prioridad alta, avisa al encargado y la charla sigue por escrito.
 - **Confirmación de la seña** (`src/domain/pms/deposit-message.ts`): fechas con día, horarios, saldo, quién recibe, ubicación y, si el hotel quiere, la pregunta por factura A o B.
 - **Clima, ríos crecidos y estado del camino hoy:** siempre los confirma una persona.
 
 ### Opciones por alojamiento (pantalla Asistente)
 
-**Datos del hotel para vender** (`hotel`): edad mínima, cama extra, saldo, Booking, zona (centro, ríos, súper, camino, comida), web, nombre en el link de pago, quién recibe, ubicación y factura. Todo vacío de fábrica: lo que falta no se afirma. La edad mínima frena la cotización en la herramienta. **Precio según el medio de pago** se guarda en `payment_price_rules`.
+**Datos del hotel para vender** (`hotel`): edad mínima, cama extra, saldo, frente a Booking (igualar con límite, de fábrica, o no igualar y derivar), comisión de Booking y de Mercado Pago, zona (centro, ríos, súper, camino, comida), web, nombre en el link de pago, quién recibe, ubicación y factura. Todo vacío de fábrica: lo que falta no se afirma. La edad mínima frena la cotización en la herramienta. **Precio según el medio de pago** se guarda en `payment_price_rules`.
 
 Se guardan en `properties.settings.bot` (`src/domain/sales/bot-settings.ts`): pautas, largo máximo (60 palabras), respuesta reducida, situaciones en las que frena, cómo cotiza, mensaje fijo después de cotizar, fecha más cercana, pausa sin lugar o por muchas noches, mensajes de pausa, seguimientos, vuelta después de una persona (12 horas) y demora. Si un grupo quedó mal guardado, vuelve al de fábrica y el resto se conserva.
 

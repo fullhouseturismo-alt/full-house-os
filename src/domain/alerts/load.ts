@@ -12,6 +12,7 @@ import {
 } from "@/domain/channels/health-view";
 import { isFatigued, lowest } from "@/domain/metrics/ads";
 import { PanelData } from "@/domain/revenue/panel";
+import { CHEAPER_OUTCOMES, cheaperDates } from "@/domain/sales/price-match";
 import { toLocalDateString } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { Database } from "@/lib/supabase/database.types";
@@ -307,6 +308,34 @@ async function channelFacts(db: Db, propertyId: string, now: Date) {
   });
 }
 
+async function cheaperFacts(db: Db, propertyId: string, today: string) {
+  const rows = must(
+    "precios de Booking",
+    await db
+      .from("price_matches")
+      .select("conversation_id, check_in, check_out")
+      .eq("property_id", propertyId)
+      .in("outcome", CHEAPER_OUTCOMES)
+      .gt("check_out", today)
+      .order("created_at", { ascending: false })
+      .limit(500),
+  )!;
+  return cheaperDates(
+    rows.flatMap((r) =>
+      r.conversation_id
+        ? [
+            {
+              conversationId: r.conversation_id,
+              checkIn: r.check_in,
+              checkOut: r.check_out,
+            },
+          ]
+        : [],
+    ),
+    today,
+  );
+}
+
 export async function loadAlertFacts(
   db: Db,
   propertyId: string,
@@ -321,33 +350,43 @@ export async function loadAlertFacts(
       .single(),
   )!;
   const today = toLocalDateString(now, p.timezone);
-  const [ad, adRules, waiting, panel, pulses, links, budgets, channels] =
-    await Promise.all([
-      adFacts(db, propertyId, p.org_id, p.is_demo, now),
-      ruleFacts(db, propertyId, now),
-      db
-        .from("conversations")
-        .select("id", { count: "exact", head: true })
-        .eq("property_id", propertyId)
-        .eq("awaiting_reply", true)
-        .eq("status", "open")
-        .lte("last_inbound_at", ago(now, WAITING_MINUTES * 60_000))
-        .gte("last_inbound_at", ago(now, 7 * DAY)),
-      db.rpc("revenue_panel", {
-        p_property_id: propertyId,
-        p_from: addDays(today, -6),
-        p_to: today,
-      }),
-      db
-        .from("survey_responses")
-        .select("id", { count: "exact", head: true })
-        .eq("property_id", propertyId)
-        .lte("score", 3)
-        .gte("created_at", ago(now, 7 * DAY)),
-      unpaidLinks(db, propertyId, now),
-      budgetFacts(db, propertyId, p.org_id, p.currency, now),
-      channelFacts(db, propertyId, now),
-    ]);
+  const [
+    ad,
+    adRules,
+    waiting,
+    panel,
+    pulses,
+    links,
+    budgets,
+    channels,
+    cheaper,
+  ] = await Promise.all([
+    adFacts(db, propertyId, p.org_id, p.is_demo, now),
+    ruleFacts(db, propertyId, now),
+    db
+      .from("conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("property_id", propertyId)
+      .eq("awaiting_reply", true)
+      .eq("status", "open")
+      .lte("last_inbound_at", ago(now, WAITING_MINUTES * 60_000))
+      .gte("last_inbound_at", ago(now, 7 * DAY)),
+    db.rpc("revenue_panel", {
+      p_property_id: propertyId,
+      p_from: addDays(today, -6),
+      p_to: today,
+    }),
+    db
+      .from("survey_responses")
+      .select("id", { count: "exact", head: true })
+      .eq("property_id", propertyId)
+      .lte("score", 3)
+      .gte("created_at", ago(now, 7 * DAY)),
+    unpaidLinks(db, propertyId, now),
+    budgetFacts(db, propertyId, p.org_id, p.currency, now),
+    channelFacts(db, propertyId, now),
+    cheaperFacts(db, propertyId, today),
+  ]);
   if (waiting.error || pulses.error || panel.error)
     throw new Error("No se pudieron leer los avisos");
   const response = PanelData.parse(panel.data).response;
@@ -361,6 +400,7 @@ export async function loadAlertFacts(
     unpaidLinks: links,
     budgets,
     channels,
+    bookingCheaper: cheaper,
   };
 }
 

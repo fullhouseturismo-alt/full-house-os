@@ -5609,6 +5609,116 @@ export type Database = {
           },
         ]
       }
+      price_matches: {
+        Row: {
+          booking_cents: number | null
+          check_in: string
+          check_out: string
+          conversation_id: string | null
+          created_at: string
+          currency: string
+          detail: string | null
+          discount_cents: number
+          id: string
+          limit_cents: number | null
+          message_id: string | null
+          normal_cents: number
+          org_id: string
+          outcome: string
+          property_id: string
+          quote_id: string | null
+          refundable: boolean | null
+          unit_type_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          booking_cents?: number | null
+          check_in: string
+          check_out: string
+          conversation_id?: string | null
+          created_at?: string
+          currency: string
+          detail?: string | null
+          discount_cents?: never
+          id?: string
+          limit_cents?: number | null
+          message_id?: string | null
+          normal_cents: number
+          org_id: string
+          outcome: string
+          property_id: string
+          quote_id?: string | null
+          refundable?: boolean | null
+          unit_type_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          booking_cents?: number | null
+          check_in?: string
+          check_out?: string
+          conversation_id?: string | null
+          created_at?: string
+          currency?: string
+          detail?: string | null
+          discount_cents?: never
+          id?: string
+          limit_cents?: number | null
+          message_id?: string | null
+          normal_cents?: number
+          org_id?: string
+          outcome?: string
+          property_id?: string
+          quote_id?: string | null
+          refundable?: boolean | null
+          unit_type_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "price_matches_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_matches_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_matches_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_matches_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_matches_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "price_matches_unit_type_id_fkey"
+            columns: ["unit_type_id"]
+            isOneToOne: false
+            referencedRelation: "unit_types"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

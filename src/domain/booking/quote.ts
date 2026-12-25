@@ -97,6 +97,29 @@ export type QuoteFailure = {
   minNights?: number;
 };
 
+/**
+ * La misma cotización con el total igualado al de Booking. La seña se calcula sobre el total nuevo y
+ * no hay otra diferencia por medio de pago: sumada a la igualación, podría pasar el límite.
+ */
+export function withMatchedTotal(q: StayQuote, totalCents: number): StayQuote {
+  let left = totalCents;
+  const nightly = q.nightly.map((n, i) => {
+    const cents =
+      i === q.nightly.length - 1
+        ? left
+        : Math.round((n.cents * totalCents) / q.totalCents);
+    left -= cents;
+    return { ...n, cents };
+  });
+  return {
+    ...q,
+    nightly,
+    totalCents,
+    depositCents: depositCents(totalCents, q.depositPct),
+    paymentOptions: [],
+  };
+}
+
 /** Porcentaje del canal: solo OTA con ajuste activo; si no, 0. */
 export function channelPct(
   adjustments: ChannelAdjustment[] | undefined,

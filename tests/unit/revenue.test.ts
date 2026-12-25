@@ -162,6 +162,7 @@ describe("avisos", () => {
     adRules: [],
     budgets: [],
     channels: [],
+    bookingCheaper: [],
   };
   const run = (o: Partial<AlertFacts>) =>
     alertsFrom({ ...calm, ...o }, (c) => `$${c / 100}`);

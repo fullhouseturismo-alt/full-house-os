@@ -13,6 +13,9 @@ import { canManage, canSell } from "@/lib/permissions";
 import { createServiceClient } from "@/lib/supabase/service";
 
 const MAX_TURNS = 40;
+/** Capturas por charla de prueba y peso de cada una (la pantalla ya las achica). */
+const MAX_IMAGES = 2;
+const MAX_IMAGE_CHARS = 1_600_000;
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const cents = z.number().int().min(0).max(1e13);
 const Chat = z.object({
@@ -21,11 +24,21 @@ const Chat = z.object({
       z.object({
         from: z.enum(["guest", "hotel"]),
         text: z.string().max(4000),
+        image: z
+          .object({
+            mediaType: z.literal("image/jpeg"),
+            data: z.base64().max(MAX_IMAGE_CHARS),
+          })
+          .optional(),
       }),
     )
     .min(1)
     .max(MAX_TURNS)
-    .refine((t) => t.at(-1)!.from === "guest" && t.at(-1)!.text.trim() !== ""),
+    .refine((t) => {
+      const last = t.at(-1)!;
+      return last.from === "guest" && Boolean(last.text.trim() || last.image);
+    })
+    .refine((t) => t.filter((x) => x.image).length <= MAX_IMAGES),
   known: z
     .array(
       z.object({
@@ -42,6 +55,8 @@ const Chat = z.object({
         validUntil: z.string().max(40).nullable(),
         linkExpiresAt: z.string().max(40).nullable(),
         paid: z.boolean(),
+        ratePlanId: z.uuid().nullish(),
+        normalCents: cents.nullish(),
       }),
     )
     .max(5),
@@ -79,7 +94,8 @@ export async function testSellerAction(form: FormData): Promise<TestReply> {
     .select("id, org_id, name, city, timezone, currency, is_demo, settings")
     .eq("id", p.id)
     .single();
-  if (!property) return { ok: false, message: "No se encontró el alojamiento." };
+  if (!property)
+    return { ok: false, message: "No se encontró el alojamiento." };
   let settings = botSettingsFrom(property.settings);
   // Quien no puede cambiar las opciones tiene el formulario bloqueado: prueba lo guardado.
   if (manage && form.has("assistant_name")) {

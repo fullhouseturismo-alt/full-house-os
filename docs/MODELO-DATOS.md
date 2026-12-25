@@ -149,6 +149,9 @@ restrictions        id, org_id, property_id, unit_type_id, rate_plan_id null, ch
                     min_advance_days, max_advance_days
 channel_adjustments id, org_id, property_id, channel booking_channel, adjustment_pct, active
 payment_price_rules id, org_id, property_id, method (cash | transfer | debit | credit | mercadopago), adjustment_pct
+price_matches       id, org_id, property_id, conversation_id, message_id (la captura), quote_id, unit_type_id, check_in, check_out,
+                    outcome (matched | below_limit | no_fees | rule | mismatch | unreadable), normal_cents, booking_cents,
+                    limit_cents, discount_cents (calculado), refundable, detail. Desde el panel solo se lee
 policies            id, org_id, property_id, topic (children | pets | cancellation | checkin | checkout | deposit | smoking | parking | other),
                     text, structured jsonb (ej. {"min_age": 15}), unique (property_id, topic)
 inventory_blocks    id, org_id, property_id, unit_type_id, unit_id null, starts_on date, ends_on date,

@@ -95,6 +95,31 @@ function Num({
   );
 }
 
+function Pct({
+  id,
+  label,
+  value,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: number | null;
+  placeholder: string;
+}) {
+  return (
+    <Field id={id} label={label}>
+      <Input
+        id={id}
+        name={id}
+        inputMode="decimal"
+        maxLength={6}
+        defaultValue={value === null ? "" : String(value).replace(".", ",")}
+        placeholder={placeholder}
+      />
+    </Field>
+  );
+}
+
 function Pick({
   id,
   value,
@@ -321,18 +346,36 @@ export function BotOptions({ s }: { s: BotSettings }) {
         </Field>
         <Field
           id="booking_rule"
-          label="Si dicen que en Booking está más barato"
-          help="Nunca iguala ni descuenta."
+          label="Frente a Booking"
+          help="Si muestran un precio más bajo. Para igualar pide una captura y la compara con lo que cotizó."
+          wide
         >
           <Pick
             id="booking_rule"
             value={s.hotel.booking_rule}
             options={[
-              ["benefit", "Cuenta el beneficio por reservar directo"],
-              ["derive", "Lo pasa a una persona"],
+              ["match", "Igualar con límite"],
+              ["derive", "No igualar y derivar"],
             ]}
           />
         </Field>
+        <Pct
+          id="booking_commission_pct"
+          label="Comisión que te cobra Booking (%)"
+          value={s.hotel.booking_commission_pct}
+          placeholder="Ejemplo: 17,5"
+        />
+        <Pct
+          id="mp_fee_pct"
+          label="Lo que te cobra Mercado Pago (%)"
+          value={s.hotel.mp_fee_pct}
+          placeholder="Ejemplo: 6,5"
+        />
+        <p className="-mt-2 text-xs text-muted-foreground md:col-span-2">
+          Con estos dos datos el sistema calcula hasta dónde iguala: nunca te
+          queda menos que si te reservaran por Booking a tu precio normal. Si
+          falta alguno, no iguala y te lo pasa. El huésped nunca ve el límite.
+        </p>
         <Field
           id="extra_bed"
           label="Colchón o cama extra"

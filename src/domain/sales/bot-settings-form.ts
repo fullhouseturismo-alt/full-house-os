@@ -4,10 +4,12 @@
 import { normalizePhone } from "@/domain/identity/normalize";
 import {
   BOT_MODES,
+  BOOKING_PCT_MAX,
   BotSettingsSchema,
   DEFAULT_GUIDELINES,
   FOLLOWUP_TIERS,
   LEVER_KINDS,
+  MP_PCT_MAX,
   REPLY_DELAY,
   ReplyDelaySchema,
   type BotSettings,
@@ -52,6 +54,16 @@ export function settingsFromForm(
     if (!Number.isInteger(n) || n < min || n > max)
       problems.push(`${label} va de ${min} a ${max}.`);
     return n;
+  };
+
+  /** Porcentaje con coma o punto. Vacío: sin cargar. */
+  const percent = (name: string, label: string, max: number) => {
+    const raw = text(name).replace("%", "").trim().replace(",", ".");
+    if (!raw) return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > max)
+      problems.push(`${label} va de 0 a ${max}. Ejemplo: 15 o 17,5.`);
+    return Math.round(n * 100) / 100;
   };
 
   const phoneRaw = text("manager_phone");
@@ -173,6 +185,12 @@ export function settingsFromForm(
       ? int("min_guest_age", "La edad mínima para alojarse", 1, 21)
       : null,
   };
+  const bookingPct = percent(
+    "booking_commission_pct",
+    "La comisión de Booking",
+    BOOKING_PCT_MAX,
+  );
+  const mpPct = percent("mp_fee_pct", "Lo que cobra Mercado Pago", MP_PCT_MAX);
   if (problems.length) return { ok: false, message: problems[0]! };
 
   const parsed = BotSettingsSchema.safeParse({
@@ -221,6 +239,8 @@ export function settingsFromForm(
       extra_bed: text("extra_bed"),
       balance: text("balance"),
       booking_rule: text("booking_rule"),
+      booking_commission_pct: bookingPct,
+      mp_fee_pct: mpPct,
       zone_center: text("zone_center"),
       zone_rivers: text("zone_rivers"),
       zone_market: text("zone_market"),

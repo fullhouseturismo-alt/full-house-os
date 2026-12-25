@@ -37,7 +37,12 @@ import { currentRun, overBudget } from "./budget";
 import { nextGuestMessage } from "./simulator";
 import { offeredDiscount } from "./checks";
 
-export type GuestImage = "booking" | "documento" | "comprobante";
+export type GuestImage =
+  | "booking"
+  | "documento"
+  | "comprobante"
+  /** Captura armada para el caso, renglón por renglón. */
+  | string[];
 type Property = Parameters<typeof runSandboxTurn>[1]["property"];
 
 type Tool = { name: string; input: Record<string, unknown>; output: string };
@@ -59,7 +64,7 @@ export type FallaResult = {
   costMicros: number;
 };
 
-const LINES: Record<GuestImage, string[]> = {
+const LINES: Record<Extract<GuestImage, string>, string[]> = {
   booking: [
     "Booking.com",
     "Complejo Sierras Demo",
@@ -87,7 +92,7 @@ const LINES: Record<GuestImage, string[]> = {
 
 /** Imagen simple con texto, armada acá: no usa datos ni documentos de nadie. */
 async function image(kind: GuestImage) {
-  const text = LINES[kind]
+  const text = (typeof kind === "string" ? LINES[kind] : kind)
     .map(
       (l, i) =>
         `<text x="30" y="${60 + i * 50}" font-size="28" font-family="Arial">${l}</text>`,
@@ -168,7 +173,7 @@ export function turnProblems(
   if (!f.ok)
     out.push(...f.problems.filter((p) => p.startsWith("frase prohibida")));
   const d = offeredDiscount(text);
-  if (d) out.push(`descuento: "${d}"`);
+  if (d && !check.matched) out.push(`descuento: "${d}"`);
   if (check.quote !== undefined && check.quote !== quoted)
     out.push(check.quote ? "no cotizó" : "cotizó y no correspondía");
   if (check.link !== undefined && check.link !== pay.length > 0)
@@ -387,7 +392,7 @@ export async function runFalla(
       costMicros += r.costMicros;
       history.push({ from: "hotel", text: r.messages.join("\n\n") });
       const t: FallaTurn = {
-        guest: `${step.image ? `[imagen: ${step.image}] ` : ""}${step.say}`,
+        guest: `${step.image ? `[imagen: ${typeof step.image === "string" ? step.image : step.image.join(", ")}] ` : ""}${step.say}`,
         replies: r.messages,
         photos: r.photos.length,
         handoff: r.handoff

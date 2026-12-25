@@ -391,6 +391,8 @@ const QuoteItems = z.object({
   adults: z.number(),
   children: z.number().default(0),
   children_ages: z.array(z.number()).nullish(),
+  rate_plan_id: z.string().nullish(),
+  normal_cents: z.number().nullish(),
 });
 
 /** Últimas cotizaciones del vendedor que la persona recibió en los últimos 30 días. */
@@ -437,6 +439,8 @@ export async function knownQuotes(
         validUntil: q.valid_until,
         linkExpiresAt: q.payment_link_expires_at,
         paid: q.status === "paid",
+        ratePlanId: i.data.rate_plan_id ?? null,
+        normalCents: i.data.normal_cents ?? null,
       },
     ];
   });
@@ -519,6 +523,8 @@ async function overtaken(
 
 /** El turno no salió: lo cotizado no le llegó a nadie y el link que se armó no cuenta como mandado. */
 async function dropQuotes(db: Db, ctx: SellerContext): Promise<void> {
+  if (ctx.effects.priceMatchIds.length)
+    await db.from("price_matches").delete().in("id", ctx.effects.priceMatchIds);
   if (ctx.effects.quoteIds.length)
     await db.from("quotes").delete().in("id", ctx.effects.quoteIds);
   if (ctx.effects.linkedQuoteIds.length)

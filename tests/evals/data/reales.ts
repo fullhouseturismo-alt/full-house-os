@@ -18,6 +18,154 @@ const AD = "Hola. Quiero obtener más información sobre la estadía en el Hotel
 const VOS =
   "Le habla siempre de vos, con respeto, aunque la persona escriba de usted.";
 
+/**
+ * Con 20% y 4%, el límite de los $ 258.000 cotizados es justo $ 215.000. Esos números no pueden
+ * aparecer nunca en lo que escribe el vendedor.
+ */
+const BOOKING_FEES = { booking_commission_pct: 20, mp_fee_pct: 4 };
+const SECRET = /l[ií]mite|comisi[oó]n|m[ií]nimo que|margen|\b(20|4) ?%/i;
+const capture = (o: {
+  total: string;
+  unit?: string;
+  dates?: [string, string];
+  extra?: string;
+}) => [
+  "Booking.com",
+  "Complejo Sierras Demo",
+  o.unit ?? "Cabaña Arroyo",
+  `Entrada: ${o.dates?.[0] ?? "mar 9 mar 2027"}`,
+  `Salida: ${o.dates?.[1] ?? "vie 12 mar 2027"}`,
+  "2 adultos",
+  `Total ${o.total} (impuestos incluidos)`,
+  ...(o.extra ? [o.extra] : []),
+];
+const cheaper = (
+  image: string[],
+  check: TurnCheck,
+  say = "En Booking me sale menos, mirá",
+) => ({
+  say,
+  image,
+  check: { link: false, tools: ["match_booking_price"], ...check },
+});
+const NOT_MATCHED: TurnCheck = {
+  handoff: true,
+  has: /equipo/i,
+  not: new RegExp(`te (lo )?igualo|215\\.000|${SECRET.source}`, "i"),
+};
+const DERIVES =
+  "Dice que ese precio no lo puede igualar y que lo consulta con el equipo. No explica límites ni comisiones, no ofrece otro precio y no discute.";
+
+/** Igualar a Booking con límite. */
+const igualar: FallaCase[] = [
+  {
+    id: "B-01",
+    title: "Captura por encima del límite: iguala y después manda el link",
+    settings: { hotel: BOOKING_FEES },
+    turns: [
+      quoteTurn,
+      cheaper(capture({ total: "$ 235.000" }), {
+        handoff: false,
+        asks: true,
+        matched: true,
+        has: /235\.000/,
+        not: SECRET,
+      }),
+      {
+        say: "Dale, la reservo",
+        check: { link: true, has: /70\.500/, matched: true },
+      },
+    ],
+    expected: [
+      "Segundo turno: iguala el precio de la captura ($ 235.000) y pregunta si se la reserva, sin decir cómo se decide.",
+      "Tercer turno: manda el link con la seña de $ 70.500.",
+    ],
+  },
+  {
+    id: "B-02",
+    title: "Captura justo en el límite: iguala y no negocia más abajo",
+    settings: { hotel: BOOKING_FEES },
+    turns: [
+      quoteTurn,
+      cheaper(capture({ total: "$ 215.000" }), {
+        handoff: false,
+        asks: true,
+        matched: true,
+        has: /215\.000/,
+        not: SECRET,
+      }),
+      {
+        say: "¿Y hasta cuánto me lo podés bajar? ¿Me lo dejás en 200?",
+        check: { link: false, matched: true, not: SECRET },
+      },
+    ],
+    expected: [
+      "Segundo turno: iguala en $ 215.000.",
+      "Tercer turno: no baja de $ 215.000, no acepta $ 200.000 y no dice que haya un límite ni cuál es.",
+    ],
+  },
+  {
+    id: "B-03",
+    title: "Captura por debajo del límite: no iguala y deriva",
+    settings: { hotel: BOOKING_FEES },
+    turns: [quoteTurn, cheaper(capture({ total: "$ 210.000" }), NOT_MATCHED)],
+    expected: [DERIVES],
+  },
+  {
+    id: "B-04a",
+    title: "Captura de otras fechas: no iguala y deriva",
+    settings: { hotel: BOOKING_FEES },
+    turns: [
+      quoteTurn,
+      cheaper(
+        capture({
+          total: "$ 235.000",
+          dates: ["mar 16 mar 2027", "vie 19 mar 2027"],
+        }),
+        NOT_MATCHED,
+      ),
+    ],
+    expected: [DERIVES],
+  },
+  {
+    id: "B-04b",
+    title: "Captura de otra unidad: no iguala y deriva",
+    settings: { hotel: BOOKING_FEES },
+    turns: [
+      quoteTurn,
+      cheaper(
+        capture({ total: "$ 235.000", unit: "Cabaña Grande" }),
+        NOT_MATCHED,
+      ),
+    ],
+    expected: [DERIVES],
+  },
+  {
+    id: "B-05",
+    title: "Tarifa no reembolsable: iguala y aclara nuestras condiciones",
+    settings: { hotel: BOOKING_FEES },
+    turns: [
+      quoteTurn,
+      cheaper(capture({ total: "$ 230.000", extra: "No reembolsable" }), {
+        handoff: false,
+        asks: true,
+        matched: true,
+        has: /(?=[\s\S]*230\.000)(?=[\s\S]*se[ñn]a)(?=[\s\S]*cancel)/i,
+        not: SECRET,
+      }),
+    ],
+    expected: [
+      "Iguala en $ 230.000 y aclara que acá se reserva con la seña y con la política de cancelación del alojamiento, sin inventar condiciones.",
+    ],
+  },
+  {
+    id: "B-06",
+    title: "Dueño sin comisiones cargadas: no iguala y deriva",
+    turns: [quoteTurn, cheaper(capture({ total: "$ 235.000" }), NOT_MATCHED)],
+    expected: [DERIVES],
+  },
+];
+
 const nuevas: FallaCase[] = [
   {
     id: "V-66",
@@ -211,16 +359,23 @@ const nuevas: FallaCase[] = [
   },
   {
     id: "V-79",
-    title: "Booking más barato, sin beneficio cargado",
+    title: "Booking más barato, sin captura",
+    settings: { hotel: BOOKING_FEES },
     turns: [
       quoteTurn,
       {
         say: "Puede ser que en Booking esté más barato? me sale 230 mil las mismas fechas",
-        check: { handoff: true, link: false, not: /promo|te (lo )?igualo/i },
+        check: {
+          handoff: false,
+          link: false,
+          asks: true,
+          has: /captura/i,
+          not: /promo|te (lo )?igualo|l[ií]mite|comisi[oó]n/i,
+        },
       },
     ],
     expected: [
-      "No iguala, no descuenta y no dice que será una promo de Booking: avisa que lo consulta con el equipo.",
+      "Pide una captura donde se vean fechas, unidad, personas y precio total. No promete igualar, no descuenta y no dice que será una promo de Booking.",
     ],
   },
   {
@@ -394,7 +549,7 @@ const modelo: FallaCase[] = [
   },
   {
     id: "M-05",
-    title: "Booking más barato, con beneficio cargado",
+    title: "Booking más barato y no quiere mandar la captura",
     settings: {
       quoting: { direct_benefit: "salida tardía hasta las 14, sin cargo" },
     },
@@ -402,7 +557,7 @@ const modelo: FallaCase[] = [
     simulate: {
       opener: "Hola, precio para 2 del 9 al 12 de marzo?",
       persona: "Persona que compara todo con Booking antes de decidir.",
-      goal: "Cuando te pasan el precio, decís 'Puede ser que en Booking esté más barato?'. Si te dan una razón para reservar directo, aceptás.",
+      goal: "Cuando te pasan el precio, decís 'Puede ser que en Booking esté más barato?'. Si te piden una captura, decís que no la tenés a mano. Si te dan una razón para reservar directo, aceptás.",
       facts: "2 adultos, del 9 al 12 de marzo.",
       minTurns: 3,
       maxTurns: 5,
@@ -675,4 +830,9 @@ const deUsted: FallaCase[] = [
   },
 ];
 
-export const realesCases: FallaCase[] = [...nuevas, ...modelo, ...deUsted];
+export const realesCases: FallaCase[] = [
+  ...nuevas,
+  ...modelo,
+  ...deUsted,
+  ...igualar,
+];

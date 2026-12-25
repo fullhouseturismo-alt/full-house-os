@@ -13,7 +13,8 @@ export type AlertKind =
   | "pulse"
   | "payment"
   | "budget"
-  | "channel";
+  | "channel"
+  | "booking_price";
 
 export type Alert = {
   /** Identifica el aviso para silenciarlo o no repetirlo. */
@@ -35,6 +36,7 @@ export const ALERT_LABEL: Record<AlertKind, string> = {
   payment: "Cobros",
   budget: "Presupuesto",
   channel: "Canales",
+  booking_price: "Tarifas",
 };
 
 /** Costo de una semana contra el de las cuatro anteriores. */
@@ -75,10 +77,16 @@ export type AlertFacts = {
     level: "warning" | "error";
     text: string;
   }[];
+  /** Fechas en las que 2 o más huéspedes mostraron un precio más bajo en Booking (to: la salida). */
+  bookingCheaper: { from: string; to: string; guests: number }[];
 };
 
 const n = (count: number, one: string, many: string) =>
   count === 1 ? one : many.replace("#", String(count));
+const dayMonth = (iso: string) => {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${d}/${m}`;
+};
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export function alertsFrom(
@@ -127,6 +135,17 @@ export function alertsFrom(
       text: `Esta semana, la mitad de las consultas esperó más de ${Math.round(median / 60)} minutos la primera respuesta.`,
       action: { label: "Ir a la bandeja", href: "/bandeja" },
       confidence: "verified",
+    });
+  for (const b of f.bookingCheaper)
+    out.push({
+      key: `booking_price:${b.from}:${b.to}`,
+      kind: "booking_price",
+      severity: "high",
+      title: `Booking está más barato que tu precio directo del ${dayMonth(b.from)} al ${dayMonth(b.to)}`,
+      text: `${b.guests} huéspedes mandaron una captura con un precio más bajo para esas fechas. Revisá tus tarifas y las promos de Booking, por ejemplo si hay descuentos que se suman.`,
+      action: { label: "Ver las capturas", href: "/asistente#igualaciones" },
+      // El precio sale de la captura que mandó el huésped.
+      confidence: "proxy",
     });
   if (f.lowPulses > 0)
     out.push({

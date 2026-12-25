@@ -48,6 +48,7 @@ import {
   dismissUnknownQuestionAction,
 } from "./learning-actions";
 import { BotOptions } from "./options";
+import { PriceMatches } from "./price-matches";
 import { SaveForm } from "./save-form";
 import { TestChat } from "./test-chat";
 
@@ -349,8 +350,8 @@ export default async function AsistentePage() {
                 <div className="space-y-1 md:col-span-2">
                   <h3 className="text-sm font-medium">Palancas de venta</h3>
                   <p className="text-xs text-muted-foreground">
-                    El vendedor nunca baja el precio. Cuando el precio o una
-                    duda frenan la venta, ofrece esto. Una por línea.
+                    Cuando el precio o una duda frenan la venta, el vendedor no
+                    baja el precio: ofrece esto. Una por línea.
                   </p>
                 </div>
                 {LEVER_KINDS.map((kind) => (
@@ -398,6 +399,8 @@ export default async function AsistentePage() {
         </Card>
         {editKnowledge && <TestChat formId="bot-settings-form" />}
       </div>
+
+      <PriceMatches propertyId={property.id} />
 
       <Card>
         <CardHeader>

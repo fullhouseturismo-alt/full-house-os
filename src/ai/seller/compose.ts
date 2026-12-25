@@ -13,6 +13,7 @@ import {
 import { pauseMessage } from "@/domain/sales/bot-settings";
 import { localHour } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { lastImages } from "./capture";
 import { boldTotal, filterReply, withQuoteNote } from "./filter";
 import { failureText, guestLang } from "./read-failure";
 import {
@@ -87,7 +88,7 @@ export function quoteLine(
   const expired = q.validUntil && Date.parse(q.validUntil) <= now.getTime();
   return [
     `quote_id ${q.id}: ${q.unitType}, ${dayLabel(q.checkIn)} al ${dayLabel(q.checkOut)}, ${peopleLabel(q)}`,
-    `total ${formatMoney(q.totalCents, currency)}, seña ${formatMoney(q.depositCents, currency)}`,
+    `total ${formatMoney(q.totalCents, currency)}, seña ${formatMoney(q.depositCents, currency)}${q.normalCents ? " (precio de Booking ya igualado: es el que vale para esta estadía)" : ""}`,
     q.paid
       ? "SEÑA PAGA"
       : expired
@@ -148,6 +149,8 @@ export async function composeReply(input: ComposeInput): Promise<Composed> {
   const { ctx, facts, state } = input;
   const { effects, settings } = ctx;
   const messages = [...input.messages];
+  ctx.images = lastImages(messages);
+  ctx.transport = input.transport;
   const lang = guestLang(input.guestText);
   let runId: string | null = null;
   let costMicros = 0;
@@ -185,7 +188,10 @@ export async function composeReply(input: ComposeInput): Promise<Composed> {
   };
 
   const runTool = async (name: string, args: unknown) => {
-    const work = runSellerTool(ctx, name, args);
+    const work = runSellerTool(ctx, name, args).finally(() => {
+      costMicros += effects.captureMicros;
+      effects.captureMicros = 0;
+    });
     if (!input.onSlow || slowSent) return work;
     const timer = setTimeout(() => {
       slowSent = true;

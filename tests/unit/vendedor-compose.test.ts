@@ -211,7 +211,7 @@ describe("datos del hotel en las instrucciones", () => {
     expect(p).toContain("- Reseñas en Google: https://g.page/x");
     expect(p).not.toContain("Supermercado:");
   });
-  it("V-79: Booking sin beneficio cargado pasa a una persona; con beneficio, lo cuenta", () => {
+  it("V-79: frente a Booking pide una captura, y con la opción de derivar pasa a una persona", () => {
     const line = (bot: object) =>
       sellerStaticPrompt(FACTS, botSettingsFrom({ bot }))
         .split("\n")
@@ -220,13 +220,31 @@ describe("datos del hotel en las instrucciones", () => {
             l.includes("En Booking u otro portal") ||
             l.includes("en Booking u otro portal"),
         )!;
-    expect(line({})).toContain("handoff_to_human");
-    const quoting = { direct_benefit: "salida tardía" };
-    expect(line({ quoting })).toContain("salida tardía");
-    expect(line({ quoting })).not.toContain("handoff_to_human");
-    expect(line({ quoting, hotel: { booking_rule: "derive" } })).toContain(
-      "handoff_to_human",
+    const fees = { booking_commission_pct: 17.5, mp_fee_pct: 6.5 };
+    expect(line({})).toContain("captura donde se vean");
+    expect(line({})).toContain("match_booking_price");
+    expect(line({ quoting: { direct_benefit: "salida tardía" } })).toContain(
+      "salida tardía",
     );
+    const derive = line({ hotel: { booking_rule: "derive" } });
+    expect(derive).toContain("lo consultás con el equipo");
+    expect(derive).not.toContain("¿Me mandás una captura");
+    // Las comisiones no llegan nunca a las instrucciones.
+    expect(
+      sellerStaticPrompt(FACTS, botSettingsFrom({ bot: { hotel: fees } })),
+    ).toBe(sellerStaticPrompt(FACTS, botSettingsFrom({ bot: {} })));
+  });
+
+  it("Frente a Booking: de fábrica iguala, lo guardado antes también, y las comisiones aceptan coma", () => {
+    const hotel = (h: object) => botSettingsFrom({ bot: { hotel: h } }).hotel;
+    expect(hotel({}).booking_rule).toBe("match");
+    expect(hotel({ booking_rule: "benefit", contact: "Marta" })).toMatchObject({
+      booking_rule: "match",
+      contact: "Marta",
+      booking_commission_pct: null,
+      mp_fee_pct: null,
+    });
+    expect(hotel({ booking_rule: "derive" }).booking_rule).toBe("derive");
   });
 });
 
@@ -326,7 +344,7 @@ describe("opciones de Asistente", () => {
       taxes: "unset",
       photos: "on_request",
       offer_nearest: "on",
-      booking_rule: "benefit",
+      booking_rule: "match",
       pause_alt_when: "off_hours",
       office_from: "9",
       office_to: "21",
@@ -358,7 +376,18 @@ describe("opciones de Asistente", () => {
       },
     });
   });
+  it("comisiones: aceptan coma y signo, y vacías quedan sin cargar", () => {
+    const r = settingsFromForm(
+      form({ booking_commission_pct: "17,5", mp_fee_pct: "6.55 %" }),
+    );
+    expect(r.ok && r.settings.hotel).toMatchObject({
+      booking_commission_pct: 17.5,
+      mp_fee_pct: 6.55,
+    });
+  });
   it.each([
+    [{ booking_commission_pct: "175" }, "La comisión de Booking va de 0 a 40"],
+    [{ mp_fee_pct: "seis" }, "Lo que cobra Mercado Pago va de 0 a 20"],
     [{ max_words: "10" }, "de 25 a 150"],
     [{ season_from: "31/02" }, "día y mes"],
     [{ followup_today_first: "6", followup_today_second: "6" }, "Para hoy"],

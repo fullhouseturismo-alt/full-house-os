@@ -37,6 +37,101 @@ test.afterAll(async () => {
   await deleteWebHotel(admin, h);
 });
 
+test("las igualaciones se ven con su captura y avisan si se repiten", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const path = `${h.orgId}/${h.propertyId}/captura-${info.project.name}.png`;
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const up = await admin.storage
+    .from("media")
+    .upload(path, png, { contentType: "image/png", upsert: true });
+  if (up.error) throw up.error;
+  const rows = [
+    { outcome: "matched", booking_cents: 180_000_00 },
+    { outcome: "below_limit", booking_cents: 150_000_00 },
+  ];
+  const convs: string[] = [];
+  try {
+    for (const r of rows) {
+      const { data: conv } = await admin
+        .from("conversations")
+        .insert({
+          org_id: h.orgId,
+          property_id: h.propertyId,
+          channel: "webchat",
+          external_thread_id: `igualar-${info.project.name}-${r.outcome}`,
+        })
+        .select("id")
+        .single()
+        .throwOnError();
+      convs.push(conv!.id);
+      const { data: msg } = await admin
+        .from("messages")
+        .insert({
+          org_id: h.orgId,
+          conversation_id: conv!.id,
+          direction: "in",
+          sender_type: "guest",
+          media_type: "image",
+          media_path: path,
+        })
+        .select("id")
+        .single()
+        .throwOnError();
+      await admin
+        .from("price_matches")
+        .insert({
+          ...r,
+          org_id: h.orgId,
+          property_id: h.propertyId,
+          conversation_id: conv!.id,
+          message_id: msg!.id,
+          unit_type_id: h.typeId,
+          check_in: h.day(20),
+          check_out: h.day(22),
+          currency: "ARS",
+          normal_cents: 200_000_00,
+          limit_cents: 166_666_67,
+        })
+        .throwOnError();
+    }
+    await loginAs(page, user);
+    await pickProperty(page, h.name);
+    await page.goto("/avisos");
+    await expect(
+      page.getByText("Booking está más barato que tu precio directo"),
+    ).toBeVisible();
+    await page.screenshot({
+      path: `test-results/capturas/${info.project.name}-aviso-booking.png`,
+    });
+    await page.getByRole("link", { name: "Ver las capturas" }).click();
+    const card = page.getByTestId("price-matches");
+    await expect(card.getByTestId("price-match")).toHaveCount(2);
+    await expect(card).toContainText(/descuento \$\s?20\.000/);
+    await expect(card).toContainText(/límite \$\s?166\.666/);
+    const href = await card
+      .getByRole("link", { name: "Ver captura" })
+      .first()
+      .getAttribute("href");
+    expect((await page.request.get(href!)).ok()).toBe(true);
+    const width = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(width).toBeLessThanOrEqual(1);
+    await card.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `test-results/capturas/${info.project.name}-igualaciones.png`,
+    });
+  } finally {
+    await admin.from("conversations").delete().in("id", convs);
+    await admin.storage.from("media").remove([path]);
+  }
+});
+
 test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
   test.setTimeout(180_000);
   const phone = info.project.name === "celular";
@@ -66,9 +161,9 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
   await form.getByLabel("ofrecer la fecha más cercana").uncheck();
   await open("options-hotel");
   await expect(form.getByLabel("Tratar de usted")).toHaveCount(0);
-  await expect(
-    form.getByLabel("Si dicen que en Booking está más barato"),
-  ).toHaveValue("benefit");
+  await expect(form.getByLabel("Frente a Booking")).toHaveValue("match");
+  await form.getByLabel("Comisión que te cobra Booking (%)").fill("175");
+  await form.getByLabel("Lo que te cobra Mercado Pago (%)").fill("6,55");
   await form.getByLabel("Edad mínima para alojarse").fill("15");
   await form.getByLabel("Ríos y balnearios").fill("Balneario a 5 km");
   await form.getByLabel("Quién recibe al huésped").fill("Marta");
@@ -84,6 +179,9 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
     "Casamientos\nEventos",
   );
   await form.getByLabel("Temporada baja desde").fill("1/4");
+  await save.click();
+  await expect(status).toContainText("La comisión de Booking va de 0 a 40");
+  await form.getByLabel("Comisión que te cobra Booking (%)").fill("17,5");
   await open("options-followups");
   await form.getByLabel("Para hoy: primer seguimiento, en horas").fill("2");
   await save.click();
@@ -118,7 +216,9 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
       zone_rivers: "Balneario a 5 km",
       contact: "Marta",
       ask_invoice: true,
-      booking_rule: "benefit",
+      booking_rule: "match",
+      booking_commission_pct: 17.5,
+      mp_fee_pct: 6.55,
       zone_road: "",
     },
     auto_pause: { max_nights: 10 },
@@ -164,6 +264,13 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
   }
   await expect(chat).toBeVisible();
   await expect(chat).toBeInViewport({ ratio: phone ? 1 : 0.5 });
+  // Se puede adjuntar una captura, como en WhatsApp.
+  await chat.getByTestId("test-image").setInputFiles({
+    name: "captura.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot(),
+  });
+  await expect(chat.getByAltText("Imagen por mandar")).toBeVisible();
   await chat.getByLabel("Mensaje del huésped").fill("Hola, ¿tienen lugar?");
   await page.screenshot({
     path: `test-results/capturas/${info.project.name}-asistente-prueba.png`,
@@ -174,7 +281,9 @@ test("las opciones se guardan y se prueban al lado", async ({ page }, info) => {
   await expect(chat.getByLabel("Mensaje del huésped")).toHaveValue(
     "Hola, ¿tienen lugar?",
   );
+  await expect(chat.getByAltText("Imagen por mandar")).toBeVisible();
   await chat.getByRole("button", { name: "Empezar de nuevo" }).click();
+  await expect(chat.getByAltText("Imagen por mandar")).toHaveCount(0);
   await expect(chat.getByRole("alert")).toHaveCount(0);
   if (phone) {
     await chat.getByRole("button", { name: "Cerrar la prueba" }).click();
