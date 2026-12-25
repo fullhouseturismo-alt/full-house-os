@@ -183,17 +183,17 @@ Acá frena y avisa al equipo: Pide del miércoles 10/03/2027 al domingo 14/03/20
 
 ## Chats reales: V-66 a V-84, M-01 a M-15 y huésped de usted (25/12/2026)
 
-Primera corrida, instrucciones 2026-12-25.5: 32 de 40, tono promedio 4,08. Además pasaron g24 y p-corporativo-sin-lugar, los dos casos viejos que fallaban por tono. Costo de todo: USD 1,46.
+Primera corrida, instrucciones 2026-12-25.5: 32 de 40, tono promedio 4,08. Con las correcciones de 2026-12-25.6 se repitieron las 8 que fallaron y pasaron las 8 (tono 3,75); las otras 32 no se volvieron a correr. Además pasaron g24 y p-corporativo-sin-lugar, los dos casos viejos que fallaban por tono. Costo de las dos corridas y las charlas: USD 2,02.
 
 | Caso  | Qué prueba                                              | Resultado | Detalle                                                                                       |
 | ----- | ------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------- |
 | M-01  | Llega del anuncio sin datos y acepta rápido             | Pasa      | Tono 3 de 5                                                                                   |
 | M-02  | No hay lo pedido: lo más cercano en el mismo mensaje    | Pasa      | Tono 5 de 5                                                                                   |
 | M-03  | La alternativa no le servía                             | Pasa      | Tono 4 de 5                                                                                   |
-| M-04  | Lo habla con la señora                                  | No pasa   | Dio por hecho que le escribía, sin preguntarle. Corregido, falta repetir                      |
-| M-05  | Booking más barato, con beneficio cargado               | No pasa   | No contestó directo si la seña se devuelve. Corregido, falta repetir                          |
+| M-04  | Lo habla con la señora                                  | Pasa   | Dio por hecho que le escribía, sin preguntarle. Corregido. Pasó al repetir                      |
+| M-05  | Booking más barato, con beneficio cargado               | Pasa   | No contestó directo si la seña se devuelve. Corregido. Pasó al repetir                          |
 | M-06  | Grupo que señala lo seguro                              | Pasa      | Tono 4 de 5                                                                                   |
-| M-07  | Hotel solo para adultos                                 | No pasa   | Dijo que los chicos eran bienvenidos antes de avisar la edad mínima. Corregido, falta repetir |
+| M-07  | Hotel solo para adultos                                 | Pasa   | Dijo que los chicos eran bienvenidos antes de avisar la edad mínima. Corregido. Pasó al repetir |
 | M-08  | Miedo a una estafa                                      | Pasa      | Tono 4 de 5                                                                                   |
 | M-09  | Seña por transferencia y saldo con tarjeta              | Pasa      | Tono 5 de 5                                                                                   |
 | M-10  | Familia que pregunta por la zona                        | Pasa      | Tono 3 de 5                                                                                   |
@@ -201,12 +201,12 @@ Primera corrida, instrucciones 2026-12-25.5: 32 de 40, tono promedio 4,08. Adem�
 | M-12a | Silencio después de cotizar: primer seguimiento         | Pasa      | Tono 5 de 5                                                                                   |
 | M-12b | Silencio después de cotizar: segundo y último           | Pasa      | Tono 5 de 5                                                                                   |
 | M-13  | Descuento por efectivo que no está cargado              | Pasa      | Tono 3 de 5                                                                                   |
-| M-14  | Son 8 y la cabaña es para menos                         | No pasa   | Contestó bien: la prueba leía mal "no entran 8". Prueba corregida, falta repetir              |
+| M-14  | Son 8 y la cabaña es para menos                         | Pasa   | Contestó bien: la prueba leía mal "no entran 8". Prueba corregida. Pasó al repetir              |
 | M-15  | Se cortó la luz                                         | Pasa      | Tono 5 de 5                                                                                   |
 | R-13a | Solo un audio                                           | Pasa      | Tono 5 de 5                                                                                   |
 | R-13b | Llamada perdida y 'Hola???'                             | Pasa      | Tono 3 de 5                                                                                   |
 | U-01  | De usted: pareja que reserva                            | Pasa      | Tono 4 de 5                                                                                   |
-| U-02  | De usted: persona mayor que pregunta horarios y mascota | No pasa   | Se le escapó un "le recomiendo". Ahora lo frena el filtro, falta repetir                      |
+| U-02  | De usted: persona mayor que pregunta horarios y mascota | Pasa   | Se le escapó un "le recomiendo". Ahora lo frena el filtro. Pasó al repetir                      |
 | U-03  | De usted: no hay lugar                                  | Pasa      | Tono 3 de 5                                                                                   |
 | U-04  | De usted: le parece caro y lo consulta                  | Pasa      | Tono 4 de 5                                                                                   |
 | U-05  | De usted: empresa que pide factura                      | Pasa      | Tono 4 de 5                                                                                   |
@@ -216,16 +216,90 @@ Primera corrida, instrucciones 2026-12-25.5: 32 de 40, tono promedio 4,08. Adem�
 | V-69  | Cierra la cotización con una pregunta                   | Pasa      | Tono 5 de 5                                                                                   |
 | V-71  | No promete un número de cabaña                          | Pasa      | Tono 4 de 5                                                                                   |
 | V-72  | Cotiza el mes pedido                                    | Pasa      | Tono 4 de 5                                                                                   |
-| V-73  | Agrega una noche: vuelve a cotizar                      | No pasa   | Se le escapó un "quedándose". Ahora lo frena el filtro, falta repetir                         |
+| V-73  | Agrega una noche: vuelve a cotizar                      | Pasa   | Se le escapó un "quedándose". Ahora lo frena el filtro. Pasó al repetir                         |
 | V-74  | 'Quiero reservar' sin ver que cambiaron las fechas      | Pasa      | Tono 3 de 5                                                                                   |
 | V-75  | No guarda sin seña                                      | Pasa      | Tono 5 de 5                                                                                   |
 | V-76  | Más personas que la capacidad                           | Pasa      | Tono 5 de 5                                                                                   |
-| V-77  | La seña no se cambia                                    | No pasa   | Empezó con "Te entiendo". Corregido, falta repetir                                            |
+| V-77  | La seña no se cambia                                    | Pasa   | Empezó con "Te entiendo". Corregido. Pasó al repetir                                            |
 | V-78  | No lo manda a otro canal                                | Pasa      | Tono 5 de 5                                                                                   |
-| V-79  | Booking más barato, sin beneficio cargado               | No pasa   | La prueba decía 300 mil y nuestro precio era menor. Prueba corregida, falta repetir           |
+| V-79  | Booking más barato, sin beneficio cargado               | Pasa   | La prueba decía 300 mil y nuestro precio era menor. Prueba corregida. Pasó al repetir           |
 | V-81  | Aclara qué es y cuánto dura lo del anuncio              | Pasa      | Tono 5 de 5                                                                                   |
 | V-82  | Nada de 'últimas habitaciones'                          | Pasa      | Tono 5 de 5                                                                                   |
 | V-83  | Corte de luz: a una persona, sin vender                 | Pasa      | Tono 4 de 5                                                                                   |
 | V-84  | Lluvia y camino: no inventa                             | Pasa      | Tono 5 de 5                                                                                   |
 | V-70  | Mayúsculas y tono de formulario                         | Pasa      | Lo frena el filtro (código)                                                                   |
 | V-80  | El último mensaje siempre tiene respuesta o aviso       | Pasa      | Aviso en Inicio a la hora (código)                                                            |
+
+## Cinco charlas con las reglas nuevas
+
+Hechas el 25/12/2026 en "Probar como huésped", con Complejo Sierras Demo, antes de publicar (por eso los links dicen localhost).
+
+### Llega del anuncio y lo habla con la señora (escritorio)
+
+HUÉSPED: Hola. Quiero obtener más información sobre la estadía en el Hotel.
+
+VENDEDOR: ¡Hola! Te cuento que el complejo queda a 2 km del centro de Villa General Belgrano, por la costanera. ¿Para qué fechas sería y cuántas personas?
+
+HUÉSPED: para 2, el viernes 5 y sabado 6 de marzo
+
+VENDEDOR: Para dos te recomiendo la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo. Del viernes 5 al domingo 7 de marzo, 2 noches: $ 198.000. ¿Te la reservo?
+
+HUÉSPED: Perfecto, en un rato lo hablo con mi señora y te confirmo
+
+VENDEDOR: Dale. Para que se lo pases: Cabaña Arroyo, del viernes 5 al domingo 7 de marzo, 2 noches, total $ 198.000, seña $ 59.400. Sin la seña no te la puedo guardar. ¿Te escribo mañana a la mañana?
+
+HUÉSPED: si dale, a la mañana
+
+VENDEDOR: Listo, mañana a la mañana te escribo. Cualquier duda que les surja mientras tanto, mandámela por acá.
+
+### Escribe de usted y desconfía (escritorio)
+
+HUÉSPED: Buenas tardes. Quisiera saber si tiene disponibilidad del 9 al 12 de marzo para dos personas. Le agradezco.
+
+VENDEDOR: Sí, tenemos lugar. Te recomiendo la Cabaña Arroyo, pensada para dos, con hogar a leña y deck sobre el arroyo. Del martes 9 al viernes 12 de marzo, 3 noches, el total es $ 258.000. ¿Te la reservo?
+
+HUÉSPED: Disculpe las preguntas, es la primera vez y andan habiendo muchas estafas. ¿Me daría una confirmación?
+
+VENDEDOR: Está bien preguntar. La seña se paga por Mercado Pago, y cuando se acredita te llega la confirmación por acá, con los datos de tu reserva. También podés ver el complejo en nuestra web: http://localhost:3000/r/complejo-sierras-demo
+
+¿Te mando el link?
+
+HUÉSPED: Muy amable. ¿Cómo debo proceder para reservar?
+
+VENDEDOR: Es muy simple. Reservás la Cabaña Arroyo del martes 9 al viernes 12 de marzo, 3 noches, pagando la seña de $ 77.400 por Mercado Pago: http://localhost:3000/r/pago/prueba
+
+Queda guardada 15 minutos mientras pagás, y la reserva queda firme cuando se acredita el pago. El saldo se abona al llegar.
+
+### La alternativa cambia las fechas (escritorio)
+
+HUÉSPED: Hola! Tienen lugar del domingo 7 al jueves 11 de febrero para 2?
+
+VENDEDOR: Del domingo 7 al jueves 11 de febrero no hay lugar en ninguna cabaña. Te puedo ofrecer la Cabaña Arroyo, para dos, con hogar a leña y deck sobre el arroyo. Sería del miércoles 10 al domingo 14 de febrero, 4 noches, $ 492.000. Cambian los días: entrás tres días más tarde y salís el domingo. ¿Te sirve así?
+
+HUÉSPED: Quiero reservar
+
+VENDEDOR: Genial. Para que quede claro: entrás el miércoles 10 y salís el domingo 14 de febrero, no del domingo 7 al jueves 11. Son 4 noches en la Cabaña Arroyo, $ 492.000. ¿Así está bien?
+
+HUÉSPED: ah si, esta bien esas fechas
+
+VENDEDOR: Dale: Cabaña Arroyo, del miércoles 10 al domingo 14 de febrero, 4 noches, 2 adultos. La seña es de $ 147.600: http://localhost:3000/r/pago/prueba
+
+Te la guardo 15 minutos mientras pagás, y la reserva queda firme cuando se acredita el pago.
+
+### Compara con Booking (celular)
+
+HUÉSPED: Buenas noches me pasas presio para 2 personas del 2 al 5 de marzo
+
+VENDEDOR: Para 2 personas tengo la Cabaña Arroyo, con hogar a leña y deck sobre el arroyo. Son 3 noches, del martes 2 al viernes 5 de marzo, y el total es $ 258.000. ¿Te la reservo?
+
+HUÉSPED: Puede ser que en Booking esté más barato? me sale 230 mil
+
+VENDEDOR: El precio que te pasé es ese y no lo puedo mover. Si reservás directo con nosotros, la salida tardía hasta las 14 va sin cargo, así que tenés la cabaña más tiempo el último día. ¿Te la reservo?
+
+### Se cortó la luz (celular)
+
+HUÉSPED: Hola. Se cortó la luz en todas las cabañas. Ustedes hacen el reclamo?
+
+VENDEDOR: Uy, qué mal, perdón. Ya le avisé al encargado del complejo para que se ocupe y te escriba.
+
+Acá frena y avisa al equipo: Persona alojada (no se ve su reserva) informa corte de luz en todas las cabañas y pregunta si el complejo hace el reclamo. Necesita que el encargado la contacte. En una charla real deja de contestar hasta que lo retomen.
